@@ -1,0 +1,1245 @@
+/* Shared v5/v6 report dashboard shell. Every rule stays inside its report root. */
+
+.mind-trace-report-dashboard {
+  container-type: inline-size;
+  box-sizing: border-box;
+  width: min(100%, 1120px);
+  margin-inline: auto;
+  padding: clamp(28px, 5vw, 60px) clamp(20px, 4vw, 48px) 80px;
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+}
+
+.mind-trace-view .mind-trace-report-dashboard > .mind-trace-saved-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--size-2-2) var(--size-4-5);
+  margin: 0 0 clamp(28px, 5vw, 48px);
+}
+
+.mind-trace-view .mind-trace-report-dashboard > .mind-trace-saved-header > .mind-trace-report-eyebrow {
+  display: inline-flex;
+  grid-column: 1;
+  align-items: center;
+  gap: var(--size-2-2);
+  margin: 0;
+  color: var(--text-accent);
+  font-family: var(--font-interface);
+  font-size: var(--font-smallest);
+  font-weight: var(--font-semibold);
+  letter-spacing: 0.1em;
+}
+
+.mind-trace-report-dashboard .mind-trace-report-eyebrow-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  color: var(--interactive-accent);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-eyebrow-icon svg {
+  width: calc(var(--icon-size) - var(--size-2-1));
+  height: calc(var(--icon-size) - var(--size-2-1));
+  stroke-width: 1.8;
+}
+
+.mind-trace-view .mind-trace-report-dashboard > .mind-trace-saved-header > .mind-trace-report-title {
+  grid-column: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  font-size: var(--h1-size);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-semibold);
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.mind-trace-view .mind-trace-report-dashboard > .mind-trace-saved-header > .mind-trace-report-header-meta {
+  display: flex;
+  grid-column: 1;
+  flex-wrap: wrap;
+  gap: var(--size-2-1) var(--size-4-2);
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-smallest);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.mind-trace-report-dashboard .mind-trace-report-meta-item + .mind-trace-report-meta-item::before {
+  margin-inline-end: var(--size-4-2);
+  color: var(--text-faint);
+  content: "·";
+}
+
+.mind-trace-view .mind-trace-report-dashboard > .mind-trace-saved-header > .mind-trace-saved-header-actions {
+  position: static;
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--size-2-2);
+  min-width: 0;
+}
+
+.mind-trace-view .mind-trace-report-dashboard > .mind-trace-saved-header > .mind-trace-saved-header-actions button {
+  min-height: var(--input-height);
+  padding: var(--size-2-2) var(--size-4-2);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  box-shadow: none;
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  font-size: var(--font-small);
+  white-space: nowrap;
+}
+
+.mind-trace-view .mind-trace-report-dashboard > .mind-trace-saved-header > .mind-trace-saved-header-actions button:not(:disabled):hover {
+  border-color: var(--interactive-accent);
+  background: var(--background-secondary);
+}
+
+.mind-trace-view .mind-trace-report-dashboard > .mind-trace-saved-header > .mind-trace-saved-header-actions button.mod-cta {
+  border-color: var(--interactive-accent);
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.mind-trace-view .mind-trace-report-dashboard > .mind-trace-saved-header > .mind-trace-saved-header-actions button.mod-cta:not(:disabled):hover {
+  background: color-mix(in srgb, var(--interactive-accent) 88%, var(--background-primary));
+}
+
+.mind-trace-view .mind-trace-report-dashboard .mind-trace-report-card {
+  min-width: 0;
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s);
+}
+
+.mind-trace-view .mind-trace-report-dashboard > .mind-trace-report-hero {
+  display: grid;
+  grid-template-columns: minmax(172px, 0.34fr) minmax(0, 1.66fr);
+  margin: 0 0 clamp(28px, 5vw, 48px);
+  padding: 0;
+  overflow: hidden;
+}
+
+.mind-trace-report-dashboard.mind-trace-narrative-report-shell .mind-trace-report-hero::after {
+  display: none;
+  content: none;
+}
+
+.mind-trace-report-dashboard .mind-trace-report-hero :is(
+  .mind-trace-section-kicker,
+  .mind-trace-diary-kicker
+) {
+  display: block;
+  color: var(--text-accent);
+  font-family: var(--font-interface);
+  font-size: var(--font-smallest);
+  font-weight: var(--font-semibold);
+  letter-spacing: 0.08em;
+}
+
+.mind-trace-report-dashboard .mind-trace-report-hero .mind-trace-weekly-fold-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-width: 0;
+  padding: clamp(26px, 5vw, 52px) clamp(24px, 5vw, 58px);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-hero :is(
+  .mind-trace-card-title,
+  .mind-trace-diary-title
+) {
+  margin: 0;
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  font-size: var(--h2-size);
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-hero .mind-trace-weekly-summary {
+  width: 100%;
+  max-width: none;
+  margin-top: var(--size-4-4);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-medium);
+  line-height: var(--line-height-normal);
+  overflow-wrap: anywhere;
+}
+
+.mind-trace-report-dashboard .mind-trace-report-hero .mind-trace-weekly-overview-index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-1) var(--size-4-3);
+  margin-top: var(--size-4-4);
+  padding-top: var(--size-4-2);
+  border-top: var(--border-width) solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-smallest);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+/* Weekly overview follows the compact report-sheet layout from the reference. */
+
+.mind-trace-view .mind-trace-report-dashboard:not(.mind-trace-monthly-shell) > .mind-trace-saved-header {
+  margin-bottom: var(--size-4-4);
+  padding: var(--size-4-5) var(--size-4-6);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s);
+}
+
+.mind-trace-view .mind-trace-report-dashboard:not(.mind-trace-monthly-shell) > .mind-trace-saved-header > .mind-trace-report-title {
+  text-align: start;
+}
+
+.mind-trace-view .mind-trace-report-dashboard:not(.mind-trace-monthly-shell) > .mind-trace-week-overview {
+  display: block;
+  margin-bottom: var(--size-4-4);
+  overflow: hidden;
+}
+
+.mind-trace-report-dashboard .mind-trace-week-overview-top {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(360px, 2fr);
+  min-width: 0;
+}
+
+.mind-trace-report-dashboard .mind-trace-week-overview .mind-trace-week-overview-summary {
+  min-width: 0;
+  padding: var(--size-4-6);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-overview-metrics {
+  min-width: 0;
+  padding: var(--size-4-6);
+  border-inline-start: var(--border-width) solid var(--background-modifier-border);
+  background: var(--background-secondary);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-overview-metrics .mind-trace-rating-comparison-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--size-4-2);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-overview-metrics .mind-trace-rating-comparison-card {
+  min-width: 0;
+  padding: var(--size-4-3);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  box-shadow: none;
+}
+
+.mind-trace-report-dashboard .mind-trace-week-overview-metrics .mind-trace-rating-card-heading {
+  display: grid;
+  gap: var(--size-2-1);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-overview-metrics .mind-trace-rating-card-title {
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  font-size: var(--font-small);
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-overview-metrics .mind-trace-rating-difference {
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-smallest);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mind-trace-report-dashboard .mind-trace-week-overview-metrics .mind-trace-weekly-metric-value {
+  display: flex;
+  align-items: baseline;
+  gap: var(--size-2-1);
+  margin-top: var(--size-4-3);
+  color: var(--text-normal);
+  font-family: var(--font-monospace);
+  font-size: var(--font-smallest);
+  font-variant-numeric: tabular-nums;
+}
+
+.mind-trace-report-dashboard .mind-trace-week-overview-metrics .mind-trace-weekly-metric-value output {
+  color: var(--text-normal);
+  font-size: var(--h2-size);
+  font-weight: var(--font-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-overview-metrics .mind-trace-rating-comparison-mood output {
+  color: var(--color-red);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-overview-metrics .mind-trace-rating-comparison-energy output {
+  color: var(--color-green);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-overview-metrics .mind-trace-rating-comparison-stress output {
+  color: var(--color-yellow);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-overview-metrics .mind-trace-weekly-metric-scale {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(var(--size-4-1), 1fr));
+  gap: var(--size-2-1);
+  margin-top: var(--size-4-2);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-overview-metrics .mind-trace-weekly-metric-scale-cell {
+  height: var(--size-4-1);
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--text-muted) 20%, var(--background-primary));
+}
+
+.mind-trace-report-dashboard .mind-trace-week-overview-metrics .mind-trace-rating-comparison-mood .mind-trace-weekly-metric-scale-cell.is-filled {
+  background: var(--color-red);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-overview-metrics .mind-trace-rating-comparison-energy .mind-trace-weekly-metric-scale-cell.is-filled {
+  background: var(--color-green);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-overview-metrics .mind-trace-rating-comparison-stress .mind-trace-weekly-metric-scale-cell.is-filled {
+  background: var(--color-yellow);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-overview-comparison {
+  margin-top: var(--size-4-4);
+  padding-top: var(--size-4-3);
+  border-top: var(--border-width) solid var(--background-modifier-border);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-overview-comparison-title {
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  font-size: var(--font-small);
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-overview-comparison ul {
+  display: grid;
+  gap: var(--size-2-2);
+  margin: var(--size-2-2) 0 0;
+  padding-inline-start: var(--size-4-4);
+  color: var(--text-muted);
+  font-size: var(--font-smallest);
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-overview-comparison li::marker {
+  color: var(--interactive-accent);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-daily-state {
+  min-width: 0;
+  padding: var(--size-4-5) var(--size-4-6) var(--size-4-6);
+  border-top: var(--border-width) solid var(--background-modifier-border);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-daily-state-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-3);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-daily-state-heading .mind-trace-card-title {
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-daily-state-heading > span {
+  color: var(--text-muted);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-daily-state-viewport {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.mind-trace-report-dashboard .mind-trace-week-daily-state-matrix {
+  display: grid;
+  gap: var(--size-2-2);
+  min-width: 720px;
+}
+
+.mind-trace-report-dashboard .mind-trace-week-daily-state-row {
+  display: grid;
+  grid-template-columns: minmax(88px, 0.9fr) repeat(7, minmax(72px, 1fr));
+  gap: var(--size-2-2);
+  align-items: stretch;
+}
+
+.mind-trace-report-dashboard :is(
+  .mind-trace-week-daily-state-corner,
+  .mind-trace-week-daily-state-label,
+  .mind-trace-week-daily-state-date,
+  .mind-trace-week-daily-state-cell
+) {
+  min-width: 0;
+}
+
+.mind-trace-report-dashboard .mind-trace-week-daily-state-label {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-2);
+  padding-inline: var(--size-2-2);
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  font-size: var(--font-small);
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-daily-state-label > span:first-child {
+  display: inline-flex;
+  color: var(--text-accent);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-daily-state-label svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-daily-state-row.is-mood .mind-trace-week-daily-state-label > span:first-child {
+  color: var(--color-red);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-daily-state-row.is-energy .mind-trace-week-daily-state-label > span:first-child {
+  color: var(--color-green);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-daily-state-row.is-stress .mind-trace-week-daily-state-label > span:first-child {
+  color: var(--color-yellow);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-daily-state-date > :is(button, div) {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  gap: var(--size-2-1);
+  justify-items: center;
+  padding: var(--size-2-2);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--font-smallest);
+  line-height: var(--line-height-tight);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-daily-state-date button:not(:disabled):hover {
+  border-color: var(--background-modifier-border-hover);
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-daily-state-date time {
+  font-family: var(--font-monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.mind-trace-report-dashboard .mind-trace-week-daily-state-cell {
+  display: flex;
+  min-height: var(--input-height);
+  align-items: center;
+  justify-content: center;
+  padding: var(--size-2-2);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font-family: var(--font-monospace);
+  font-size: var(--font-small);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-daily-state-cell.is-positive {
+  border-color: color-mix(in srgb, var(--color-green) 34%, var(--background-modifier-border));
+  background: color-mix(in srgb, var(--color-green) 12%, var(--background-primary));
+  color: var(--color-green);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-daily-state-cell.is-neutral {
+  border-color: color-mix(in srgb, var(--color-yellow) 34%, var(--background-modifier-border));
+  background: color-mix(in srgb, var(--color-yellow) 12%, var(--background-primary));
+  color: var(--color-yellow);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-daily-state-cell.is-negative {
+  border-color: color-mix(in srgb, var(--color-red) 34%, var(--background-modifier-border));
+  background: color-mix(in srgb, var(--color-red) 12%, var(--background-primary));
+  color: var(--color-red);
+}
+
+.mind-trace-report-dashboard .mind-trace-week-daily-state-cell.is-empty {
+  color: var(--text-faint);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(16px, 2.5vw, 24px);
+  min-width: 0;
+  margin-block: 0 clamp(32px, 5vw, 52px);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid > .mind-trace-rating-comparison {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  padding: clamp(22px, 3vw, 32px);
+  border: 0;
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid > .mind-trace-rating-comparison .mind-trace-rating-comparison-heading {
+  margin-bottom: var(--size-4-4);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-rating-comparison-title {
+  font-family: var(--font-text);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-rating-comparison-heading p {
+  margin: var(--size-2-2) 0 0;
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--font-small);
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-rating-comparison-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--size-4-2);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-rating-comparison-card {
+  min-width: 0;
+  padding: var(--size-4-3);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-top-color: var(--interactive-accent);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+  box-shadow: none;
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-rating-card-title {
+  color: var(--text-normal);
+  font-family: var(--font-text);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-rating-difference,
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-weekly-metric-value,
+.mind-trace-report-dashboard .mind-trace-report-insight-grid output {
+  font-family: var(--font-monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-weekly-metric-value {
+  color: var(--text-normal);
+  font-size: calc(var(--font-ui-medium) + var(--font-ui-small));
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-weekly-metric-value output {
+  font-size: calc(var(--font-ui-medium) + var(--font-ui-small));
+  line-height: var(--line-height-tight);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-rating-comparison-mood {
+  border-top-color: var(--color-red);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-rating-comparison-energy {
+  border-top-color: var(--color-green);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-rating-comparison-stress {
+  border-top-color: var(--color-yellow);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-rating-comparison-mood output {
+  color: var(--color-red);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-rating-comparison-energy output {
+  color: var(--color-green);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-rating-comparison-stress output {
+  color: var(--color-yellow);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-weekly-metric-scale {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(var(--size-4-2), 1fr));
+  gap: var(--size-4-1);
+  width: min(100%, 180px);
+  margin-top: var(--size-4-2);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-weekly-metric-scale-cell {
+  height: var(--size-4-1);
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--text-muted) 20%, var(--background-primary));
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-rating-comparison-mood .mind-trace-weekly-metric-scale-cell.is-filled {
+  background: var(--color-red);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-rating-comparison-energy .mind-trace-weekly-metric-scale-cell.is-filled {
+  background: var(--color-green);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-rating-comparison-stress .mind-trace-weekly-metric-scale-cell.is-filled {
+  background: var(--color-yellow);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid > .mind-trace-review-comparison,
+.mind-trace-report-dashboard .mind-trace-report-insight-grid > .mind-trace-topic-pulse {
+  min-width: 0;
+  margin: 0;
+  padding: clamp(20px, 3vw, 28px);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid > .mind-trace-review-comparison .mind-trace-card-title,
+.mind-trace-report-dashboard .mind-trace-report-insight-grid > .mind-trace-topic-pulse .mind-trace-card-title {
+  font-family: var(--font-text);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid > .mind-trace-review-comparison .mind-trace-review-comparison-row {
+  border-bottom-color: var(--background-modifier-border);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid > .mind-trace-topic-pulse .mind-trace-narrative-dates {
+  margin-top: var(--size-4-3);
+  font-family: var(--font-monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Weekly topic pulse: subject overview paired with an evidence timeline. */
+
+.mind-trace-report-dashboard:not(.mind-trace-monthly-shell) .mind-trace-report-insight-grid > .mind-trace-topic-pulse-feature {
+  display: grid;
+  grid-template-columns: minmax(300px, 0.95fr) minmax(0, 1.8fr);
+  padding: 0;
+  overflow: hidden;
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-overview {
+  display: flex;
+  min-width: 0;
+  min-height: 420px;
+  flex-direction: column;
+  padding: clamp(26px, 4vw, 44px);
+  border-inline-end: var(--border-width) solid var(--background-modifier-border);
+  background: var(--background-secondary);
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-2-2);
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-badge {
+  display: inline-flex;
+  min-height: var(--input-height);
+  align-items: center;
+  gap: var(--size-2-2);
+  padding: var(--size-2-2) var(--size-4-3);
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-primary));
+  color: var(--text-accent);
+  font-family: var(--font-interface);
+  font-size: var(--font-small);
+  font-weight: var(--font-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-badge.is-primary {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-badge > span:first-child {
+  display: inline-flex;
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-badge svg {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-title {
+  margin: clamp(34px, 6vw, 64px) 0 0;
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  font-size: clamp(var(--h2-size), 3.5vw, calc(var(--h1-size) * 1.3));
+  font-weight: var(--font-semibold);
+  letter-spacing: -0.035em;
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-accent {
+  display: block;
+  width: var(--size-4-12);
+  height: calc(var(--border-width) * 4);
+  margin-top: var(--size-4-5);
+  border-radius: var(--radius-s);
+  background: var(--interactive-accent);
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-summary {
+  margin-top: var(--size-4-5);
+  color: var(--text-muted);
+  font-family: var(--font-text);
+  font-size: var(--font-ui-medium);
+  line-height: var(--line-height-normal);
+  overflow-wrap: anywhere;
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: auto;
+  padding: var(--size-4-3) 0;
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background: var(--background-primary);
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-stat {
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  gap: var(--size-2-2);
+  padding-inline: var(--size-4-2);
+  color: var(--text-normal);
+  font-family: var(--font-monospace);
+  font-size: var(--font-smallest);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-stat + .mind-trace-topic-pulse-stat {
+  border-inline-start: var(--border-width) solid var(--background-modifier-border);
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-stat > span:first-child {
+  display: inline-flex;
+  color: var(--text-accent);
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-stat svg {
+  width: var(--icon-m);
+  height: var(--icon-m);
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-detail {
+  min-width: 0;
+  padding: clamp(26px, 4vw, 44px);
+  background: var(--background-primary);
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-evidence-heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--size-2-2);
+  min-width: 0;
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-heading-dot {
+  width: var(--size-4-2);
+  height: var(--size-4-2);
+  flex: 0 0 auto;
+  border-radius: var(--radius-round);
+  background: var(--interactive-accent);
+  box-shadow: 0 0 0 var(--size-2-1) color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-evidence-heading h3 {
+  margin: 0;
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-evidence-heading > span:last-child {
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-evidence-list {
+  position: relative;
+  display: grid;
+  margin-top: var(--size-4-4);
+  margin-inline-start: var(--size-2-2);
+  padding-inline-start: var(--size-4-5);
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-evidence-list::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: calc(var(--border-width) * 2);
+  background: color-mix(in srgb, var(--interactive-accent) 24%, var(--background-modifier-border));
+  content: "";
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-evidence-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--size-4-4);
+  min-width: 0;
+  padding-block: var(--size-4-4);
+  border-bottom: var(--border-width) dashed var(--background-modifier-border);
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-evidence-item:last-child {
+  border-bottom: 0;
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-evidence-dot {
+  position: absolute;
+  inset-inline-start: calc((var(--size-4-5) + var(--size-4-2)) * -1);
+  width: var(--size-4-3);
+  height: var(--size-4-3);
+  border: calc(var(--border-width) * 2) solid var(--background-primary);
+  border-radius: var(--radius-round);
+  background: var(--interactive-accent);
+  box-shadow: 0 0 0 var(--size-2-1) color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-evidence-copy {
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  font-size: var(--font-ui-medium);
+  line-height: var(--line-height-normal);
+  overflow-wrap: anywhere;
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-evidence-actions {
+  align-self: center;
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-evidence-actions .mind-trace-narrative-evidence-toggle {
+  min-height: var(--input-height);
+  padding: var(--size-2-2) var(--size-4-3);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s);
+  color: var(--text-normal);
+  white-space: nowrap;
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-suggestion {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--size-4-4);
+  margin-top: var(--size-4-3);
+  padding-top: var(--size-4-5);
+  border-top: var(--border-width) solid var(--background-modifier-border);
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-suggestion-icon {
+  display: inline-flex;
+  width: calc(var(--input-height) + var(--size-4-2));
+  height: calc(var(--input-height) + var(--size-4-2));
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-round);
+  background: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-primary));
+  color: var(--text-accent);
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-suggestion-icon svg {
+  width: var(--icon-m);
+  height: var(--icon-m);
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-suggestion-copy {
+  min-width: 0;
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-suggestion-copy > strong {
+  display: block;
+  margin-bottom: var(--size-2-2);
+  color: var(--text-accent);
+  font-family: var(--font-text);
+  font-size: var(--font-ui-medium);
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-suggestion-copy .mind-trace-saved-copy {
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  line-height: var(--line-height-normal);
+  overflow-wrap: anywhere;
+}
+
+.mind-trace-report-dashboard .mind-trace-topic-pulse-suggestion-actions .mind-trace-narrative-evidence-toggle {
+  min-height: var(--input-height);
+  padding: var(--size-2-1) var(--size-4-2);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid > .mind-trace-monthly-rhythm {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  padding: clamp(20px, 3vw, 28px);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid > .mind-trace-monthly-rhythm .mind-trace-card-title {
+  font-family: var(--font-text);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-monthly-rhythm-label,
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-monthly-rhythm-meta {
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-smallest);
+  font-variant-numeric: tabular-nums;
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-monthly-rhythm-axis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: var(--size-2-2);
+  margin-top: var(--size-4-3);
+  min-width: 0;
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-monthly-rhythm-week {
+  min-width: 0;
+  padding: var(--size-4-3);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-monthly-rhythm-bars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--size-2-1);
+  min-height: var(--input-height);
+  margin-top: var(--size-4-2);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-monthly-rhythm-bar {
+  min-width: 0;
+  max-height: calc(var(--input-height) + var(--size-2-1));
+  border-radius: var(--radius-s);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-monthly-rhythm-meta {
+  margin-top: var(--size-4-2);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-story {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(16px, 2.5vw, 24px);
+  min-width: 0;
+  margin-block: 0 clamp(32px, 5vw, 52px);
+}
+
+.mind-trace-report-dashboard:not(.mind-trace-monthly-shell) .mind-trace-report-insight-grid {
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: var(--size-4-4);
+}
+
+.mind-trace-report-dashboard:not(.mind-trace-monthly-shell) .mind-trace-report-insight-grid > .mind-trace-topic-pulse {
+  grid-column: 1;
+}
+
+.mind-trace-report-dashboard .mind-trace-week-story-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--size-4-3);
+  margin-bottom: var(--size-4-4);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-story.mind-trace-week-story-grid > .mind-trace-report-card,
+.mind-trace-report-dashboard .mind-trace-report-story.mind-trace-week-story-grid > .mind-trace-narrative-moments,
+.mind-trace-report-dashboard .mind-trace-report-story.mind-trace-week-story-grid > .mind-trace-narrative-contrasts {
+  grid-column: auto;
+}
+
+.mind-trace-report-dashboard .mind-trace-report-story > .mind-trace-report-card {
+  min-width: 0;
+  margin: 0;
+  padding: clamp(20px, 3vw, 30px);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-story > .mind-trace-narrative-arc,
+.mind-trace-report-dashboard .mind-trace-report-story > .mind-trace-narrative-moments,
+.mind-trace-report-dashboard .mind-trace-report-story > .mind-trace-narrative-contrasts {
+  grid-column: 1 / -1;
+}
+
+.mind-trace-report-dashboard .mind-trace-report-story .mind-trace-card-heading {
+  align-items: baseline;
+  margin-bottom: var(--size-4-3);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-story .mind-trace-card-title {
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  font-size: var(--font-ui-medium);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-story .mind-trace-card-heading > span {
+  color: var(--text-muted);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-story .mind-trace-saved-copy {
+  font-family: var(--font-text);
+  line-height: var(--line-height-normal);
+  overflow-wrap: anywhere;
+}
+
+.mind-trace-report-dashboard .mind-trace-report-story .mind-trace-narrative-quote {
+  border-inline-start-color: color-mix(in srgb, var(--interactive-accent) 42%, var(--background-modifier-border));
+}
+
+.mind-trace-report-dashboard .mind-trace-report-story .mind-trace-narrative-dates,
+.mind-trace-report-dashboard .mind-trace-report-story .mind-trace-narrative-item-foot {
+  font-family: var(--font-monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.mind-trace-report-dashboard .mind-trace-report-story .mind-trace-narrative-arc-label,
+.mind-trace-report-dashboard .mind-trace-report-story .mind-trace-narrative-presence-label {
+  color: var(--text-accent);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-story .mind-trace-narrative-arc-dot {
+  background: var(--interactive-accent);
+  box-shadow: var(--shadow-s);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-story .mind-trace-narrative-arc-rail::before {
+  background: var(--background-modifier-border);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-story .mind-trace-narrative-openend-status {
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-event-host {
+  width: 100%;
+  min-width: 0;
+  margin-block: 0 clamp(28px, 5vw, 48px);
+}
+
+.mind-trace-report-dashboard .mind-trace-report-event-host > .mind-trace-event-section {
+  min-width: 0;
+  margin: 0;
+  padding: clamp(20px, 3vw, 30px);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s);
+}
+
+.mind-trace-report-dashboard .mind-trace-weekly-truncated {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-smallest);
+  line-height: var(--line-height-tight);
+}
+
+.mind-trace-report-dashboard button {
+  transition: color var(--anim-duration-fast) var(--anim-motion-smooth), background-color var(--anim-duration-fast) var(--anim-motion-smooth), border-color var(--anim-duration-fast) var(--anim-motion-smooth), box-shadow var(--anim-duration-fast) var(--anim-motion-smooth), opacity var(--anim-duration-fast) var(--anim-motion-smooth);
+}
+
+.mind-trace-report-dashboard button:focus-visible {
+  outline: calc(var(--border-width) * 2) solid var(--background-modifier-border-focus);
+  outline-offset: var(--size-2-1);
+  box-shadow: var(--shadow-s);
+}
+
+@container (max-width: 860px) {
+  .mind-trace-view .mind-trace-report-dashboard > .mind-trace-saved-header {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .mind-trace-view .mind-trace-report-dashboard > .mind-trace-saved-header > .mind-trace-saved-header-actions {
+    grid-column: 1;
+    grid-row: auto;
+    justify-content: flex-start;
+  }
+
+  .mind-trace-view .mind-trace-report-dashboard > .mind-trace-report-hero,
+  .mind-trace-report-dashboard .mind-trace-week-overview-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mind-trace-report-dashboard .mind-trace-week-overview-metrics {
+    border-block-start: var(--border-width) solid var(--background-modifier-border);
+    border-inline-start: 0;
+  }
+
+  .mind-trace-report-dashboard:not(.mind-trace-monthly-shell) .mind-trace-report-insight-grid > .mind-trace-topic-pulse-feature {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mind-trace-report-dashboard .mind-trace-topic-pulse-overview {
+    min-height: 0;
+    border-block-end: var(--border-width) solid var(--background-modifier-border);
+    border-inline-end: 0;
+  }
+
+  .mind-trace-report-dashboard .mind-trace-topic-pulse-title,
+  .mind-trace-report-dashboard .mind-trace-topic-pulse-stats {
+    margin-top: var(--size-4-6);
+  }
+
+  .mind-trace-report-dashboard .mind-trace-report-insight-grid,
+  .mind-trace-report-dashboard .mind-trace-report-story {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mind-trace-report-dashboard .mind-trace-week-story-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mind-trace-report-dashboard .mind-trace-report-insight-grid > .mind-trace-rating-comparison,
+  .mind-trace-report-dashboard .mind-trace-report-insight-grid > .mind-trace-monthly-rhythm,
+  .mind-trace-report-dashboard .mind-trace-report-story > .mind-trace-narrative-arc,
+  .mind-trace-report-dashboard .mind-trace-report-story > .mind-trace-narrative-moments,
+  .mind-trace-report-dashboard .mind-trace-report-story > .mind-trace-narrative-contrasts {
+    grid-column: 1;
+  }
+
+}
+
+@container (max-width: 560px) {
+  .mind-trace-report-dashboard {
+    padding-inline: clamp(14px, 4vw, 22px);
+  }
+
+  .mind-trace-view .mind-trace-report-dashboard > .mind-trace-saved-header > .mind-trace-saved-header-actions {
+    width: 100%;
+  }
+
+  .mind-trace-view .mind-trace-report-dashboard > .mind-trace-saved-header > .mind-trace-saved-header-actions button {
+    flex: 1 1 100%;
+    min-height: calc(var(--input-height) + var(--size-4-2));
+  }
+
+  .mind-trace-view .mind-trace-report-dashboard:not(.mind-trace-monthly-shell) > .mind-trace-saved-header {
+    padding: var(--size-4-4);
+  }
+
+  .mind-trace-report-dashboard .mind-trace-report-hero .mind-trace-weekly-fold-body {
+    padding-inline: clamp(18px, 5vw, 28px);
+  }
+
+  .mind-trace-report-dashboard .mind-trace-week-overview .mind-trace-week-overview-summary,
+  .mind-trace-report-dashboard .mind-trace-week-overview-metrics,
+  .mind-trace-report-dashboard .mind-trace-week-daily-state {
+    padding: var(--size-4-4);
+  }
+
+  .mind-trace-report-dashboard .mind-trace-week-overview-metrics .mind-trace-rating-comparison-grid,
+  .mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-rating-comparison-grid,
+  .mind-trace-report-dashboard .mind-trace-report-insight-grid .mind-trace-monthly-rhythm-axis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mind-trace-report-dashboard .mind-trace-report-story > .mind-trace-report-card {
+    padding: var(--size-4-4);
+  }
+
+  .mind-trace-report-dashboard .mind-trace-week-story-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mind-trace-report-dashboard .mind-trace-topic-pulse-overview,
+  .mind-trace-report-dashboard .mind-trace-topic-pulse-detail {
+    padding: var(--size-4-4);
+  }
+
+  .mind-trace-report-dashboard .mind-trace-topic-pulse-title {
+    font-size: var(--h1-size);
+  }
+
+  .mind-trace-report-dashboard .mind-trace-topic-pulse-stat {
+    padding-inline: var(--size-2-2);
+  }
+
+  .mind-trace-report-dashboard .mind-trace-topic-pulse-evidence-item {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--size-2-2);
+  }
+
+  .mind-trace-report-dashboard .mind-trace-topic-pulse-evidence-actions {
+    justify-self: start;
+  }
+
+  .mind-trace-report-dashboard .mind-trace-topic-pulse-suggestion {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .mind-trace-report-dashboard .mind-trace-topic-pulse-suggestion-actions {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mind-trace-report-dashboard button {
+    transition: none;
+  }
+}

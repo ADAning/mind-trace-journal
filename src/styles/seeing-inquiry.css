@@ -1,0 +1,50 @@
+/* The question and the per-request source selection share a native modal. */
+.mind-trace-inquiry-dialog .mind-trace-seeing-context {
+  margin-block-end: var(--size-4-4);
+}
+
+.mind-trace-view .mind-trace-seeing-context > summary,
+.mind-trace-inquiry-dialog .mind-trace-seeing-context > summary {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
+  cursor: pointer;
+}
+
+.mind-trace-inquiry-dialog .mind-trace-seeing-context > summary:focus-visible {
+  outline: var(--border-width) solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.mind-trace-inquiry-dialog .mind-trace-seeing-recent {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--size-4-1);
+  padding-block: var(--size-4-3);
+  margin-block-end: var(--size-4-3);
+  border-block: var(--border-width) solid var(--background-modifier-border);
+}
+
+.mind-trace-inquiry-dialog .mind-trace-seeing-recent label {
+  display: flex;
+  gap: var(--size-4-2);
+  align-items: center;
+  min-block-size: var(--input-height);
+  cursor: pointer;
+}
+
+.mind-trace-inquiry-dialog .mind-trace-seeing-recent input[type="checkbox"] {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.mind-trace-inquiry-dialog .mind-trace-seeing-recent input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.mind-trace-inquiry-dialog .mind-trace-seeing-selected {
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}

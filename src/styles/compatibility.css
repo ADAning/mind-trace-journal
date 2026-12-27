@@ -1,0 +1,106 @@
+/* Deliberate !important exceptions: print isolation and native/community-theme selectors. */
+.mind-trace-view input.mind-trace-history-search-input {
+  padding-inline-start: 38px !important;
+}
+
+@media print {
+
+  html.mind-trace-printing {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  body.mind-trace-printing {
+    position: static !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: var(--background-primary) !important;
+  }
+
+  body.mind-trace-printing > *:not(.mind-trace-print-document) {
+    display: none !important;
+  }
+
+  body.mind-trace-printing .mind-trace-print-document {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: var(--mind-trace-canvas, var(--background-primary)) !important;
+    color: var(--text-normal) !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+.mind-trace-view .mind-trace-trajectory-page :is(
+  .mind-trace-trajectory-more,
+  .mind-trace-trajectory-quiet-note button.mod-cta) {
+  background: var(--interactive-accent) !important;
+  background-color: var(--interactive-accent) !important;
+  background-image: none !important;
+  border-color: var(--interactive-accent) !important;
+  color: var(--text-on-accent) !important;
+}
+.mind-trace-view .mind-trace-trajectory-page :is(
+  .mind-trace-trajectory-more:hover,
+  .mind-trace-trajectory-quiet-note button.mod-cta:hover) {
+  background: var(--interactive-accent-hover) !important;
+  background-color: var(--interactive-accent-hover) !important;
+}
+.mind-trace-view .mind-trace-home-secondary :is(
+  .mind-trace-observation-dashboard-actions > button.mod-cta
+) {
+  border-color: var(--interactive-accent) !important;
+  background: var(--interactive-accent) !important;
+  color: var(--text-on-accent) !important;
+}
+
+.mind-trace-view .mind-trace-journal-shell button.mod-cta {
+  min-height: var(--size-4-8);
+  padding: var(--size-4-2) var(--size-4-4);
+  border: var(--border-width) solid var(--interactive-accent) !important;
+  border-radius: var(--radius-s) !important;
+  background: var(--interactive-accent) !important;
+  background-color: var(--interactive-accent) !important;
+  background-image: none !important;
+  color: var(--text-on-accent) !important;
+  -webkit-text-fill-color: var(--text-on-accent) !important;
+  font-family: var(--font-interface);
+  font-weight: 650;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+.mind-trace-view .mind-trace-journal-shell button.mod-cta:hover {
+  background: var(--interactive-accent-hover) !important;
+  background-color: var(--interactive-accent-hover) !important;
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question button.mod-cta {
+  border-color: var(--interactive-accent) !important;
+  border-radius: var(--radius-s) !important;
+  background: var(--interactive-accent) !important;
+  background-color: var(--interactive-accent) !important;
+  background-image: none !important;
+  color: var(--text-on-accent) !important;
+  -webkit-text-fill-color: var(--text-on-accent) !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question button.mod-cta:hover {
+  border-color: var(--interactive-accent-hover) !important;
+  background: var(--interactive-accent-hover) !important;
+  background-color: var(--interactive-accent-hover) !important;
+}
+.workspace-leaf-content:has(.mind-trace-view) > .view-header {
+  display: none !important;
+}
+
+/* Maple's gradient CTA sets a button-local accent to transparent. Our solid
+   button backgrounds must inherit the surface accent instead of that override. */
+:is(.mind-trace-surface, .mind-trace-view, .mind-trace-settings) button.mod-cta {
+  --interactive-accent: inherit !important;
+}

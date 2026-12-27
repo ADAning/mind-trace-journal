@@ -1,0 +1,158 @@
+/* The working row belongs to the page. Only detached jobs and short receipts
+   use the shared corner of the current Obsidian window. */
+.mt-task-slot:empty,
+.mind-trace-view .mt-period-actions:has(> .mt-task-view) > :is(.mt-period-status,.mt-period-links) {
+  display: none;
+}
+.mt-task-view {
+  flex: 1 1 100%;
+  min-width: 0;
+  width: 100%;
+  color: var(--text-normal);
+  font: var(--font-ui-small)/1.55 var(--font-interface);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.mt-task-slot > .mt-task-view { padding-block: 8px 14px; }
+.mt-task-view .mt-task-row,
+.mt-task-view .mt-task-copy,
+.mt-task-view .mt-task-actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px 12px;
+}
+.mt-task-view .mt-task-row { flex-wrap: wrap; }
+.mt-task-view .mt-task-copy { flex: 1 1 auto; gap: 8px; }
+.mt-task-view .mt-task-step { font-weight: var(--font-medium); }
+.mt-task-view .mt-task-position {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.mt-task-view .mt-task-row > svg.mt-wait-landscape {
+  width: 2.6em;
+  height: auto;
+  overflow: visible;
+  flex: none;
+  color: var(--text-accent);
+}
+.mt-task-view .mt-task-actions {
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-inline-start: auto;
+}
+:is(.mind-trace-view,.mt-task-dock,.mt-native-dialog) .mt-task-view .mt-task-actions button.mt-task-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 4px;
+  width: auto;
+  height: auto;
+  min-width: 26px;
+  min-height: 30px;
+  border: none;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  color: var(--text-muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+:is(.mind-trace-view,.mt-task-dock,.mt-native-dialog) .mt-task-view .mt-task-actions button.mt-task-link:first-child {
+  color: var(--text-accent);
+}
+:is(.mind-trace-view,.mt-task-dock,.mt-native-dialog) .mt-task-view .mt-task-actions button.mt-task-link:is(:hover,:focus-visible) {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+.mt-task-view .mt-task-rail {
+  display: flex;
+  gap: 4px;
+  margin-block-start: 6px;
+}
+.mt-task-view .mt-task-rail:empty,
+.mt-task-view .mt-task-position:empty,
+.mt-task-view .mt-task-notes[hidden],
+.mt-task-view .mind-trace-llm-inline-status[hidden] { display: none; }
+.mt-task-view .mt-task-rail > span {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text-muted) 15%, transparent);
+}
+.mt-task-view .mt-task-rail > .is-done { background: color-mix(in srgb, var(--interactive-accent) 70%, transparent); }
+.mt-task-view .mt-task-rail > .is-current { background: var(--interactive-accent); }
+.mt-task-view .mt-task-notes {
+  padding-block-start: 10px;
+  color: var(--text-muted);
+  line-height: 1.7;
+}
+.mt-task-view .mt-task-elapsed {
+  display: block;
+  font-size: var(--font-ui-smaller);
+}
+.mt-task-view .mt-task-notes:has(.mind-trace-llm-inline-status:not([hidden])) .mt-task-elapsed { display: none; }
+.mt-task-view .mt-task-notes .mind-trace-llm-inline-status {
+  padding: 0;
+  margin: 4px 0 0;
+  background: none;
+  border: none;
+  font-size: var(--font-ui-smaller);
+}
+.mt-task-view .mind-trace-llm-status-primary { color: var(--text-muted); font-weight: var(--font-normal); }
+.mt-task-view .mind-trace-llm-status-elapsed { font-family: inherit; }
+
+.mt-task-view .mt-task-notes ol.mt-task-sequence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding: 0;
+  margin: 6px 0 0;
+  font: var(--font-ui-smaller)/1.7 var(--font-interface);
+  list-style: none;
+  counter-reset: mt-step;
+}
+.mt-task-view .mt-task-notes ol.mt-task-sequence li { margin: 0; padding: 0; counter-increment: mt-step; }
+.mt-task-view .mt-task-sequence li::before { content: counter(mt-step); margin-inline-end: 4px; }
+.mt-task-view .mt-task-sequence [aria-current="step"] { color: var(--text-accent); font-weight: var(--font-semibold); }
+
+.mt-task-dock {
+  position: fixed;
+  z-index: var(--layer-notice, 100);
+  inset-inline-end: max(16px, env(safe-area-inset-right, 0px));
+  inset-block-end: calc(38px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 32px));
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 10px;
+  margin: -10px;
+  pointer-events: none;
+}
+.mt-task-dock .mt-task-view {
+  flex: none;
+  pointer-events: auto;
+  width: fit-content;
+  max-width: 100%;
+  padding: 12px 16px;
+  border-radius: var(--radius-l);
+  background: var(--background-primary);
+  box-shadow: 0 2px 12px color-mix(in srgb, var(--background-modifier-box-shadow, black) 50%, transparent),
+    0 0 0 1px var(--background-modifier-border);
+}
+.mt-task-dock .mt-task-view.is-compact { padding: 6px 10px 6px 14px; }
+.mt-task-dock .mt-task-view.is-compact .mt-task-row { gap: 2px 8px; }
+.mt-task-dock .mt-task-view.is-compact .mt-task-actions { gap: 4px; }
+.mt-task-dock .mt-task-view.is-compact .mt-wait-landscape { width: 2em; }
+.mt-task-view .mt-task-mark { display: inline-flex; color: var(--text-accent); }
+.mt-task-view[data-phase="error"] .mt-task-mark { color: var(--color-orange); }
+.mt-task-view .svg-icon { width: 15px; height: 15px; }
+@media print {
+  .mt-task-view, .mt-task-dock { display: none; }
+}

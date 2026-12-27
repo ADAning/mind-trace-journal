@@ -1,7 +1,7 @@
 // src/date-utils.ts
 import { metricSnapshot } from "./conversation";
 
-export { activeWeekStats, addLocalDays, comparisonPeriod, completedPeriod, currentMonthPeriod, currentWeekPeriod, draftEntryDate, entryDateWithCurrentTime, formationCaption, formationProgress, localDateString, localDayOrdinal, localTimeString, monthlyWeekSegments, parseLocalDate, periodEntries, periodLabel, periodWeekStart, startOfLocalDay, startOfLocalWeek };
+export { activeWeekStats, addLocalDays, comparisonPeriod, completedPeriod, currentMonthPeriod, currentWeekPeriod, draftEntryDate, draftEntryDateTime, draftEntryTime, entryDateWithCurrentTime, entryDateWithTime, formationCaption, formationProgress, localDateString, localDayOrdinal, localTimeString, monthlyWeekSegments, parseLocalDate, parseLocalTime, periodEntries, periodLabel, periodWeekStart, startOfLocalDay, startOfLocalWeek };
 function localDateString(date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -205,6 +205,9 @@ function periodLabel(period) {
   return `${period.start.slice(5).replace("-", ".")} — ${period.end.slice(5).replace("-", ".")}`;
 }
 function parseLocalDate(value) {
+  if (typeof value !== "string") {
+    return null;
+  }
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (match === null) {
     return null;
@@ -218,6 +221,21 @@ function parseLocalDate(value) {
   }
   return result;
 }
+function parseLocalTime(value) {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const match = /^(\d{2}):(\d{2})$/.exec(value);
+  if (match === null) {
+    return null;
+  }
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+    return null;
+  }
+  return { hours, minutes };
+}
 function draftEntryDate(draft) {
   if (typeof draft.entryDate === "string" && parseLocalDate(draft.entryDate) !== null) {
     return draft.entryDate;
@@ -229,6 +247,42 @@ function draftEntryDate(draft) {
     }
   }
   return localDateString(/* @__PURE__ */ new Date());
+}
+function draftEntryTime(draft) {
+  if (typeof draft?.entryTime === "string" && parseLocalTime(draft.entryTime) !== null) {
+    return draft.entryTime;
+  }
+  if (typeof draft?.createdAt === "string") {
+    const createdAt = new Date(draft.createdAt);
+    if (!Number.isNaN(createdAt.getTime())) {
+      return localTimeString(createdAt);
+    }
+  }
+  return localTimeString(/* @__PURE__ */ new Date());
+}
+function draftEntryDateTime(draft) {
+  const date = parseLocalDate(draftEntryDate(draft)) ?? /* @__PURE__ */ new Date();
+  const time = parseLocalTime(draftEntryTime(draft));
+  if (time !== null) {
+    date.setHours(time.hours, time.minutes, 0, 0);
+  }
+  return date;
+}
+function entryDateWithTime(dateString, timeString, now = /* @__PURE__ */ new Date()) {
+  const date = parseLocalDate(dateString);
+  const time = parseLocalTime(timeString);
+  if (date === null) {
+    throw new Error("日记日期无效");
+  }
+  if (time === null) {
+    throw new Error("日记时间无效");
+  }
+  if (dateString > localDateString(now)) throw new Error("记录日期不能晚于今天");
+  date.setHours(time.hours, time.minutes, 0, 0);
+  if (dateString === localDateString(now) && date.getTime() > now.getTime()) {
+    throw new Error("今天的日记时间不能晚于现在");
+  }
+  return date;
 }
 function entryDateWithCurrentTime(dateString, now = /* @__PURE__ */ new Date()) {
   const date = parseLocalDate(dateString);

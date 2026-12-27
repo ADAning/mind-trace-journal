@@ -1,0 +1,308 @@
+/* A single notebook appendix on both sides of saving. The main column
+   sizes the text, while the entire pane determines where the index lives. */
+@media screen {
+  .mind-trace-view .mt-journal-folio .mt-notes {
+    --mt-note-ink: color-mix(in srgb, var(--text-accent) 76%, var(--text-normal));
+    --mt-note-text: clamp(16px, calc(var(--font-text-size) * .86), 23px);
+    --mt-note-title: max(var(--font-ui-medium), var(--mt-note-text));
+    container: mt-notes / inline-size;
+    min-width: 0;
+    width: 100%;
+    margin: 0 0 12px;
+    font: var(--font-ui-medium)/1.6 var(--font-interface);
+    overflow-wrap: anywhere;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes :is(.mt-notes-bar,.mt-notes-tools,.mt-notes-tab,.mt-note-pager,.mt-day-events)[hidden],
+  .mind-trace-view .mt-journal-folio .mt-notes-rail .mt-day-events[hidden],
+  .mind-trace-view .mt-journal-folio .mt-notes [hidden] { display: none; }
+  .mind-trace-view .mt-journal-folio .mt-notes-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    min-width: 0;
+  }
+  @container mt-folio (min-width: 786px) {
+    .mind-trace-view .mt-journal-folio:is(.is-preview,.mt-reader-page) .mt-folio-margin { align-self: stretch; }
+    .mind-trace-view .mt-journal-folio .mt-folio-margin .mt-notes-rail {
+      position: sticky;
+      top: 90px;
+      max-height: calc(100dvh - 160px);
+      overflow-y: auto;
+      overscroll-behavior: auto;
+      scrollbar-width: thin;
+    }
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-control {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    height: auto;
+    min-height: 34px;
+    min-width: 0;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: var(--radius-s);
+    box-shadow: none;
+    color: var(--text-muted);
+    font: 400 var(--font-ui-small)/1.5 var(--font-interface);
+    letter-spacing: normal;
+    white-space: nowrap;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-control:disabled { opacity: .47; cursor: default; }
+  .mind-trace-view .mt-journal-folio .mt-notes button.mt-note-control:enabled:hover,
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-related summary:hover {
+    color: var(--mt-note-ink);
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes :is(.mt-note-control,.mt-note-related summary):focus-visible {
+    outline: 2px solid var(--interactive-accent);
+    outline-offset: 2px;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes :is(.mt-notes-bar,.mt-notes-tabs,.mt-note-pager,.mt-note-step,.mt-note-heading) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes :is(.mt-notes-bar,.mt-note-editor,.mt-notes-tab) { scroll-margin-top: 80px; }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-notes-bar {
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--mt-rule);
+    gap: 0 clamp(12px, 3cqw, 24px);
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-notes-tabs {
+    gap: clamp(16px, 4cqw, 28px);
+    margin-inline-end: auto;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes button.mt-notes-tab {
+    position: relative;
+    min-height: 52px;
+    font-size: var(--mt-note-title);
+    font-weight: 550;
+    letter-spacing: .045em;
+    border-radius: 0;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes button.mt-notes-tab[aria-selected="true"] {
+    color: var(--mt-note-ink);
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-notes-tab[aria-selected="true"]::after {
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 2px;
+    content: "";
+    background: var(--interactive-accent);
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes :is(.mt-note-disclose[aria-expanded="true"],.mt-note-related[open] > summary) svg {
+    transform: rotate(180deg);
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-facets {
+    display: grid;
+    grid-template-columns: fit-content(25%) minmax(0, 1fr);
+    column-gap: clamp(15px, 3.8cqw, 27px);
+    padding: 12px 0 17px;
+    border-bottom: 1px solid var(--mt-rule);
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes:has(+ details.mind-trace-daily-notes:not(.mt-folio-detail)) :is(.mt-facets,.mt-note-related) {
+    border-bottom-color: transparent;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-facet {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: start;
+    padding: 12px 0;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-facet-name {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    color: color-mix(in srgb, var(--text-muted) 76%, var(--text-normal));
+    font: 550 var(--font-ui-medium)/calc(1.85 * var(--mt-note-text)) var(--font-interface);
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-facet-name .mt-folio-icon {
+    height: calc(1.85 * var(--mt-note-text));
+    align-items: center;
+    color: var(--text-accent);
+    font-size: 1.1em;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes :is(.mt-facet-name.is-pending,.is-pending .mt-folio-icon),
+  .mind-trace-view .mt-journal-folio .mt-note-status { color: var(--mt-ember); }
+  .mind-trace-view .mt-journal-folio .mt-note-status {
+    flex-shrink: 0;
+    font: 500 var(--font-ui-smaller)/1.5 var(--font-interface);
+    white-space: nowrap;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes :is(.mt-facet-copy,p.mt-note-summary) {
+    font: 400 var(--mt-note-text)/1.85 var(--font-text);
+    color: var(--text-normal);
+    letter-spacing: .01em;
+    white-space: pre-line;
+    text-wrap: pretty;
+    user-select: text;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-facet-fields {
+    display: grid;
+    grid-template-columns: minmax(5.5em, .21fr) 1fr auto;
+    grid-column: 1 / -1;
+    align-items: start;
+    gap: 14px;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-notes-facets:not(.is-editing) .mt-facet-fields,
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-notes-facets.is-editing :is(.mt-facet-name,.mt-facet-copy) { display: none; }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-facet-fields :is(input,textarea) {
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    min-height: 36px;
+    padding: 5px 7px;
+    font: var(--font-ui-medium)/1.65 var(--font-text);
+    field-sizing: content;
+    resize: vertical;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-facet-fields .mind-trace-field-error { grid-column: 1 / -1; order: 1; }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-pager {
+    margin: 15px 0 12px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    color: var(--text-muted);
+    font: var(--font-ui-small)/1.5 var(--font-interface);
+    font-variant-numeric: tabular-nums;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-step {
+    gap: 4px;
+    margin-inline-start: -8px;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-step > span { min-width: 3.5em; text-align: center; }
+  .mind-trace-view .mt-journal-folio .mt-notes button.mt-note-arrow { width: 33px; font-size: var(--font-ui-medium); }
+  .mind-trace-view .mt-journal-folio .mt-notes button.mt-note-arrow:enabled:hover { background: var(--background-modifier-hover); }
+  .mind-trace-view .mt-journal-folio .mt-notes :is(.mt-note-pager,.mt-day-events,.mt-notes-empty) .mt-note-control:not(.mt-note-arrow):enabled {
+    color: var(--text-accent);
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-pager > .mt-note-disclose,
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-notes-picker .mt-margin-heading strong { display: none; }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-notes-picker .mt-margin-heading {
+    justify-content: end;
+    padding: 0;
+    margin: 0;
+    border: 0;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-notes-picker .mt-day-events {
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--mt-rule);
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-heading {
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-heading h3 {
+    font: var(--font-semibold) clamp(19px, calc(var(--font-text-size) * 1.1), 28px)/1.6 var(--font-interface);
+    text-wrap: pretty;
+    letter-spacing: .01em;
+    user-select: text;
+    color: var(--text-normal);
+    margin: 0;
+    padding: 0;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-detail > p.mt-note-summary {
+    padding: 0;
+    margin: 9px 0 21px;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-trace {
+    border-top: 1px solid var(--mt-soft-rule);
+    padding: 13px 0 12px;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-line {
+    display: grid;
+    grid-template-columns: 4em minmax(0,1fr) auto;
+    gap: 14px;
+    align-items: baseline;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-line strong {
+    color: var(--mt-note-ink);
+    font: 550 var(--font-ui-medium)/1.7 var(--font-interface);
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes :is(.mt-note-line,.mt-note-related) p {
+    font: var(--font-ui-medium)/1.8 var(--font-text);
+    color: var(--text-normal);
+    padding: 0;
+    margin: 0;
+    text-wrap: pretty;
+    user-select: text;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-trace blockquote {
+    border: 0;
+    border-inline-start: 2px solid var(--interactive-accent);
+    background: transparent;
+    margin: 10px 12px 6px calc(4em + 14px);
+    padding: 1px 0 1px 17px;
+    user-select: text;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-trace blockquote p {
+    font: 400 clamp(16px, calc(var(--font-text-size) * .9), 24px)/1.8 var(--font-text);
+    color: color-mix(in srgb, var(--text-accent) 42%, var(--text-normal));
+    margin: 0;
+    text-wrap: balance;
+    white-space: pre-line;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-trace blockquote p::before { content: "“"; }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-trace blockquote p::after { content: "”"; }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-trace :is(footer,small) {
+    display: block;
+    margin-top: 4px;
+    font: var(--font-ui-smaller)/1.6 var(--font-interface);
+    color: var(--text-muted);
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-related {
+    border: 0;
+    border-block: 1px solid var(--mt-rule);
+    box-shadow: none;
+    background: transparent;
+    margin: 6px 0 0;
+    padding: 0;
+    font: var(--font-ui-small)/1.6 var(--font-interface);
+    color: var(--text-muted);
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-related summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    list-style: none;
+    cursor: pointer;
+    color: inherit;
+    padding: 13px 0;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-related summary::-webkit-details-marker { display: none; }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-pairs {
+    display: flex;
+    gap: 7px 24px;
+    flex-wrap: wrap;
+  }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-related :is(p,.mt-note-pairs) { margin-bottom: 12px; }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-pairs strong { font-weight: 500; color: var(--text-normal); margin-inline-start: .65em; }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-note-error { color: var(--text-error); }
+  .mind-trace-view .mt-journal-folio .mt-notes .mt-notes-empty > p { color: var(--text-muted); margin: 14px 0 0; }
+  @container mt-folio (max-width: 785px) {
+    .mind-trace-view .mt-journal-folio .mt-notes .mt-note-pager > .mt-note-disclose { display: inline-flex; }
+  }
+  @container mt-notes (max-width: 520px) {
+    .mind-trace-view .mt-journal-folio .mt-notes .mt-facet { padding: 9px 0; }
+    .mind-trace-view .mt-journal-folio .mt-notes .mt-facet-name { gap: 5px; font-size: var(--font-ui-small); }
+    .mind-trace-view .mt-journal-folio .mt-notes .mt-facet-fields { grid-template-columns: 1fr auto; gap: 8px; }
+    .mind-trace-view .mt-journal-folio .mt-notes .mt-facet-fields textarea { grid-column: 1 / -1; grid-row: 2; }
+    .mind-trace-view .mt-journal-folio .mt-notes .mt-note-pager { gap: 3px; }
+    .mind-trace-view .mt-journal-folio .mt-notes .mt-note-step { gap: 0; }
+    .mind-trace-view .mt-journal-folio .mt-notes .mt-note-line { grid-template-columns: 1fr auto; gap: 4px; }
+    .mind-trace-view .mt-journal-folio .mt-notes .mt-note-line p { grid-row: 2; grid-column: 1 / -1; }
+    .mind-trace-view .mt-journal-folio .mt-notes .mt-note-trace blockquote { margin-inline: 0; padding-left: 12px; }
+  }
+  @container mt-notes (max-width: 385px) {
+    .mind-trace-view .mt-journal-folio .mt-notes button.mt-note-edit-facets span:last-child { display: none; }
+    .mind-trace-view .mt-journal-folio .mt-notes .mt-note-edit-facets { min-width: 30px; }
+    .mind-trace-view .mt-journal-folio .mt-notes button.mt-notes-tab { font-size: var(--font-ui-medium); }
+  }
+}

@@ -19,7 +19,8 @@ export default defineConfig(
       },
       parserOptions: {
         projectService: {
-          allowDefaultProject: ["eslint.config.mts", "manifest.json"],
+          allowDefaultProject: ["eslint.config.mts", "manifest.json", "scripts/*.mjs"],
+          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 39,
         },
         tsconfigRootDir: import.meta.dirname,
         extraFileExtensions: [".json"],
@@ -31,6 +32,14 @@ export default defineConfig(
     files: ["eslint.config.mts"],
     rules: {
       "@typescript-eslint/no-unsafe-assignment": "off",
+    },
+  },
+  {
+    files: ["scripts/**/*.mjs"],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
     },
   },
   {

@@ -3,12 +3,18 @@ import { addLocalDays, localDateString, localDayOrdinal, parseLocalDate, startOf
 
 export { average, calculateStreaks, clearMetricsIndex, collectMetrics, filterMetrics, metricsFileTracked, metricsFromFrontmatter, removeMetricsFile, renameMetricsFile, themeFrequency, updateMetricsFile };
 function validScores(value) {
-  if (!Array.isArray(value) || value.length === 0 || value.some(
+  if (!Array.isArray(value) || value.length > 1 || value.some(
     (item) => typeof item !== "number" || !Number.isInteger(item) || item < 1 || item > 5
   )) {
     return null;
   }
   return value.filter((item) => typeof item === "number");
+}
+export function recordedScores(values) {
+  return [["mood", "心情"], ["energy", "精力"], ["stress", "压力"]].flatMap(([key, name]) => {
+    const value = values?.[key]?.selfScore ?? values?.[key];
+    return Number.isInteger(value) && value >= 1 && value <= 5 ? [name + " " + value + "/5"] : [];
+  }).join("，");
 }
 function validThemes(value) {
   if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
@@ -17,7 +23,8 @@ function validThemes(value) {
   return value.filter((item) => typeof item === "string");
 }
 function average(values) {
-  return values.reduce((sum, value) => sum + value, 0) / values.length;
+  const present = values.filter(Number.isFinite);
+  return present.length ? present.reduce((sum, value) => sum + value, 0) / present.length : null;
 }
 function metricsFromFrontmatter(frontmatter, filePath) {
   if (frontmatter["mind-trace"] !== true || typeof frontmatter.date !== "string" || parseLocalDate(frontmatter.date) === null) {
@@ -27,15 +34,15 @@ function metricsFromFrontmatter(frontmatter, filePath) {
   const energy = validScores(frontmatter.energy);
   const stress = validScores(frontmatter.stress);
   const themes = validThemes(frontmatter.themes);
-  if (mood === null || energy === null || stress === null || themes === null || mood.length !== energy.length || energy.length !== stress.length) {
+  if (mood === null || energy === null || stress === null || themes === null) {
     return null;
   }
   return {
     date: frontmatter.date,
-    mood: average(mood),
-    energy: average(energy),
-    stress: average(stress),
-    sessions: mood.length,
+    mood: mood[0] ?? null,
+    energy: energy[0] ?? null,
+    stress: stress[0] ?? null,
+    sessions: 1,
     themes: [...new Set(themes)],
     filePath
   };

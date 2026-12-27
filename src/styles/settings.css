@@ -1,0 +1,608 @@
+/* Settings, provider cards, privacy UI, notices, dialogs, and task feedback. */
+
+.mind-trace-settings input::placeholder,
+.mind-trace-settings textarea::placeholder,
+.mind-trace-password-modal input::placeholder {
+  color: var(--text-faint);
+  -webkit-text-fill-color: var(--text-faint);
+  opacity: 1;
+}
+
+.mind-trace-settings-section {
+  margin-bottom: var(--size-4-6);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.mind-trace-settings-section-heading {
+  margin-bottom: var(--size-4-3);
+}
+
+.mind-trace-settings-section-heading p {
+  margin: var(--size-2-2) 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+  line-height: 1.6;
+}
+
+.mind-trace-settings-section .setting-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+  gap: var(--size-4-5);
+  align-items: center;
+  padding: var(--size-4-4);
+  border-color: var(--mind-trace-hairline);
+}
+
+.mind-trace-settings-section-heading + .setting-item {
+  border-top: 0;
+}
+
+.mind-trace-settings-section .setting-item-name {
+  color: var(--text-normal);
+  font-weight: var(--font-medium);
+}
+
+.mind-trace-settings-section .setting-item-info {
+  min-width: 0;
+}
+
+.mind-trace-settings-section .setting-item-description {
+  max-width: 38em;
+  margin-top: var(--size-2-1);
+  line-height: 1.55;
+}
+
+.mind-trace-settings-section .setting-item-control {
+  min-width: 0;
+  width: 100%;
+  justify-content: flex-end;
+  gap: var(--size-4-2);
+}
+
+.mind-trace-settings-section input[type="password"] {
+  border-color: var(--mind-trace-hairline);
+  background-color: var(--mind-trace-form-surface);
+}
+
+.mind-trace-settings-section input[type="text"],
+.mind-trace-settings-section input[type="number"] {
+  border-color: var(--mind-trace-hairline);
+  background-color: var(--mind-trace-form-surface);
+  width: min(100%, 240px);
+}
+
+.mind-trace-settings-section input.mind-trace-number-input {
+  width: 5.5em;
+  min-width: 5.5em;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.mind-trace-settings-section select {
+  border-color: var(--mind-trace-hairline);
+  background-color: var(--mind-trace-form-surface);
+  width: min(100%, 240px);
+  min-width: 220px;
+  overflow: hidden;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mind-trace-settings-section textarea {
+  border-color: var(--mind-trace-hairline);
+  background-color: var(--mind-trace-form-surface);
+  min-height: 7em;
+  resize: vertical;
+}
+
+.mind-trace-settings-section textarea.mind-trace-question-config-input {
+  width: 100%;
+  min-height: 3.8em;
+  padding: var(--size-2-2) 0;
+  overflow: hidden;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-medium);
+  line-height: 1.55;
+  resize: none;
+}
+
+.mind-trace-settings-section
+  textarea.mind-trace-question-config-input:focus {
+  border: 0;
+  box-shadow: none;
+}
+
+.mind-trace-locked-view {
+  min-height: 100%;
+}
+
+.mind-trace-lock-shell {
+  width: min(calc(100% - 40px), 460px);
+  margin: clamp(48px, 12vh, 120px) auto;
+  padding: clamp(28px, 6vw, 44px);
+  border: 1px solid var(--mind-trace-hairline);
+  border-radius: calc(var(--radius-m) + 4px);
+  background: var(--mind-trace-surface);
+  text-align: center;
+}
+
+.mind-trace-lock-shell > p {
+  margin: var(--size-4-3) auto var(--size-4-5);
+  color: var(--text-muted);
+  line-height: 1.65;
+}
+
+.mind-trace-lock-form,
+.mind-trace-password-form {
+  display: grid;
+  gap: var(--size-4-3);
+}
+
+.mind-trace-lock-form input,
+.mind-trace-password-form input {
+  width: 100%;
+  border-color: var(--mind-trace-hairline);
+  background: var(--mind-trace-form-surface);
+}
+
+.mind-trace-lock-form button {
+  width: 100%;
+}
+
+.mind-trace-lock-skip {
+  width: 100%;
+  margin-top: var(--size-4-3);
+}
+
+.mind-trace-lock-error {
+  min-height: 1.4em;
+  margin: 0;
+  color: var(--text-error);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-password-modal > p {
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.mind-trace-operation-stage-list {
+  display: grid;
+  gap: var(--size-2-2);
+  margin: var(--size-4-5) 0 0;
+  padding-left: 1.5em;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+  line-height: 1.55;
+}
+
+.mind-trace-operation-progress {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  margin-top: 14px;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--background-modifier-border);
+  overflow-wrap: anywhere;
+}
+.mind-trace-operation-stage-marker {
+  color: var(--text-accent);
+  font: var(--font-medium) var(--font-ui-medium)/1.6 var(--font-interface);
+  font-variant-numeric: tabular-nums;
+}
+.mind-trace-operation-progress-copy {
+  min-width: 0;
+}
+
+.mind-trace-operation-stage-title {
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+  line-height: 1.45;
+}
+
+.mind-trace-operation-stage-detail {
+  margin: var(--size-2-1) 0;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+  line-height: 1.55;
+}
+
+.mind-trace-operation-elapsed {
+  color: var(--text-faint);
+  font-family: var(--font-monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.mind-trace-operation-stage-rail {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 77px), 1fr));
+  gap: 10px 7px;
+  margin-top: 16px;
+}
+.mind-trace-operation-stage {
+  min-width: 0;
+  border-block-start: 3px solid var(--background-modifier-border);
+  padding-top: 6px;
+  color: var(--text-muted);
+  font: var(--font-ui-smaller)/1.45 var(--font-interface);
+}
+.mind-trace-operation-stage.is-complete {
+  border-color: color-mix(in srgb, var(--text-accent) 54%, transparent);
+}
+.mind-trace-operation-stage.is-active {
+  border-color: var(--text-accent);
+  color: var(--text-accent);
+}
+.mind-trace-task-toast .mind-trace-operation-llm {
+  padding: 0;
+  margin: 14px 0 0;
+  border: 0;
+  background: transparent;
+}
+.mind-trace-task-toast .mind-trace-operation-llm[hidden] { display: none; }
+
+.mind-trace-settings .is-invalid {
+  border-color: var(--text-error);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-error) 16%, transparent);
+}
+.mind-trace-provider-card {
+  margin-bottom: var(--size-4-6);
+  overflow: hidden;
+  border: 1px solid var(--mind-trace-hairline);
+  border-radius: calc(var(--radius-l) + 2px);
+}
+
+.mind-trace-provider-card .setting-item {
+  border-right: 0;
+  border-left: 0;
+}
+
+.mind-trace-provider-card .setting-item:first-child {
+  border-top: 0;
+}
+
+.mind-trace-provider-card .setting-item:last-child {
+  border-bottom: 0;
+}
+
+.mind-trace-provider-card .setting-item-control {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--size-4-2);
+}
+
+.mind-trace-provider-card .setting-item-control select {
+  width: auto;
+  min-width: 8em;
+}
+
+.mind-trace-provider-card .setting-item-control input[type="text"] {
+  width: min(100%, 220px);
+}
+
+.mind-trace-toast-host.is-docked .mind-trace-task-toast {
+  max-height: calc(100vh - 96px);
+}
+
+@keyframes mind-trace-dialog-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.mind-trace-task-toast.is-success,
+.mind-trace-task-toast.is-error {
+  background: var(--background-primary);
+}
+
+.mind-trace-toast-host.is-result .mind-trace-task-toast {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes mind-trace-toast-pulse {
+  0%,
+100% {
+    opacity: 0.45;
+    transform: scale(0.9);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.mind-trace-settings ::selection {
+  background: color-mix(in srgb, var(--mind-trace-role-record) 28%, var(--background-primary));
+  color: var(--text-normal);
+}
+
+.mind-trace-settings :where(input, textarea, select) {
+  caret-color: var(--mind-trace-role-record);
+}
+
+.mind-trace-settings .mind-trace-eyebrow,
+.mind-trace-settings .mind-trace-section-kicker {
+  display: none;
+}
+.mind-trace-view .mind-trace-operation-stage-list,
+.mind-trace-view .mind-trace-operation-progress { border-color: var(--mind-trace-keyline); }
+
+.mind-trace-view .mind-trace-lock-shell {
+  width: min(calc(100% - 32px), 470px);
+  margin: clamp(42px, 12vh, 110px) auto;
+  padding: 26px 24px;
+  border: 1px solid var(--mind-trace-keyline-strong);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  text-align: left;
+  box-shadow: none;
+}
+
+.mind-trace-view .mind-trace-lock-title { margin-top: 12px; color: var(--text-normal); font-size: 20px; font-weight: 650; letter-spacing: -0.02em; }
+.mind-trace-view .mind-trace-lock-form { display: grid; gap: 9px; }
+.mind-trace-view .mind-trace-lock-form input { width: 100%; border-color: var(--mind-trace-keyline); border-radius: var(--radius-s); background: var(--mind-trace-form-surface); caret-color: var(--mind-trace-role-record); }
+.mind-trace-view .mind-trace-lock-form button { width: 100%; min-height: 36px; border-radius: var(--radius-s); }
+.mind-trace-view .mind-trace-lock-skip { width: 100%; min-height: 34px; margin-top: 10px; border-radius: var(--radius-s); }
+
+.mind-trace-operation-result { padding: 22px; }
+
+.mind-trace-dialog-title { margin: 0 0 8px; color: var(--text-normal);
+  font-family: var(--font-interface); font-size: 19px; font-weight: 650; letter-spacing: -0.02em;
+  line-height: 1.3; }
+.mind-trace-dialog-body { margin: 0; color: var(--mind-trace-readable-meta); line-height: 1.62; font-size: 14px; }
+.mind-trace-dialog-actions { justify-content: flex-end; gap: 8px; margin-top: 19px; display: flex; flex-wrap: wrap; }
+.mind-trace-dialog-actions button {
+  flex: 0 0 auto; min-height: 36px;
+  padding: 6px 14px; border-radius: var(--radius-s); font-size: 13px; }
+.mind-trace-dialog-actions button.mod-cta { border-color: var(--mind-trace-role-record); background: var(--mind-trace-role-record); color: var(--mind-trace-role-foreground); }
+.mind-trace-password-modal input { border-color: var(--mind-trace-keyline); border-radius: var(--radius-s); caret-color: var(--mind-trace-role-record); }
+
+.mind-trace-view .mind-trace-lock-shell > p { margin: 8px 0 18px; color: var(--text-muted);
+  font-size: 14px; line-height: 1.6;
+}
+.mind-trace-view :where(
+  .mind-trace-home-header,
+  .mind-trace-home-state-band,
+  .mind-trace-home-overview-calendar,
+  .mind-trace-home-overview-trend,
+  .mind-trace-home-workspace-events,
+  .mind-trace-home-support-observation,
+  .mind-trace-trajectory-controls,
+  .mind-trace-trajectory-results,
+  .mind-trace-lock-shell,
+  .mind-trace-event-editor-card,
+  .mind-trace-monthly-graph-disclosure,
+  .mind-trace-weekly-element-graph:not(.mind-trace-monthly-element-graph)
+) {
+  background: var(--mind-trace-panel);
+  border: 1px solid var(--mind-trace-rule);
+  border-radius: var(--radius-m);
+  box-shadow: none;
+}
+.mind-trace-task-toast {
+  --mind-trace-canvas: var(--background-primary);
+  --mind-trace-panel: var(--background-secondary);
+  --mind-trace-panel-subtle: color-mix(in srgb, var(--background-secondary) 58%, var(--background-primary));
+  --mind-trace-rule: color-mix(in srgb, var(--text-muted) 38%, var(--background-primary));
+  --mind-trace-rule-strong: color-mix(in srgb, var(--text-normal) 48%, var(--background-primary));
+  --mind-trace-form: var(--background-modifier-form-field, var(--background-secondary));
+  --mind-trace-ink-blue: var(--interactive-accent);
+  --mind-trace-ink: var(--text-normal);
+  --mind-trace-secondary-ink: var(--text-muted);
+  --mind-trace-hairline: var(--mind-trace-rule);
+  --mind-trace-mist: var(--mind-trace-panel-subtle);
+  --mind-trace-surface: var(--mind-trace-panel);
+  --mind-trace-soft-accent: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+  --mind-trace-form-surface: var(--mind-trace-form);
+  pointer-events: auto;
+  animation: mind-trace-dialog-in 160ms ease-out both;
+  max-height: min(680px, calc(100vh - 32px));
+  overflow: auto;
+  padding: 20px 22px 16px;
+  width: min(440px, calc(100vw - 32px));
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s);
+  overflow-wrap: anywhere;
+  font-family: var(--font-interface);
+}
+.notice.mind-trace-notice {
+  --mind-trace-canvas: var(--background-primary);
+  --mind-trace-panel: var(--background-secondary);
+  --mind-trace-panel-subtle: color-mix(in srgb, var(--background-secondary) 58%, var(--background-primary));
+  --mind-trace-rule: color-mix(in srgb, var(--text-muted) 38%, var(--background-primary));
+  --mind-trace-rule-strong: color-mix(in srgb, var(--text-normal) 48%, var(--background-primary));
+  --mind-trace-form: var(--background-modifier-form-field, var(--background-secondary));
+  --mind-trace-ink-blue: var(--interactive-accent);
+  --mind-trace-ink: var(--text-normal);
+  --mind-trace-secondary-ink: var(--text-muted);
+  --mind-trace-hairline: color-mix(in srgb, var(--text-muted) 22%, transparent);
+  --mind-trace-mist: var(--mind-trace-panel-subtle);
+  --mind-trace-surface: var(--mind-trace-panel);
+  --mind-trace-soft-accent: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+  --mind-trace-form-surface: var(--mind-trace-form);
+  border: 1px solid color-mix(in srgb, var(--mind-trace-ink-blue) 58%, var(--mind-trace-hairline));
+  border-radius: calc(var(--radius-l) + 2px);
+  background: var(--background-primary);
+  box-shadow: none;
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+}
+.modal.mind-trace-password-modal-shell {
+  width: min(520px, calc(100vw - 32px));
+  border: 1px solid var(--mind-trace-keyline-strong);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  box-shadow: none;
+  --mind-trace-canvas: var(--background-primary);
+  --mind-trace-panel: var(--background-secondary);
+  --mind-trace-panel-subtle: color-mix(in srgb, var(--background-secondary) 58%, var(--background-primary));
+  --mind-trace-rule: color-mix(in srgb, var(--text-muted) 38%, var(--background-primary));
+  --mind-trace-rule-strong: color-mix(in srgb, var(--text-normal) 48%, var(--background-primary));
+  --mind-trace-form: var(--background-modifier-form-field, var(--background-secondary));
+  --mind-trace-ink-blue: var(--interactive-accent);
+  --mind-trace-ink: var(--text-normal);
+  --mind-trace-secondary-ink: var(--text-muted);
+  --mind-trace-hairline: var(--mind-trace-rule);
+  --mind-trace-mist: var(--mind-trace-panel-subtle);
+  --mind-trace-surface: var(--mind-trace-panel);
+  --mind-trace-soft-accent: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+  --mind-trace-form-surface: var(--mind-trace-form);
+}
+.mind-trace-dialog-shell {
+  width: min(520px, calc(100vw - 32px));
+  border: 1px solid var(--mind-trace-keyline-strong);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  box-shadow: none;
+  font-family: var(--font-interface);
+}
+
+.mind-trace-dialog-eyebrow {
+  color: var(--mind-trace-role-observation);
+  font-family: var(--font-monospace);
+  font-size: 11px;
+  font-weight: var(--font-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding-bottom: var(--size-4-3);
+  margin-bottom: var(--size-4-3);
+  border-bottom: 1px solid color-mix(in srgb, var(--mind-trace-ink-blue) 24%, var(--mind-trace-hairline));
+  display: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.mind-trace-password-modal {
+  --mind-trace-form-surface: var(
+    --background-modifier-form-field,
+    var(--background-primary)
+  );
+  padding: clamp(20px, 4vw, 28px);
+}
+
+.mind-trace-dialog-shell .mind-trace-dialog-title {
+  font-family: var(--font-text);
+}
+
+.mind-trace-lock-title {
+  margin-top: var(--size-4-3);
+  color: var(--text-normal);
+  font-size: 1.55em;
+  font-weight: var(--font-semibold);
+  font-family: var(--font-text);
+}
+.mind-trace-settings {
+  --mind-trace-canvas: var(--background-primary);
+  --mind-trace-panel: var(--background-secondary);
+  --mind-trace-panel-subtle: color-mix(in srgb, var(--background-secondary) 58%, var(--background-primary));
+  --mind-trace-rule: color-mix(in srgb, var(--text-muted) 34%, var(--background-primary));
+  --mind-trace-rule-strong: color-mix(in srgb, var(--text-normal) 44%, var(--background-primary));
+  --mind-trace-form: var(--background-modifier-form-field, var(--background-secondary));
+  --mind-trace-reader-canvas: var(--background-primary);
+  --mind-trace-ink-blue: var(--mind-trace-role-record);
+  --mind-trace-mood: color-mix(in srgb, var(--mind-trace-role-mood) 90%, var(--text-normal));
+  --mind-trace-energy: color-mix(in srgb, var(--mind-trace-role-energy) 90%, var(--text-normal));
+  --mind-trace-stress: color-mix(in srgb, var(--mind-trace-role-stress) 90%, var(--text-normal));
+  --mind-trace-star-ink: color-mix(in srgb, var(--text-normal) 76%, var(--background-primary));
+  --mind-trace-star-violet: color-mix(in srgb, var(--mind-trace-role-observation) 82%, var(--interactive-accent));
+  --mind-trace-star-moss: color-mix(in srgb, var(--mind-trace-role-energy) 84%, var(--text-normal));
+  --mind-trace-star-coral: color-mix(in srgb, var(--mind-trace-role-mood) 82%, var(--text-normal));
+  --mind-trace-star-amber: color-mix(in srgb, var(--mind-trace-role-stress) 84%, var(--text-normal));
+  --mind-trace-star-mist: color-mix(in srgb, var(--background-secondary) 72%, var(--background-primary));
+  --mind-trace-mist: color-mix(in srgb, var(--background-secondary) 58%, var(--background-primary));
+  --mind-trace-ink: var(--text-normal);
+  --mind-trace-secondary-ink: var(--text-muted);
+  --mind-trace-surface: var(--mind-trace-panel);
+  --mind-trace-soft-accent: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+  --mind-trace-form-surface: var(--background-modifier-form-field, var(--background-primary));
+  --mind-trace-hairline: var(--mind-trace-keyline);
+  container-type: inline-size;
+  width: 100%;
+  margin: 0 auto;
+  padding-bottom: 80px;
+  padding: 28px clamp(18px, 3vw, 36px) 72px;
+  color: var(--text-normal);
+  scrollbar-color: color-mix(in srgb, var(--text-muted) 54%, transparent) transparent;
+  box-sizing: border-box;
+  background: var(--mind-trace-canvas);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font-family: var(--font-interface);
+  max-width: none;
+  min-width: 0;
+  margin-inline: 0;
+}
+
+.mind-trace-settings .mind-trace-provider-card {
+  margin-bottom: var(--size-4-6); border-color: var(--mind-trace-keyline);
+  border-radius: 0;
+  box-sizing: border-box;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.mind-trace-settings .mind-trace-provider-card .setting-item {
+  margin-bottom: var(--size-4-2);
+  padding: var(--size-4-4);
+  border: var(--setting-items-border-width, 0) solid var(--setting-items-border-color, var(--background-modifier-border));
+  border-radius: var(--setting-items-radius, var(--radius-l));
+  background-color: var(--setting-items-background, var(--background-primary-alt));
+}
+
+.mind-trace-settings .mind-trace-provider-card .setting-item:last-child {
+  margin-bottom: 0;
+}
+
+.mind-trace-settings .mind-trace-settings-section > .setting-item:not(.mind-trace-settings-section-heading) {
+  margin-bottom: var(--size-4-2);
+  padding: var(--size-4-4);
+  border: var(--setting-items-border-width, 0) solid var(--setting-items-border-color, var(--background-modifier-border));
+  border-radius: var(--setting-items-radius, var(--radius-l));
+  background-color: var(--setting-items-background, var(--background-primary-alt));
+}
+
+.mind-trace-settings .mind-trace-model-setting {
+  align-items: flex-start;
+  height: auto;
+  min-height: 0;
+}
+
+.mind-trace-settings .mind-trace-model-setting .setting-item-control {
+  align-self: flex-start;
+  flex-wrap: nowrap;
+}
+.mind-trace-settings .mind-trace-settings-section :where(input, textarea, select) {
+  border-color: var(--background-modifier-border);
+  background: var(--background-modifier-form-field, var(--background-primary));
+}
+
+.mind-trace-settings :where(input, textarea)::placeholder {
+  color: var(--text-faint);
+  -webkit-text-fill-color: var(--text-faint);
+}
+
+.mind-trace-settings :where(button, input, textarea, select):focus-visible {
+  outline: 2px solid var(--mind-trace-role-record);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--interactive-accent) 18%, transparent);
+  outline-color: var(--interactive-accent);
+}

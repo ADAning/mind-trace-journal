@@ -1,0 +1,163 @@
+/* Keep the writer's words, related journal entries and the next visit on the same page. */
+.mind-trace-view .mind-trace-seeing .mt-reflect-tabs > button.has-followups::before,
+.mind-trace-view .mt-seeing-arrival::before {
+  content: "";
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--interactive-accent);
+  flex: none;
+}
+.mind-trace-view .mind-trace-seeing .mt-reflect-tabs > button.has-followups { flex-direction: row-reverse; }
+.mind-trace-view .mind-trace-seeing .mt-seeing-arrival {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-accent);
+  font: var(--font-ui-small)/1.5 var(--font-interface);
+}
+.mind-trace-view .mt-seeing-filter,
+.mind-trace-view .mind-trace-seeing .mt-seeing-return {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.mind-trace-view .mt-seeing-filter {
+  padding: 2px 0 6px;
+  border-bottom: 1px solid var(--mt-rule);
+  color: var(--text-muted);
+}
+.mind-trace-view .mt-seeing-filter:focus-within { border-color: var(--interactive-accent); }
+.mind-trace-view .mt-seeing-filter svg { display: block; width: 16px; height: 16px; }
+.mind-trace-view .mind-trace-seeing .mt-seeing-filter input[type="search"] {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-normal);
+  font: var(--font-ui-medium)/1.6 var(--font-interface);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+.mind-trace-view .mt-seeing-filter small { flex: none; font-size: var(--font-ui-small); }
+.mind-trace-view .mt-native-pane .mind-trace-seeing .mt-seeing-questions > h3:first-child { margin-top: 24px; }
+.mind-trace-view .mt-native-pane .mind-trace-seeing .mt-seeing-questions > button > span:first-child { gap: 6px; }
+.mind-trace-view .mt-native-pane .mind-trace-seeing .mt-seeing-questions > button > small {
+  font: var(--font-ui-small)/1.7 var(--font-interface);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.mind-trace-view .mind-trace-seeing .mt-seeing-return {
+  border-top: 1px solid var(--mt-rule);
+  padding: 21px 0 8px;
+  margin-top: clamp(30px, 5cqi, 52px);
+}
+.mind-trace-view .mind-trace-seeing .mt-seeing-return > div {
+  min-width: 0;
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+}
+.mind-trace-view .mt-seeing-return small { color: var(--text-muted); font-size: var(--font-ui-small); }
+.mind-trace-view .mind-trace-seeing .mt-seeing-return > div button.mind-trace-seeing-action {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  color: var(--text-normal);
+  font: var(--font-medium) var(--mt-reading)/1.7 var(--font-text);
+  text-align: start;
+  padding: 0;
+}
+.mind-trace-view .mind-trace-seeing .mt-seeing-return > div button.mind-trace-seeing-action:hover {
+  color: var(--text-accent);
+  background: transparent;
+}
+.mind-trace-view .mind-trace-seeing .mt-seeing-return > div button > span:first-child { color: var(--text-accent); flex: none; }
+.mind-trace-view .mind-trace-seeing button.mind-trace-seeing-action.mt-seeing-skip {
+  font-size: var(--font-ui-small);
+  padding: 3px 0 3px 6px;
+  white-space: nowrap;
+  flex: none;
+}
+.mind-trace-view .mind-trace-seeing :is(.mt-seeing-last,.mt-seeing-pick) h3 {
+  color: var(--text-muted);
+  font: var(--font-medium) var(--font-ui-medium)/1.7 var(--font-interface);
+  margin: 0;
+}
+.mind-trace-view .mind-trace-seeing .mt-seeing-last { margin: 24px 0; }
+.mind-trace-view .mind-trace-seeing .mt-seeing-last p {
+  color: var(--text-normal);
+  font: var(--mt-reading)/1.95 var(--font-text);
+  white-space: pre-wrap;
+  margin: 7px 0 0;
+}
+.mind-trace-view .mind-trace-seeing .mt-seeing-pick {
+  padding-top: 18px;
+  border-top: 1px solid var(--mt-rule);
+}
+.mind-trace-view .mind-trace-seeing .mt-seeing-pick .mind-trace-seeing-pair {
+  margin: 12px 0 14px;
+  padding: 0;
+}
+.mind-trace-view .mt-native-pane .mind-trace-seeing-reader .mind-trace-seeing-pair > li::after { display: none; }
+.mind-trace-view .mt-native-pane .mind-trace-seeing-reader .mind-trace-seeing-pair > li:last-child { padding-bottom: 5px; }
+.mind-trace-view .mt-native-pane .mind-trace-seeing .mt-seeing-pick li { padding-inline-end: 32px; }
+.mind-trace-view .mt-seeing-pick li input[type="checkbox"] {
+  position: absolute;
+  inset-inline-end: 0;
+  top: .7em;
+}
+.mind-trace-view .mt-seeing-pick li:has(input:not(:checked)) p { color: var(--text-muted); }
+.mind-trace-view .mt-seeing-revisit .mind-trace-seeing-field { margin-block: 24px 8px; }
+
+@container seeing (max-width: 560px) {
+  .mind-trace-view .mind-trace-seeing .mt-seeing-return { align-items: start; }
+  .mind-trace-view .mt-native-pane .mind-trace-seeing .mind-trace-seeing-reader .mind-trace-seeing-pair > li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+    justify-items: start;
+  }
+  .mind-trace-view .mind-trace-seeing .mt-seeing-return > div button.mind-trace-seeing-action { align-items: baseline; }
+}
+
+.mind-trace-view .mind-trace-seeing-reader.is-jotting :is(.mt-thread-hide, .mt-reading-options) {
+  visibility: hidden;
+}
+
+/* Keep the dates, changing impressions and later exceptions on one page. */
+.mind-trace-view .mt-thread-reading.mt-reflection {
+  --thread-size: var(--mt-body, var(--mt-reading, var(--font-text-size)));
+  margin-bottom: 4px;
+}
+.mind-trace-view .mt-thread-reading.mt-reflection > header {
+  gap: 6px 10px;
+  margin-block-start: 6px;
+}
+.mind-trace-view .mt-thread-reading.mt-reflection > h2 {
+  margin-block-start: 11px;
+  text-wrap: balance;
+}
+.mind-trace-view .mt-reflection > ol .mt-understanding-when {
+  font-weight: var(--font-medium);
+  line-height: 1.65;
+}
+.mind-trace-view .mt-thread-reading.mt-reflection > p.mt-thread-prompt {
+  margin-top: 24px;
+  padding-top: 18px;
+  font: var(--font-medium) var(--mt-title, 1.12em)/1.72 var(--font-text);
+  color: var(--text-normal);
+  text-wrap: pretty;
+}
+.mind-trace-view .mt-native-pane .mt-reflection + .mt-seeing-jot textarea {
+  font: var(--mt-body, var(--font-text-size))/1.8 var(--font-text);
+}
+@container mt-thread (max-width: 475px) {
+  .mind-trace-view .mt-thread-reading.mt-reflection > p.mt-thread-prompt {
+    margin-top: 17px;
+    padding-top: 14px;
+    text-wrap: balance;
+    font-size: var(--font-text-size);
+  }
+  .mind-trace-view .mt-reflection > ol .mt-understanding-when { align-items: baseline; }
+}

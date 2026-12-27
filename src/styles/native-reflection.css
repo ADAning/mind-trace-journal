@@ -1,0 +1,364 @@
+/* The review and reflection tabs share one quiet, full-width rule. */
+.mind-trace-view .mt-native-pane .mind-trace-page-shell:is(.mind-trace-reports-page,.mind-trace-seeing) {
+  width: var(--mt-width);
+  min-inline-size: 0;
+  max-inline-size: none;
+  margin: 0 auto;
+  display: block;
+  padding: clamp(12px, 2.4cqw, 30px) 0 60px;
+  background: transparent;
+  border: 0;
+  overflow-wrap: anywhere;
+}
+.mind-trace-view .mt-native-pane .mind-trace-reports-page { container: mt-review / inline-size; }
+.mind-trace-view .mt-native-pane .mt-reflect-bar,
+.mind-trace-view .mt-native-pane .mind-trace-seeing .mt-reflect-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 12px;
+  border-bottom: var(--border-width, 1px) solid var(--mt-rule);
+  padding: 0;
+  margin: 0;
+}
+.mind-trace-view .mt-native-pane .mt-reflect-bar .mt-reflect-tabs {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  gap: clamp(15px, 3.2cqw, 36px);
+  background: none;
+  border: none;
+  margin: 0 0 -1px;
+  padding: 0;
+  box-shadow: none;
+  min-width: 0;
+  align-self: stretch;
+}
+.mind-trace-view .mt-native-pane .mt-reflect-bar .mt-reflect-tabs > button:is(.mind-trace-seeing-action,.mind-trace-report-tab) {
+  display: inline-flex;
+  flex: 0 0 auto;
+  min-width: 0;
+  width: auto;
+  height: auto;
+  min-height: 44px;
+  padding: 2px 0 10px;
+  border: none;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  font: var(--font-medium) var(--font-ui-medium)/1.5 var(--font-interface);
+  box-shadow: none;
+  color: var(--text-muted);
+  background: transparent;
+  white-space: nowrap;
+}
+.mind-trace-view .mt-native-pane .mt-reflect-bar .mt-reflect-tabs > button:is([aria-selected="true"],[aria-pressed="true"]) {
+  color: var(--text-accent);
+  border-bottom-color: var(--interactive-accent);
+  font-weight: var(--font-semibold);
+}
+.mind-trace-view .mt-reflect-bar button.mind-trace-report-tab::after { display: none; }
+.mind-trace-view .mt-reflect-bar > :is(.mind-trace-seeing-actions,.mt-rev-toggle) { margin-block-end: 9px; }
+.mind-trace-view .mt-native-pane .mind-trace-seeing .mind-trace-seeing-actions .mt-seeing-add {
+  border: var(--border-width, 1px) solid var(--mt-rule);
+  color: var(--text-normal);
+  border-radius: var(--button-radius, var(--radius-s));
+}
+.mind-trace-view .mt-native-pane :is(.mt-reflect-bar .mt-reflect-tabs > button,.mt-rev-link):hover {
+  color: var(--text-accent);
+}
+.mind-trace-view .mt-native-pane .mind-trace-reports-page .mind-trace-report-panel:not([hidden]) {
+  display: block;
+  width: 100%;
+  max-inline-size: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  border: 0;
+  box-shadow: none;
+}
+.mind-trace-view .mind-trace-reports-page button:is(.mt-rev-link,.mt-rev-entry) {
+  padding: 0;
+  height: auto;
+  width: auto;
+  min-width: 0;
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-accent);
+  border: 0;
+  background: none;
+  box-shadow: none;
+  white-space: normal;
+  text-align: start;
+  font: var(--font-ui-small)/1.6 var(--font-interface);
+}
+.mind-trace-view .mt-native-pane :is(.mt-rev-link,.mt-rev-entry) svg.svg-icon {
+  display: block;
+  width: var(--icon-s, 16px);
+  height: var(--icon-s, 16px);
+}
+.mind-trace-view .mind-trace-reports-page .mt-reflect-bar .mt-rev-toggle {
+  flex-direction: row-reverse;
+  color: var(--text-muted);
+}
+.mind-trace-view .mt-rev-archive:not([hidden]) {
+  display: grid;
+  max-height: 40vh;
+  overflow: auto;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--mt-rule);
+  gap: 8px;
+}
+.mind-trace-view .mt-rev-article { font: var(--font-text-size)/1.85 var(--font-text); }
+.mind-trace-view .mt-rev-article .mt-rev-cover {
+  padding: 21px 0 26px;
+  border-bottom: 1px solid var(--mt-rule);
+}
+.mind-trace-view .mt-rev-article :is(.mt-rev-byline,.mt-rev-ledger,.mt-rev-nav,.mt-rev-controls) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 20px;
+  color: var(--text-muted);
+  font: var(--font-ui-small)/1.6 var(--font-interface);
+}
+.mind-trace-view .mt-rev-article .mt-rev-nav {
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+  margin-inline-start: -5px;
+}
+.mind-trace-view .mt-rev-nav > button.mt-rev-link {
+  color: var(--text-muted);
+  min-width: 26px;
+}
+.mind-trace-view .mt-rev-nav > button.mt-rev-link:not(:disabled):hover { background: var(--background-modifier-hover); }
+.mind-trace-view .mt-rev-nav > button.mt-rev-link:disabled { opacity: .35; }
+.mind-trace-view .mt-native-pane .mt-rev-cover > h1,
+.mind-trace-view .mt-native-pane .mind-trace-seeing-reader > h2 {
+  margin: 10px 0 12px;
+  letter-spacing: 0;
+  color: var(--text-normal);
+  font: var(--font-semibold) var(--mt-display)/1.45 var(--font-interface);
+  text-wrap: pretty;
+}
+.mind-trace-view .mt-rev-article :is(.mt-rev-cover,.mt-rev-chapter) > p {
+  font: inherit;
+  margin: 8px 0 14px;
+  max-width: 46em;
+  color: var(--text-normal);
+  text-wrap: pretty;
+}
+.mind-trace-view .mt-rev-spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(205px, 30%);
+  gap: clamp(26px, 4cqw, 56px);
+  margin-top: clamp(20px, 3.2cqw, 36px);
+  align-items: start;
+}
+.mind-trace-view .mt-rev-aside {
+  border-inline-start: 1px solid var(--mt-rule);
+  padding-inline-start: clamp(22px, 3.6cqw, 42px);
+  min-width: 0;
+}
+.mind-trace-view .mt-native-pane .mt-rev-article h2 {
+  font: var(--font-semibold) var(--mt-title)/1.55 var(--font-interface);
+  margin: 0;
+}
+.mind-trace-view .mt-rev-chapter { margin-block-end: 28px; }
+.mind-trace-view .mt-rev-article .mt-rev-ledger { justify-content: space-between; }
+.mind-trace-view .mt-rev-list button.mt-rev-entry {
+  color: var(--text-normal);
+  display: grid;
+  width: 100%;
+  grid-template-columns: 46px minmax(0, 1fr) 18px;
+  gap: 18px;
+  padding: 17px 0;
+  border-radius: 0;
+  font: var(--mt-reading)/1.8 var(--font-text);
+}
+.mind-trace-view .mt-rev-list button.mt-rev-entry + button.mt-rev-entry { border-block-start: 1px solid var(--mt-rule); }
+.mind-trace-view .mt-rev-entry > :is(time,span) { display: grid; gap: 4px; }
+.mind-trace-view .mt-rev-entry time {
+  justify-items: center;
+  color: var(--text-muted);
+  font: var(--font-ui-small)/1.4 var(--font-interface);
+  font-variant-numeric: tabular-nums;
+}
+.mind-trace-view .mt-rev-entry time strong { font: var(--font-normal) 26px/1.2 var(--font-interface); }
+.mind-trace-view .mt-rev-entry > span strong { font: var(--font-semibold) var(--mt-reading)/1.6 var(--font-interface); }
+.mind-trace-view .mt-rev-entry > span > span { color: var(--text-muted); }
+.mind-trace-view .mt-rev-entry:hover strong,
+.mind-trace-view .mt-rev-link[aria-pressed="true"] { color: var(--text-accent); }
+.mind-trace-view .mt-rev-article :is(.mt-rev-chart,.mt-rev-earlier) {
+  border-bottom: 1px solid var(--mt-rule);
+  padding-bottom: 20px;
+  margin-bottom: 20px;
+}
+.mind-trace-view .mt-rev-aside .mt-rev-chart h2,
+.mind-trace-view .mt-rev-aside .mt-rev-earlier h2 { margin-bottom: 10px; font-size: var(--mt-reading); }
+.mind-trace-view .mt-rev-earlier button.mt-rev-link {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 9px;
+  color: var(--text-normal);
+}
+.mind-trace-view .mt-rev-earlier time { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.mind-trace-view .mt-rev-article .mt-rev-controls { gap: 4px 14px; }
+.mind-trace-view :is(.mt-rev-archive,.mt-rev-controls) .mt-rev-link[aria-pressed="false"] { color: var(--text-muted); }
+.mind-trace-view :is(.mt-rev-archive,.mt-rev-controls) .mt-rev-link[aria-pressed="true"] { font-weight: var(--font-semibold); }
+.mind-trace-view .mt-rev-chart .mt-rev-plot {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(1px, .25cqw, 5px);
+  margin: 12px 0 8px;
+}
+.mind-trace-view .mt-rev-chart .mt-rev-plot > :is(button.mt-rev-link,span) {
+  flex: 1 1 0;
+  width: 0;
+  display: grid;
+  grid-template-rows: 85px 20px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+  justify-items: center;
+  gap: 4px;
+  color: color-mix(in srgb, var(--interactive-accent) 67%, var(--background-primary));
+}
+.mind-trace-view .mt-rev-chart .mt-rev-plot > button.mt-rev-link:hover { color: var(--interactive-accent); }
+.mind-trace-view .mt-rev-plot svg { width: min(64%, 19px); height: 85px; }
+.mind-trace-view .mt-rev-chart small { display: block; font: var(--font-ui-smaller)/1.6 var(--font-interface); color: var(--text-muted); }
+.mind-trace-view .mt-rev-originals {
+  color: var(--text-muted);
+  font: var(--font-ui-small)/1.7 var(--font-interface);
+  padding-top: 14px;
+  margin-top: 22px;
+  border-top: 1px solid var(--mt-rule);
+}
+.mind-trace-view .mt-native-pane .mind-trace-reports-page details > summary { cursor: pointer; }
+/* Keep the discovery and the journal passages in one reading column. */
+.mind-trace-view .mt-native-pane .mind-trace-seeing-grid {
+  display: block;
+  margin-block-start: clamp(18px, 2.4cqw, 30px);
+}
+.mind-trace-view .mt-native-pane .mind-trace-seeing-reader:only-child { max-width: clamp(690px, 45em, 920px); }
+.mind-trace-view .mt-seeing-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  margin-block-end: 10px;
+}
+.mind-trace-view .mt-native-pane .mt-seeing-topics > button.mind-trace-seeing-action {
+  padding: 3px 0;
+  text-align: start;
+}
+.mind-trace-view .mt-native-pane .mt-seeing-topics button.mind-trace-seeing-action[aria-pressed="true"] {
+  font-weight: var(--font-semibold);
+  color: var(--text-accent);
+}
+.mind-trace-view .mt-native-pane .mind-trace-seeing .mt-seeing-sources {
+  border-top: 1px solid var(--mt-rule);
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  margin-top: 22px;
+  padding-top: 17px;
+}
+.mind-trace-view .mt-native-pane .mind-trace-seeing-reader > .mind-trace-seeing-pair {
+  margin: 16px 0 0;
+  padding: 0 0 22px 5px;
+  border-bottom: 1px solid var(--mt-rule);
+}
+.mind-trace-view .mt-native-pane .mind-trace-seeing-reader > p.mind-trace-seeing-question {
+  margin: 22px 0 15px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: var(--font-semibold) var(--mt-title)/1.6 var(--font-interface);
+}
+.mind-trace-view .mt-seeing-jot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+}
+.mind-trace-view .mt-seeing-jot textarea {
+  width: 100%;
+  padding: 10px 13px;
+  resize: vertical;
+  color: var(--text-normal);
+  font: var(--mt-reading)/1.7 var(--font-text);
+  border-radius: var(--input-radius);
+}
+.mind-trace-view .mt-native-pane .mind-trace-seeing .mt-seeing-foot { margin-top: 12px; gap: 4px 12px; }
+.mind-trace-view .mt-native-pane .mt-seeing-foot > button.mind-trace-seeing-action { padding-inline: 0; }
+.mind-trace-view .mt-native-pane .mind-trace-seeing .mt-seeing-foot > button[hidden] { display: none; }
+.mind-trace-view .mt-native-pane .mind-trace-seeing .mt-seeing-back { padding-inline-start: 0; margin-block-end: 14px; }
+.mind-trace-view .mt-native-pane .mind-trace-seeing .mt-seeing-questions {
+  border: none;
+  padding: 0;
+}
+.mind-trace-view .mt-native-pane .mt-seeing-questions > h3 {
+  color: var(--text-muted);
+  margin: 18px 0 9px;
+  font: var(--font-medium) var(--font-ui-medium)/1.5 var(--font-interface);
+}
+.mind-trace-view .mt-native-pane .mind-trace-seeing .mt-seeing-questions > button.mind-trace-seeing-link {
+  border-top: 1px solid var(--mt-rule);
+  border-radius: 0;
+  padding: 18px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 18px;
+  align-items: center;
+  gap: 5px 18px;
+  color: var(--text-normal);
+  font-size: var(--mt-reading);
+  margin-bottom: 0;
+}
+.mind-trace-view .mt-seeing-questions > button > span:first-child { display: grid; gap: 6px; }
+.mind-trace-view .mt-seeing-questions > button > span > small {
+  font: var(--mt-subtext)/1.7 var(--font-text);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.mind-trace-view .mt-seeing-questions button > span:last-child { display: inline-flex; color: var(--text-muted); }
+.mind-trace-view .mt-seeing-questions button > span:last-child svg { width: 16px; height: 16px; }
+.mind-trace-view .mt-seeing-questions button:hover strong { color: var(--text-accent); }
+
+@container mt-review (max-width: 800px) {
+  .mind-trace-view .mt-rev-spread { grid-template-columns: minmax(0, 1fr); }
+  .mind-trace-view .mt-rev-aside { border-inline-start: 0; padding: 20px 0 0; border-top: 1px solid var(--mt-rule); }
+  .mind-trace-view .mt-rev-aside .mt-rev-chart { max-width: 28em; }
+  .mind-trace-view .mt-rev-aside .mt-rev-plot { gap: 3px; }
+  .mind-trace-view .mt-reflect-bar .mt-rev-toggle > span:first-child { display: none; }
+}
+@container mt-review (max-width: 590px) {
+  .mind-trace-view .mt-native-pane .mt-reflect-bar .mt-reflect-tabs { gap: clamp(10px, 3cqw, 17px); }
+  .mind-trace-view .mt-native-pane .mt-reflect-bar .mt-reflect-tabs button.mind-trace-report-tab { font-size: clamp(13px, 3.7cqw, 15px); }
+  .mind-trace-view .mt-rev-article .mt-rev-cover { padding-block: 13px 17px; }
+  .mind-trace-view .mt-rev-article .mt-rev-cover > h1 { font-size: min(var(--mt-display), 26px); }
+  .mind-trace-view .mt-rev-article .mt-rev-byline { gap: 3px 13px; }
+  .mind-trace-view .mt-rev-article .mt-rev-nav { gap: 0; font-size: var(--font-ui-smaller); }
+  .mind-trace-view .mt-rev-list button.mt-rev-entry { grid-template-columns: 34px minmax(0, 1fr); gap: 12px; }
+  .mind-trace-view .mt-rev-list button.mt-rev-entry > span:last-child { display: none; }
+}
+@container mt-review (max-width: 330px) {
+  .mind-trace-view .mt-native-pane .mt-reflect-bar .mt-reflect-tabs {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+}
+@container seeing (max-width: 615px) {
+  .mind-trace-view .mt-native-pane .mind-trace-seeing .mt-reflect-bar { gap: 6px; flex-wrap: wrap-reverse; }
+  .mind-trace-view .mt-native-pane .mind-trace-seeing .mt-reflect-bar .mt-reflect-tabs { gap: 14px; }
+  .mind-trace-view .mt-native-pane .mind-trace-seeing .mt-reflect-bar .mt-reflect-tabs button.mind-trace-seeing-action { font-size: var(--font-ui-small); }
+  .mind-trace-view .mt-native-pane .mind-trace-seeing .mt-reflect-bar > .mind-trace-seeing-actions { gap: 2px; margin-inline-start: auto; }
+  .mind-trace-view .mt-native-pane .mind-trace-seeing .mt-reflect-bar .mind-trace-seeing-actions > button { padding-inline: 7px; }
+  .mind-trace-view .mt-native-pane .mind-trace-seeing .mind-trace-seeing-reader > h2 { font-size: min(var(--mt-display), 26px); }
+  .mind-trace-view .mt-seeing-jot { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .mind-trace-view .mt-seeing-jot button { justify-self: end; }
+  .mind-trace-view .mt-native-pane .mind-trace-seeing .mt-seeing-questions > button.mind-trace-seeing-link { grid-template-columns: minmax(0, 1fr) 18px; }
+  .mind-trace-view .mt-seeing-questions > button > small { grid-row: 2; }
+}

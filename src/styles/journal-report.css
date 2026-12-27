@@ -1,0 +1,5223 @@
+/* Editable/saved journals, evidence ledger, weekly/monthly reports, and print content. */
+
+/* Weekly narrative v7 — a theme-native weekly workbench. The evidence spine is
+   the signature device: chronology, evidence and handoff share one visual rail. */
+.mind-trace-saved-weekly-report-v7 {
+  --mind-trace-content-width: 1440px;
+  --mind-trace-weekly-story-canvas: var(--background-primary);
+  --mind-trace-weekly-story-paper: var(--background-primary);
+  --mind-trace-weekly-story-panel: color-mix(in srgb, var(--background-secondary) 64%, var(--background-primary));
+  --mind-trace-weekly-story-ink: var(--text-normal);
+  --mind-trace-weekly-story-muted: var(--text-muted);
+  --mind-trace-weekly-story-faint: var(--text-faint);
+  --mind-trace-weekly-story-rule: var(--background-modifier-border);
+  --mind-trace-weekly-story-rule-hover: var(--background-modifier-border-hover);
+  --mind-trace-weekly-story-accent: var(--interactive-accent);
+  --mind-trace-weekly-story-wash: color-mix(in srgb, var(--interactive-accent) 9%, var(--background-primary));
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: clamp(var(--size-4-4), 3vw, var(--size-4-9));
+  background: var(--mind-trace-weekly-story-canvas);
+  container-name: mind-trace-weekly-report;
+  container-type: inline-size;
+}
+
+.mind-trace-weekly-story-folio {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mind-trace-weekly-story-ink);
+  font-family: var(--font-text);
+}
+
+.mind-trace-weekly-story-header {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+
+.mind-trace-weekly-story-header-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-3);
+  margin-block-end: var(--size-4-6);
+}
+
+.mind-trace-weekly-story-title-block {
+  min-width: 0;
+  max-width: 74rem;
+}
+
+.mind-trace-weekly-story-kicker,
+.mind-trace-weekly-story-chapter-heading > span,
+.mind-trace-weekly-story-section-heading > span {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  margin-block-end: var(--size-4-3);
+  color: var(--mind-trace-weekly-story-accent);
+  font-family: var(--font-interface);
+  font-size: var(--font-small);
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-weekly-story-header h1 {
+  margin: var(--size-4-3) 0;
+  color: var(--text-normal);
+  font-size: 1.55em;
+  font-weight: var(--font-semibold);
+  line-height: var(--line-height-tight);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.mind-trace-weekly-story-period {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2) var(--size-4-4);
+  margin: var(--size-4-4) 0 0;
+  color: var(--mind-trace-weekly-story-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.mind-trace-weekly-story-period-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.mind-trace-weekly-story-period-item + .mind-trace-weekly-story-period-item::before {
+  width: var(--border-width);
+  height: var(--size-4-4);
+  margin-inline-end: var(--size-4-2);
+  background: var(--mind-trace-weekly-story-rule);
+  content: "";
+}
+
+.mind-trace-weekly-story-summary {
+  margin: var(--size-4-4) 0;
+  color: var(--text-normal);
+  font-size: 1em;
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-weekly-story-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  gap: var(--size-4-2);
+}
+
+.mind-trace-weekly-story-header-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--size-4-2);
+  white-space: nowrap;
+}
+
+.mind-trace-weekly-story-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: var(--icon-s);
+  height: var(--icon-s);
+  color: currentColor;
+}
+
+.mind-trace-weekly-story-meta-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+
+.mind-trace-weekly-story-meta-icon > svg,
+.mind-trace-weekly-story-icon > svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: var(--icon-stroke);
+}
+
+.mind-trace-weekly-story-metrics {
+  display: block;
+  margin-block-start: clamp(var(--size-4-3), 2vw, var(--size-4-5));
+  overflow: hidden;
+  border: var(--border-width) solid var(--mind-trace-weekly-story-rule);
+  border-radius: var(--radius-m);
+  background: var(--mind-trace-weekly-story-paper);
+}
+
+.mind-trace-weekly-story-state-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-3);
+  padding: var(--size-4-3) var(--size-4-4);
+  border-block-end: var(--border-width) solid var(--mind-trace-weekly-story-rule);
+  background: var(--mind-trace-weekly-story-panel);
+  font-family: var(--font-interface);
+}
+
+.mind-trace-weekly-story-state-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  color: var(--text-normal);
+  font-size: var(--font-small);
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-weekly-story-state-header > small {
+  color: var(--mind-trace-weekly-story-faint);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-weekly-story-state-body {
+  --mind-trace-weekly-story-state-columns: 4.5rem 7rem minmax(0, 1fr);
+  display: grid;
+}
+
+.mind-trace-weekly-story-state-row,
+.mind-trace-weekly-story-state-date-row {
+  display: grid;
+  grid-template-columns: var(--mind-trace-weekly-story-state-columns);
+  column-gap: var(--size-4-5);
+  min-width: 0;
+}
+
+.mind-trace-weekly-story-state-row {
+  align-items: center;
+  min-height: 4.25rem;
+  padding: var(--size-4-2) var(--size-4-4);
+}
+
+.mind-trace-weekly-story-state-row + .mind-trace-weekly-story-state-row {
+  border-block-start: var(--border-width) solid var(--mind-trace-weekly-story-rule);
+}
+
+.mind-trace-weekly-story-state-row.is-mood { --mind-trace-weekly-story-channel: var(--mind-trace-mood); }
+.mind-trace-weekly-story-state-row.is-energy { --mind-trace-weekly-story-channel: var(--mind-trace-energy); }
+.mind-trace-weekly-story-state-row.is-stress { --mind-trace-weekly-story-channel: var(--mind-trace-stress); }
+
+.mind-trace-weekly-story-state-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  min-width: 0;
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  font-size: var(--font-small);
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-weekly-story-state-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: var(--icon-s);
+  height: var(--icon-s);
+  color: var(--mind-trace-weekly-story-channel);
+}
+
+.mind-trace-weekly-story-state-icon > svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: var(--icon-stroke);
+}
+
+.mind-trace-weekly-story-state-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--size-2-1);
+  min-width: 0;
+  font-family: var(--font-interface);
+}
+
+.mind-trace-weekly-story-state-value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--size-2-2);
+  white-space: nowrap;
+  font-family: var(--font-monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.mind-trace-weekly-story-state-value strong {
+  color: var(--mind-trace-weekly-story-channel);
+  font-size: var(--font-medium);
+  font-weight: var(--font-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.mind-trace-weekly-story-state-value span,
+.mind-trace-weekly-story-state-delta {
+  color: var(--mind-trace-weekly-story-faint);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-weekly-story-state-delta {
+  white-space: nowrap;
+}
+
+.mind-trace-weekly-story-state-plot {
+  min-width: 0;
+  color: var(--mind-trace-weekly-story-channel);
+}
+
+.mind-trace-weekly-story-state-sparkline {
+  display: block;
+  width: 100%;
+  height: 3.25rem;
+  overflow: visible;
+}
+
+.mind-trace-weekly-story-state-guide {
+  stroke: var(--mind-trace-weekly-story-rule);
+  stroke-dasharray: var(--size-2-2) var(--size-4-1);
+  stroke-width: var(--border-width);
+}
+
+.mind-trace-weekly-story-state-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5px;
+}
+
+.mind-trace-weekly-story-state-point {
+  fill: var(--mind-trace-weekly-story-paper);
+  stroke: currentColor;
+  stroke-width: 1.5px;
+}
+
+.mind-trace-weekly-story-state-point.is-latest {
+  fill: currentColor;
+}
+
+.mind-trace-weekly-story-state-empty {
+  display: block;
+  color: var(--mind-trace-weekly-story-faint);
+  font-family: var(--font-interface);
+  font-size: var(--font-smallest);
+  text-align: center;
+}
+
+.mind-trace-weekly-story-state-date-row {
+  padding: 0 var(--size-4-4) var(--size-4-2);
+}
+
+.mind-trace-weekly-story-state-day-list {
+  display: grid;
+  grid-column: 3;
+  grid-auto-columns: minmax(2.5rem, 1fr);
+  grid-auto-flow: column;
+  min-width: 0;
+}
+
+button.mind-trace-weekly-story-state-day,
+span.mind-trace-weekly-story-state-day {
+  appearance: none;
+  display: grid;
+  justify-items: center;
+  gap: var(--size-2-1);
+  min-width: 0;
+  height: auto;
+  padding: var(--size-2-1) var(--size-2-2);
+  border: 0;
+  background: transparent;
+  color: var(--mind-trace-weekly-story-faint);
+  font-family: var(--font-monospace);
+  font-size: var(--font-smallest);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height-tight);
+  box-shadow: none;
+}
+
+button.mind-trace-weekly-story-state-day:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-accent);
+}
+
+.mind-trace-weekly-story-state-day-tick {
+  width: var(--size-2-2);
+  height: var(--size-2-2);
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.mind-trace-weekly-story-story {
+  display: grid;
+  gap: var(--size-4-12);
+  margin-block-start: var(--size-4-8);
+}
+
+.mind-trace-weekly-story-chapter {
+  display: grid;
+  gap: var(--size-4-5);
+  padding: 0;
+  scroll-margin-block-start: var(--size-4-8);
+  border: 0;
+  background: transparent;
+}
+
+
+.mind-trace-weekly-story-chapter-heading {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.mind-trace-weekly-story-chapter-heading h2,
+.mind-trace-weekly-story-section-heading h2,
+.mind-trace-weekly-story-closing h2 {
+  margin: 0;
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  font-size: clamp(1.3rem, 3vw, 1.75rem);
+  font-weight: var(--font-bold);
+  line-height: var(--line-height-tight);
+  letter-spacing: -0.02em;
+}
+
+.mind-trace-weekly-story-chapter-heading h2 {
+  color: var(--text-normal);
+  font-size: 1.3em;
+}
+
+.mind-trace-weekly-story-chapter-heading p {
+  max-width: 78ch;
+  margin: var(--size-4-3) 0 0;
+  color: var(--mind-trace-weekly-story-muted);
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-weekly-story-chapter-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--size-4-5);
+  align-items: start;
+}
+
+.mind-trace-weekly-story-chronology,
+.mind-trace-weekly-story-development {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.mind-trace-weekly-story-subsection-title {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  margin: 0 0 var(--size-4-4);
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+}
+
+
+.mind-trace-weekly-story-sequence {
+  display: grid;
+  gap: var(--size-4-6);
+}
+
+.mind-trace-weekly-story-sequence-event {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: var(--size-4-4);
+  min-width: 0;
+}
+
+.mind-trace-weekly-story-sequence-event time {
+  padding-block-start: var(--size-2-1);
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-small);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-weekly-story-sequence-event > div {
+  min-width: 0;
+  padding-inline-start: var(--size-4-5);
+  border-inline-start: var(--border-width) solid var(--mind-trace-weekly-story-rule);
+  overflow-wrap: anywhere;
+}
+
+.mind-trace-weekly-story-sequence-event p {
+  margin: 0;
+  line-height: 1.8;
+}
+
+.mind-trace-weekly-story-sequence-event blockquote {
+  margin: var(--size-4-3) 0 0;
+  padding: 0 0 0 var(--size-4-3);
+  padding-inline: var(--size-4-3) 0;
+  border: 0;
+  border-inline-start: 2px solid var(--mind-trace-weekly-story-accent);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+  font-style: normal;
+  line-height: 1.7;
+}
+
+.mind-trace-weekly-story-sequence-event .mind-trace-weekly-story-evidence {
+  margin-top: var(--size-4-2);
+}
+
+.mind-trace-weekly-story-sequence-event .mind-trace-weekly-story-evidence button {
+  min-height: var(--input-height);
+  padding: 0 var(--size-4-1);
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  text-decoration: underline;
+  text-decoration-color: var(--mind-trace-weekly-story-rule);
+  text-underline-offset: 3px;
+}
+
+.mind-trace-weekly-story-sequence-event .mind-trace-weekly-story-evidence button:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-accent);
+}
+
+.mind-trace-weekly-story-sequence-event .mind-trace-weekly-story-evidence button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.mind-trace-weekly-story-side-note blockquote {
+  margin: var(--size-4-2) 0 0;
+  padding: var(--size-4-2) var(--size-4-3);
+  border: var(--border-width) solid var(--mind-trace-weekly-story-rule);
+  border-radius: var(--radius-s);
+  background: var(--mind-trace-weekly-story-panel);
+  color: var(--mind-trace-weekly-story-muted);
+  font-style: normal;
+}
+
+.mind-trace-weekly-story-trajectory {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  overflow: hidden;
+  border: var(--border-width) solid var(--mind-trace-weekly-story-rule);
+  border-radius: var(--radius-m);
+  background: transparent;
+}
+
+.mind-trace-weekly-story-stage {
+  position: relative;
+  min-height: 0;
+  padding: var(--size-4-4);
+  background: var(--mind-trace-weekly-story-panel);
+}
+
+.mind-trace-weekly-story-stage + .mind-trace-weekly-story-stage {
+  border-inline-start: var(--border-width) solid var(--mind-trace-weekly-story-rule);
+}
+
+.mind-trace-weekly-story-stage::before {
+  display: block;
+  width: var(--size-4-8);
+  height: var(--size-2-1);
+  margin-block-end: var(--size-4-3);
+  border-radius: var(--radius-s);
+  background: var(--mind-trace-weekly-story-rule-hover);
+  content: "";
+}
+
+.mind-trace-weekly-story-stage.is-current::before {
+  width: var(--size-4-12);
+  background: var(--mind-trace-weekly-story-accent);
+}
+
+.mind-trace-weekly-story-stage > span {
+  color: var(--text-accent);
+  font-family: var(--font-interface);
+  font-size: var(--font-small);
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-weekly-story-stage > p {
+  margin: var(--size-4-2) 0 0;
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-weekly-story-topic-insight {
+  position: relative;
+  display: grid;
+  gap: var(--size-4-3);
+  margin-block-start: var(--size-4-5);
+  padding: var(--size-4-4) var(--size-4-5);
+  border-inline-start: calc(var(--border-width) + var(--border-width)) solid var(--mind-trace-weekly-story-accent);
+  background: transparent;
+}
+
+.mind-trace-weekly-story-topic-insight-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-3);
+  font-family: var(--font-interface);
+}
+
+.mind-trace-weekly-story-topic-insight-heading > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  color: var(--text-accent);
+  font-size: var(--font-small);
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-weekly-story-topic-insight-heading small {
+  color: var(--mind-trace-weekly-story-faint);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-weekly-story-topic-insight-observation {
+  max-width: 76ch;
+  margin: 0;
+  color: var(--text-normal);
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-weekly-story-topic-insight-question {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--size-4-3);
+  align-items: baseline;
+  padding-block-start: var(--size-4-3);
+  border-block-start: var(--border-width) dashed var(--mind-trace-weekly-story-rule);
+}
+
+.mind-trace-weekly-story-topic-insight-question > span {
+  color: var(--mind-trace-weekly-story-muted);
+  font-family: var(--font-interface);
+  font-size: var(--font-smallest);
+  font-weight: var(--font-semibold);
+  white-space: nowrap;
+}
+
+.mind-trace-weekly-story-topic-insight-question > p {
+  margin: 0;
+  color: var(--mind-trace-weekly-story-muted);
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-weekly-story-change > span,
+.mind-trace-weekly-story-validation-heading span {
+  color: var(--text-accent);
+  font-family: var(--font-interface);
+  font-size: var(--font-small);
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-weekly-story-change > p {
+  max-width: 78ch;
+  margin: var(--size-4-2) 0 0;
+  font-size: var(--font-medium);
+  font-weight: var(--font-semibold);
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-weekly-story-change {
+  margin-block-start: var(--size-4-5);
+  padding-block-start: var(--size-4-5);
+  border-block-start: var(--border-width) solid var(--mind-trace-weekly-story-rule);
+}
+
+.mind-trace-weekly-story-attribution {
+  padding: var(--size-4-5);
+  border: var(--border-width) solid var(--mind-trace-weekly-story-rule);
+  border-radius: var(--radius-m);
+  background: var(--mind-trace-weekly-story-paper);
+}
+
+.mind-trace-weekly-story-attribution-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--size-4-3);
+  color: var(--text-accent);
+}
+
+.mind-trace-weekly-story-attribution-heading > .mind-trace-weekly-story-icon {
+  width: var(--icon-m);
+  height: var(--icon-m);
+  margin-block-start: var(--size-2-1);
+}
+
+.mind-trace-weekly-story-attribution-heading h3 {
+  margin: 0;
+  color: var(--text-accent);
+  font-family: var(--font-text);
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-bold);
+}
+
+.mind-trace-weekly-story-attribution-heading p {
+  margin: var(--size-4-1) 0 0;
+  color: var(--mind-trace-weekly-story-muted);
+  font-size: var(--font-small);
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-weekly-story-attribution-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--size-4-3);
+  margin-block-start: var(--size-4-5);
+}
+
+.mind-trace-weekly-story-attribution-judgment,
+.mind-trace-weekly-story-attribution-group,
+.mind-trace-weekly-story-attribution-meta {
+  min-width: 0;
+  padding: var(--size-4-4);
+  border: var(--border-width) solid var(--mind-trace-weekly-story-rule);
+  border-radius: var(--radius-m);
+  background: var(--mind-trace-weekly-story-panel);
+}
+
+.mind-trace-weekly-story-attribution-card-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  min-height: var(--size-4-6);
+}
+
+.mind-trace-weekly-story-attribution-card-heading > .mind-trace-weekly-story-icon { color: var(--text-accent); }
+.mind-trace-weekly-story-attribution-group.is-counter .mind-trace-weekly-story-attribution-card-heading > .mind-trace-weekly-story-icon { color: var(--text-error); }
+.mind-trace-weekly-story-attribution-group.is-support .mind-trace-weekly-story-attribution-card-heading > .mind-trace-weekly-story-icon { color: var(--text-success); }
+
+.mind-trace-weekly-story-attribution-card-heading > strong {
+  font-family: var(--font-interface);
+  font-size: var(--font-small);
+}
+
+.mind-trace-weekly-story-attribution-badge,
+.mind-trace-weekly-story-attribution-count {
+  margin-inline-start: auto;
+  padding: var(--size-2-1) var(--size-4-2);
+  border: var(--border-width) solid color-mix(in srgb, var(--interactive-accent) 30%, var(--mind-trace-weekly-story-rule));
+  border-radius: var(--radius-s);
+  background: var(--mind-trace-weekly-story-wash);
+  color: var(--text-accent);
+  font-family: var(--font-interface);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-weekly-story-attribution-count {
+  min-width: var(--size-4-6);
+  border-radius: var(--radius-xl);
+  text-align: center;
+}
+
+.mind-trace-weekly-story-attribution-judgment > p,
+.mind-trace-weekly-story-attribution-evidence p {
+  margin: var(--size-4-2) 0 0;
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-weekly-story-attribution-group h4,
+.mind-trace-weekly-story-validation h4 {
+  margin: 0;
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  font-size: var(--font-small);
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-weekly-story-attribution-evidence + .mind-trace-weekly-story-attribution-evidence {
+  margin-block-start: var(--size-4-3);
+  padding-block-start: var(--size-4-3);
+  border-block-start: var(--border-width) solid var(--mind-trace-weekly-story-rule);
+}
+
+.mind-trace-weekly-story-attribution-meta {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--size-4-2) var(--size-4-3);
+  color: var(--mind-trace-weekly-story-muted);
+  font-family: var(--font-interface);
+  font-size: var(--font-small);
+}
+
+.mind-trace-weekly-story-attribution-meta > .mind-trace-weekly-story-icon {
+  margin-block-end: 0;
+}
+
+.mind-trace-weekly-story-attribution-meta > span {
+  display: block;
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-weekly-story-attribution-meta p {
+  margin: 0;
+  font-family: var(--font-text);
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-weekly-story-validation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--size-4-4);
+  margin-block-start: var(--size-4-5);
+  padding: var(--size-4-5);
+  border: var(--border-width) solid color-mix(in srgb, var(--interactive-accent) 44%, var(--mind-trace-weekly-story-rule));
+  border-radius: var(--radius-m);
+  background: var(--mind-trace-weekly-story-wash);
+}
+
+.mind-trace-weekly-story-validation-heading {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: flex-start;
+  gap: var(--size-4-3);
+}
+
+.mind-trace-weekly-story-validation-heading > .mind-trace-weekly-story-icon {
+  width: var(--icon-m);
+  height: var(--icon-m);
+  color: var(--text-accent);
+}
+
+.mind-trace-weekly-story-validation h4 {
+  margin-block-start: var(--size-4-1);
+  color: var(--text-accent);
+  font-size: var(--font-medium);
+}
+
+.mind-trace-weekly-story-validation-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--size-4-3);
+}
+
+.mind-trace-weekly-story-validation-item {
+  display: flex;
+  min-width: 0;
+  gap: var(--size-4-2);
+  padding: var(--size-4-3);
+  border: var(--border-width) solid var(--mind-trace-weekly-story-rule);
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--background-primary) 76%, transparent);
+}
+
+.mind-trace-weekly-story-validation-item > .mind-trace-weekly-story-icon { color: var(--text-accent); }
+.mind-trace-weekly-story-validation-item strong { font-family: var(--font-interface); font-size: var(--font-small); }
+.mind-trace-weekly-story-validation-item p { margin: var(--size-4-1) 0 0; color: var(--mind-trace-weekly-story-muted); font-size: var(--font-small); line-height: var(--line-height-normal); }
+.mind-trace-weekly-story-validation > .mind-trace-weekly-story-experiment-actions { align-content: start; margin-block-start: 0; }
+
+.mind-trace-weekly-story-evidence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-2);
+  margin-block-start: var(--size-4-2);
+}
+
+.mind-trace-weekly-story-evidence button {
+  min-height: auto;
+  padding: var(--size-2-1) var(--size-4-2);
+  border: var(--border-width) solid var(--mind-trace-weekly-story-rule);
+  border-radius: var(--radius-s);
+  background: var(--mind-trace-weekly-story-wash);
+  color: var(--text-accent);
+  font-family: var(--font-monospace);
+  font-size: var(--font-smallest);
+  font-variant-numeric: tabular-nums;
+}
+
+.mind-trace-weekly-story-evidence button:hover {
+  border-color: var(--mind-trace-weekly-story-rule-hover);
+  background: var(--background-modifier-hover);
+  color: var(--text-accent-hover);
+}
+
+.mind-trace-weekly-story-callback {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--size-4-3) var(--size-4-5);
+  margin-block-start: var(--size-4-5);
+  padding: var(--size-4-4);
+  border: 0;
+  border-inline-start: calc(var(--border-width) + var(--border-width) + var(--border-width)) solid var(--mind-trace-weekly-story-accent);
+  border-radius: 0;
+  background: transparent;
+}
+
+.mind-trace-weekly-story-callback > span {
+  color: var(--text-accent);
+  font-family: var(--font-interface);
+  font-size: var(--font-small);
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-weekly-story-callback > p { grid-column: 1; margin: 0; line-height: var(--line-height-normal); }
+.mind-trace-weekly-story-feedback,
+.mind-trace-weekly-story-experiment-actions { display: flex; flex-wrap: wrap; gap: var(--size-4-2); margin-block-start: var(--size-4-3); }
+.mind-trace-weekly-story-callback > .mind-trace-weekly-story-evidence { grid-column: 1; }
+.mind-trace-weekly-story-callback > .mind-trace-weekly-story-feedback { grid-column: 2; grid-row: 1 / span 3; align-content: start; justify-content: flex-end; margin-block-start: 0; }
+.mind-trace-weekly-story-feedback button,
+.mind-trace-weekly-story-experiment-actions button { font-size: var(--font-small); }
+.mind-trace-weekly-story-feedback button.is-selected,
+.mind-trace-weekly-story-experiment-actions button.is-selected { border-color: var(--mind-trace-weekly-story-accent); color: var(--text-on-accent); background: var(--mind-trace-weekly-story-accent); }
+.mind-trace-weekly-story-attribution-feedback { align-items: center; }
+.mind-trace-weekly-story-feedback-label { flex-basis: 100%; color: var(--mind-trace-weekly-story-muted); font-family: var(--font-interface); font-size: var(--font-small); }
+
+.mind-trace-weekly-story-handoff {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--size-4-3);
+  margin-block-start: clamp(var(--size-4-3), 2vw, var(--size-4-5));
+  padding: var(--size-4-5);
+  border: var(--border-width) solid var(--mind-trace-weekly-story-rule);
+  border-radius: var(--radius-m);
+  background: var(--mind-trace-weekly-story-paper);
+}
+
+.mind-trace-weekly-story-section-heading {
+  grid-column: 1 / -1;
+  padding-block-end: var(--size-4-2);
+}
+
+.mind-trace-weekly-story-section-heading > p {
+  max-width: 76ch;
+  margin: var(--size-4-2) 0 0;
+  color: var(--mind-trace-weekly-story-muted);
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-weekly-story-handoff-column {
+  --mind-trace-weekly-story-handoff-tone: var(--interactive-accent);
+  min-width: 0;
+  padding: var(--size-4-4);
+  border: 0;
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+
+.mind-trace-weekly-story-handoff-column.is-fading { --mind-trace-weekly-story-handoff-tone: var(--color-purple); }
+.mind-trace-weekly-story-handoff-column.is-continuing { --mind-trace-weekly-story-handoff-tone: var(--color-green); }
+.mind-trace-weekly-story-handoff-column.is-carryForward { --mind-trace-weekly-story-handoff-tone: var(--color-yellow); }
+
+.mind-trace-weekly-story-handoff-column h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  margin: 0 0 var(--size-4-3);
+  color: var(--mind-trace-weekly-story-handoff-tone);
+  font-family: var(--font-interface);
+  font-size: var(--font-small);
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-weekly-story-handoff-item {
+  position: relative;
+  padding-inline-start: var(--size-4-4);
+}
+
+.mind-trace-weekly-story-handoff-item::before {
+  position: absolute;
+  inset-block-start: 0.55em;
+  inset-inline-start: 0;
+  width: var(--size-4-2);
+  height: var(--size-4-2);
+  border-radius: 50%;
+  background: var(--mind-trace-weekly-story-handoff-tone);
+  content: "";
+}
+
+.mind-trace-weekly-story-handoff-item + .mind-trace-weekly-story-handoff-item { margin-block-start: var(--size-4-3); padding-block-start: var(--size-4-3); border-block-start: var(--border-width) solid var(--mind-trace-weekly-story-rule); }
+.mind-trace-weekly-story-handoff-item + .mind-trace-weekly-story-handoff-item::before { inset-block-start: calc(var(--size-4-3) + 0.55em); }
+.mind-trace-weekly-story-handoff-item p { margin: 0; line-height: var(--line-height-normal); }
+
+.mind-trace-weekly-story-closing {
+  margin-block-start: clamp(var(--size-4-3), 2vw, var(--size-4-5));
+  padding: clamp(var(--size-4-5), 3vw, var(--size-4-8));
+  border: var(--border-width) solid color-mix(in srgb, var(--mind-trace-weekly-story-accent) 36%, var(--mind-trace-weekly-story-rule));
+  border-radius: var(--radius-m);
+  background: var(--mind-trace-weekly-story-wash);
+}
+.mind-trace-weekly-story-guidance-why { max-width: 78ch; margin: var(--size-4-4) 0 0; color: var(--mind-trace-weekly-story-muted); line-height: var(--line-height-normal); }
+.mind-trace-weekly-story-guidance-action { max-width: 68ch; margin: var(--size-4-5) 0; font-size: var(--font-medium); font-weight: var(--font-semibold); line-height: var(--line-height-normal); }
+.mind-trace-weekly-story-guidance-meta { margin: var(--size-4-1) 0; color: var(--mind-trace-weekly-story-muted); font-size: var(--font-small); }
+.mind-trace-weekly-story-previous-experiment { margin-block-end: var(--size-4-5); padding-block-end: var(--size-4-4); border-block-end: var(--border-width) solid var(--mind-trace-weekly-story-rule); }
+.mind-trace-weekly-story-previous-experiment > span { color: var(--mind-trace-weekly-story-muted); font-family: var(--font-interface); font-size: var(--font-small); font-weight: var(--font-semibold); }
+
+.mind-trace-weekly-story-appendix {
+  margin-block-start: clamp(var(--size-4-3), 2vw, var(--size-4-5));
+  overflow: hidden;
+  border: var(--border-width) solid var(--mind-trace-weekly-story-rule);
+  border-radius: var(--radius-m);
+  background: var(--mind-trace-weekly-story-paper);
+}
+
+.mind-trace-weekly-story-sources > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-4-4) var(--size-4-5);
+  cursor: pointer;
+  font-family: var(--font-interface);
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-weekly-story-sources[open] > summary { border-block-end: var(--border-width) solid var(--mind-trace-weekly-story-rule); background: var(--mind-trace-weekly-story-wash); }
+.mind-trace-weekly-story-appendix > section,
+.mind-trace-weekly-story-sources > section { padding: var(--size-4-5); border-block-end: var(--border-width) solid var(--mind-trace-weekly-story-rule); }
+.mind-trace-weekly-story-appendix > section > h2,
+.mind-trace-weekly-story-sources > section > h2 {
+  margin: 0 0 var(--size-4-4);
+  color: var(--text-accent);
+  font-family: var(--font-text);
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-bold);
+  line-height: var(--line-height-tight);
+}
+.mind-trace-weekly-story-side-note { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: var(--size-4-4); padding: var(--size-4-4) 0; }
+.mind-trace-weekly-story-side-note + .mind-trace-weekly-story-side-note { border-block-start: var(--border-width) solid var(--mind-trace-weekly-story-rule); }
+.mind-trace-weekly-story-side-note time { color: var(--text-accent); font-family: var(--font-monospace); font-size: var(--font-small); font-variant-numeric: tabular-nums; }
+.mind-trace-weekly-story-side-note-copy { min-width: 0; }
+.mind-trace-weekly-story-side-note-copy > p { margin: 0; line-height: var(--line-height-normal); overflow-wrap: anywhere; }
+.mind-trace-weekly-story-coverage { padding: 0 var(--size-4-5) var(--size-4-5); color: var(--mind-trace-weekly-story-muted); font-size: var(--font-smallest); }
+
+.mind-trace-weekly-story-folio :where(button, a):focus-visible, .mind-trace-weekly-story-sources > summary:focus-visible {
+  outline: calc(var(--border-width) + var(--border-width)) solid var(--mind-trace-weekly-story-accent);
+  outline-offset: var(--size-2-1);
+}
+
+@container mind-trace-weekly-report (max-width: 1100px) {
+  .mind-trace-weekly-story-attribution-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container mind-trace-weekly-report (max-width: 880px) {
+  .mind-trace-weekly-story-header-top { flex-direction: column; }
+  .mind-trace-weekly-story-header-actions { justify-content: flex-start; }
+  .mind-trace-weekly-story-handoff { grid-template-columns: 1fr; }
+  .mind-trace-weekly-story-section-heading { grid-column: 1; }
+  .mind-trace-weekly-story-callback { grid-template-columns: 1fr; }
+  .mind-trace-weekly-story-callback > .mind-trace-weekly-story-feedback { grid-column: 1; grid-row: auto; justify-content: flex-start; }
+  .mind-trace-weekly-story-validation,
+  .mind-trace-weekly-story-validation-grid { grid-template-columns: 1fr; }
+  .mind-trace-weekly-story-validation > .mind-trace-weekly-story-experiment-actions { justify-content: flex-start; }
+}
+
+@container mind-trace-weekly-report (max-width: 660px) {
+  .mind-trace-saved-weekly-report-v7 { padding: var(--size-4-2); }
+  .mind-trace-weekly-story-folio { padding: 0; }
+
+  .mind-trace-weekly-story-header h1 { max-width: none; }
+  .mind-trace-weekly-story-header-actions { width: 100%; }
+
+  .mind-trace-weekly-story-state-header { flex-wrap: wrap; }
+  .mind-trace-weekly-story-state-body { --mind-trace-weekly-story-state-columns: 4.5rem minmax(0, 1fr); }
+  .mind-trace-weekly-story-state-row { row-gap: var(--size-4-2); min-height: 0; padding: var(--size-4-3) var(--size-4-4); }
+  .mind-trace-weekly-story-state-summary { justify-self: start; }
+  .mind-trace-weekly-story-state-plot { grid-column: 1 / -1; }
+  .mind-trace-weekly-story-state-date-row { display: block; padding-inline: var(--size-4-4); }
+  .mind-trace-weekly-story-state-day-list { grid-column: auto; }
+  .mind-trace-weekly-story-sequence { gap: var(--size-4-5); }
+  .mind-trace-weekly-story-sequence-event { grid-template-columns: 3.75rem minmax(0, 1fr); gap: var(--size-4-2); }
+  .mind-trace-weekly-story-sequence-event > div { padding-inline-start: var(--size-4-3); }
+  .mind-trace-weekly-story-trajectory { grid-template-columns: 1fr; }
+  .mind-trace-weekly-story-stage { min-height: 0; }
+  .mind-trace-weekly-story-stage + .mind-trace-weekly-story-stage { border-block-start: var(--border-width) solid var(--mind-trace-weekly-story-rule); border-inline-start: 0; }
+  .mind-trace-weekly-story-chronology,
+  .mind-trace-weekly-story-development,
+  .mind-trace-weekly-story-attribution,
+  .mind-trace-weekly-story-handoff { padding: var(--size-4-3); }
+  .mind-trace-weekly-story-attribution-grid { grid-template-columns: 1fr; }
+  .mind-trace-weekly-story-attribution-meta { grid-template-columns: auto minmax(0, 1fr); }
+  .mind-trace-weekly-story-attribution-meta p { grid-column: 1 / -1; }
+  .mind-trace-weekly-story-side-note { grid-template-columns: 1fr; gap: var(--size-4-1); }
+  .mind-trace-weekly-story-appendix > section,
+.mind-trace-weekly-story-sources > section { padding: var(--size-4-4); overflow-x: auto; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mind-trace-weekly-story-folio.is-entering > * { animation: mind-trace-weekly-story-reveal 220ms ease-out both; }
+  .mind-trace-weekly-story-folio.is-entering > *:nth-child(n + 3) { animation-delay: 60ms; }
+}
+@keyframes mind-trace-weekly-story-reveal { from { opacity: 0; transform: translateY(var(--size-4-2)); } to { opacity: 1; transform: none; } }
+
+.mind-trace-diary-card {
+  position: relative;
+  margin-bottom: clamp(28px, 5vw, 42px);
+  padding: clamp(28px, 5vw, 48px);
+  overflow: hidden;
+  border: 0;
+  border-top: 1px solid
+    color-mix(in srgb, var(--interactive-accent) 72%, transparent);
+  border-radius: 2px 2px calc(var(--radius-m) + 3px)
+    calc(var(--radius-m) + 3px);
+  box-shadow: 0 14px 40px
+    color-mix(in srgb, var(--mind-trace-shadow-color) 28%, transparent);
+}
+
+.mind-trace-diary-card::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 38px;
+  height: 38px;
+  border-bottom: 1px solid var(--mind-trace-hairline);
+  border-left: 1px solid var(--mind-trace-hairline);
+  background: var(--background-secondary);
+  content: "";
+  clip-path: polygon(100% 0, 0 0, 100% 100%);
+  pointer-events: none;
+}
+
+.mind-trace-diary-card:focus-within {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 18px 48px
+    color-mix(in srgb, var(--mind-trace-shadow-color) 38%, transparent);
+}
+
+.mind-trace-diary-heading {
+  align-items: flex-start;
+  margin-bottom: var(--size-4-5);
+}
+
+.mind-trace-diary-kicker {
+  margin-bottom: var(--size-2-2);
+  color: var(--text-accent);
+  font-family: var(--font-interface);
+  font-size: 0.68em;
+  font-weight: var(--font-semibold);
+  letter-spacing: 0.14em;
+}
+
+.mind-trace-diary-title {
+  font-family: var(--font-interface);
+  font-size: clamp(1.3em, 2.8vw, 1.65em);
+  font-weight: 650;
+}
+
+.mind-trace-diary-meta {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--size-2-1);
+  padding-right: var(--size-4-5);
+  color: var(--text-faint);
+  font-family: var(--font-interface);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-diary-writing {
+  position: relative;
+  padding-left: clamp(20px, 4vw, 42px);
+  border-left: 1px solid
+    color-mix(in srgb, var(--interactive-accent) 36%, transparent);
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(1.94em - 1px),
+    color-mix(in srgb, var(--text-muted) 10%, transparent)
+      calc(1.94em - 1px),
+    color-mix(in srgb, var(--text-muted) 10%, transparent) 1.94em
+  );
+}
+
+.mind-trace-facets-section {
+  margin-bottom: clamp(28px, 5vw, 42px);
+  padding: clamp(24px, 4vw, 36px);
+  border-radius: calc(var(--radius-m) + 5px);
+  background: var(--mind-trace-surface);
+}
+
+.mind-trace-facets-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(210px, 100%), 1fr)
+  );
+  gap: var(--size-4-3);
+}
+
+.mind-trace-facet-card {
+  --mind-trace-facet-color: var(--interactive-accent);
+  padding: var(--size-4-4);
+  border: 0;
+  border-top: 1px solid var(--mind-trace-facet-color);
+  border-radius: 2px 2px var(--radius-m) var(--radius-m);
+  background: var(--background-primary);
+  box-shadow: 0 6px 20px
+    color-mix(in srgb, var(--mind-trace-shadow-color) 18%, transparent);
+  transition:
+    box-shadow 140ms ease,
+    transform 140ms ease;
+}
+
+.mind-trace-facet-card:nth-child(3n + 2) {
+  --mind-trace-facet-color: color-mix(
+    in srgb,
+    var(--interactive-accent) 58%,
+    var(--color-green)
+  );
+}
+
+.mind-trace-facet-card:nth-child(3n) {
+  --mind-trace-facet-color: color-mix(
+    in srgb,
+    var(--interactive-accent) 58%,
+    var(--color-orange)
+  );
+}
+
+.mind-trace-facet-card:focus-within {
+  box-shadow: 0 10px 28px
+    color-mix(in srgb, var(--mind-trace-shadow-color) 30%, transparent);
+  transform: translateY(-2px);
+}
+
+.mind-trace-facet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-4);
+}
+
+.mind-trace-facet-kind {
+  padding: var(--size-2-1) var(--size-2-3);
+  border-radius: 999px;
+  background: color-mix(
+    in srgb,
+    var(--mind-trace-facet-color) 12%,
+    transparent
+  );
+  color: var(--mind-trace-facet-color);
+  font-size: var(--font-smallest);
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-facet-edit-hint {
+  color: var(--text-faint);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-facet-category {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  margin-bottom: var(--size-4-2);
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  font-size: 1.14em;
+  font-weight: 650;
+}
+
+input.mind-trace-facet-category {
+  width: fit-content;
+  min-width: 3em;
+  max-width: 100%;
+  padding: 0 0 var(--size-2-1);
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  field-sizing: content;
+}
+
+input.mind-trace-facet-category:hover {
+  border-bottom-color: var(--mind-trace-hairline);
+}
+
+input.mind-trace-facet-category:focus {
+  border-bottom-color: var(--mind-trace-facet-color);
+  outline: 0;
+}
+
+.mind-trace-facet-divider {
+  width: 28px;
+  height: 2px;
+  margin-bottom: var(--size-4-3);
+  background: var(--mind-trace-facet-color);
+}
+
+.mind-trace-facet-summary {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  min-height: 3.6em;
+  overflow: hidden;
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  font-size: var(--font-small);
+  line-height: 1.7;
+  resize: none;
+}
+
+.mind-trace-facet-category:hover,
+.mind-trace-facet-category:focus,
+.mind-trace-facet-summary:hover,
+.mind-trace-facet-summary:focus {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.mind-trace-diary-editor {
+  min-height: 11em;
+  font-family: var(--font-interface);
+  font-size: 1.05em;
+  line-height: 1.85;
+}
+
+.mind-trace-reflection-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(260px, 0.82fr);
+  align-items: stretch;
+  gap: var(--size-4-4);
+}
+
+.mind-trace-saved-file-view {
+  min-height: 100%;
+  height: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.mind-trace-saved-render {
+  width: 100%;
+}
+
+.mind-trace-saved-shell {
+  width: min(100%, 1040px);
+}
+
+.mind-trace-saved-header {
+  position: relative;
+  margin-bottom: clamp(34px, 6vw, 64px);
+  padding-right: 19em;
+  padding-bottom: var(--size-4-5);
+  border-bottom: 1px solid var(--mind-trace-hairline);
+}
+
+.mind-trace-saved-header p {
+  margin: var(--size-4-3) 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+
+.mind-trace-saved-header-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  gap: var(--size-4-2);
+}
+
+.mind-trace-saved-session {
+  margin-top: clamp(42px, 7vw, 76px);
+}
+
+.mind-trace-saved-session:first-of-type {
+  margin-top: 0;
+}
+
+.mind-trace-saved-session + .mind-trace-saved-session {
+  padding-top: clamp(42px, 7vw, 76px);
+  border-top: 1px solid var(--mind-trace-hairline);
+}
+
+.mind-trace-saved-copy {
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+
+.mind-trace-saved-diary {
+  min-height: 7em;
+  font-size: 1.05em;
+  line-height: 1.85;
+}
+
+.mind-trace-saved-journal .mind-trace-facet-category {
+  width: fit-content;
+  margin-bottom: var(--size-4-2);
+}
+
+.mind-trace-saved-journal .mind-trace-facet-summary,
+.mind-trace-saved-journal .mind-trace-insight-editor,
+.mind-trace-saved-journal .mind-trace-compact-editor {
+  min-height: 0;
+}
+
+.mind-trace-saved-self-scale {
+  margin-top: var(--size-4-2);
+}
+
+.mind-trace-saved-self-scale .mind-trace-rating-ai-point {
+  border-style: solid;
+}
+
+.mind-trace-saved-journal .mind-trace-theme-pill {
+  padding-right: var(--size-4-2);
+}
+
+.mind-trace-event-section {
+  margin: clamp(28px, 4vw, 44px) 0;
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid var(--mind-trace-hairline);
+  border-radius: calc(var(--radius-l) + 2px);
+  background: var(--mind-trace-surface);
+}
+
+.mind-trace-event-section > .mind-trace-card-heading {
+  align-items: flex-start;
+  margin-bottom: var(--size-4-4);
+}
+
+.mind-trace-event-section > .mind-trace-card-heading p {
+  margin: var(--size-2-1) 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-smallest);
+  line-height: 1.55;
+}
+
+.mind-trace-event-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-2);
+  color: var(--text-muted);
+  font-size: var(--font-smallest);
+  white-space: nowrap;
+}
+
+.mind-trace-event-heading-actions button {
+  min-height: 0;
+  padding: 4px 9px;
+  border: 1px solid var(--mind-trace-hairline);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-accent);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-event-preview-digest {
+  padding: var(--size-4-3) var(--size-4-4);
+  border: 1px solid var(--mind-trace-hairline);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+}
+
+.mind-trace-event-preview-digest ul {
+  display: grid;
+  gap: var(--size-2-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mind-trace-event-preview-digest li {
+  display: grid;
+  grid-template-columns: minmax(160px, 0.8fr) minmax(0, 1.2fr);
+  gap: var(--size-4-3);
+  padding-bottom: var(--size-2-2);
+  border-bottom: 1px solid var(--mind-trace-hairline);
+}
+
+.mind-trace-event-preview-digest li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.mind-trace-event-preview-digest strong {
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-event-preview-digest li > span,
+.mind-trace-event-preview-digest > p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-event-editor-list {
+  display: grid;
+  gap: var(--size-4-3);
+}
+
+.mind-trace-event-editor-card {
+  padding: var(--size-4-4);
+  border: 1px solid var(--mind-trace-hairline);
+  border-radius: var(--radius-l);
+  background: var(--background-primary);
+}
+
+.mind-trace-event-editor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-3);
+  margin-bottom: var(--size-4-3);
+  color: var(--text-accent);
+  font-size: var(--font-smallest);
+  font-weight: var(--font-semibold);
+  letter-spacing: 0.08em;
+}
+
+.mind-trace-event-editor-label,
+.mind-trace-event-editor-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-2);
+}
+
+.mind-trace-event-editor-label strong {
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  letter-spacing: 0;
+}
+
+.mind-trace-event-remove,
+.mind-trace-event-editor-controls button,
+.mind-trace-event-element-row button {
+  min-height: 0;
+  padding: 4px 9px;
+  border: 1px solid var(--mind-trace-hairline);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-event-remove:hover,
+.mind-trace-event-editor-controls button:hover,
+.mind-trace-event-element-row button:hover,
+.mind-trace-event-add-element:hover,
+.mind-trace-event-add:hover {
+  border-color: var(--interactive-accent);
+  color: var(--text-normal);
+}
+
+.mind-trace-event-editor-card.is-collapsed {
+  padding-block: var(--size-4-3);
+}
+
+.mind-trace-event-editor-card.is-collapsed .mind-trace-event-editor-heading {
+  margin-bottom: 0;
+}
+
+.mind-trace-saved-event-section.is-editing {
+  border-color: color-mix(in srgb, var(--interactive-accent) 48%, var(--mind-trace-hairline));
+}
+
+.mind-trace-event-edit-actions {
+  justify-content: flex-end;
+  margin-top: var(--size-4-4);
+}
+
+.mind-trace-event-title-input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  font-size: 1.12em;
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-event-summary-input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  min-height: 3.2em;
+  margin-top: var(--size-2-2);
+  padding: var(--size-2-2) 0;
+  color: var(--text-muted);
+  line-height: 1.65;
+  resize: none;
+}
+
+.mind-trace-event-title-input:focus,
+.mind-trace-event-summary-input:focus {
+  box-shadow: inset 0 -1px 0 var(--interactive-accent);
+}
+
+.mind-trace-event-elements-editor {
+  display: grid;
+  gap: var(--size-2-2);
+  margin-top: var(--size-4-3);
+  padding-top: var(--size-4-3);
+  border-top: 1px solid var(--mind-trace-hairline);
+}
+
+.mind-trace-event-element-row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  gap: var(--size-2-2);
+}
+
+.mind-trace-event-identity-row {
+  display: grid;
+  grid-template-columns: 112px 112px minmax(0, 1fr);
+  gap: var(--size-2-2);
+}
+
+.mind-trace-event-editor-subtitle {
+  margin-top: var(--size-4-3);
+  color: var(--text-faint);
+  font-size: var(--font-smallest);
+  font-weight: var(--font-semibold);
+  letter-spacing: 0.08em;
+}
+
+.mind-trace-event-argument-row {
+  grid-template-columns: 92px 112px minmax(0, 1fr) auto;
+}
+
+.mind-trace-event-relations-editor,
+.mind-trace-event-traces-editor {
+  display: grid;
+  gap: var(--size-2-2);
+  margin-top: var(--size-2-2);
+}
+
+.mind-trace-event-trace-row {
+  display: grid;
+  grid-template-columns: 112px 124px minmax(140px, 1fr) minmax(140px, 1fr) auto;
+  gap: var(--size-2-2);
+}
+
+.mind-trace-event-trace-row select,
+.mind-trace-event-trace-row input {
+  width: 100%;
+  min-width: 0;
+  border-color: var(--mind-trace-hairline);
+  background: var(--background-primary);
+}
+
+.mind-trace-event-relation-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) 112px minmax(110px, 1fr) minmax(100px, 1fr) auto;
+  gap: var(--size-2-2);
+}
+
+.mind-trace-event-identity-row select,
+.mind-trace-event-identity-row input,
+.mind-trace-event-relation-row select,
+.mind-trace-event-relation-row input {
+  width: 100%;
+  min-width: 0;
+}
+
+.mind-trace-event-element-row select,
+.mind-trace-event-element-row input {
+  width: 100%;
+  min-width: 0;
+  border-color: var(--mind-trace-hairline);
+  background: var(--background-primary);
+}
+
+.mind-trace-event-add-element {
+  min-height: 0;
+  padding: 4px 9px;
+  border: 1px solid var(--mind-trace-hairline);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-smallest);
+  justify-self: start;
+}
+
+.mind-trace-event-add {
+  min-height: 0;
+  padding: 4px 9px;
+  border: 1px solid var(--mind-trace-hairline);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-accent);
+  font-size: var(--font-smallest);
+  justify-self: start;
+  margin-top: var(--size-4-3);
+}
+
+.mind-trace-event-editor-empty,
+.mind-trace-event-inline-state {
+  padding-block: var(--size-4-2);
+  color: var(--text-muted);
+}
+
+.mind-trace-event-empty-title {
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-event-editor-empty p,
+.mind-trace-event-inline-state p {
+  margin: var(--size-2-2) 0 0;
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-event-inline-state > button {
+  margin-top: var(--size-4-3);
+}
+
+.mind-trace-event-inline-state.is-error {
+  padding-inline-start: var(--size-4-3);
+  border-inline-start: 2px solid color-mix(in srgb, var(--color-orange) 60%, var(--mind-trace-hairline));
+  color: var(--text-muted);
+}
+
+.mind-trace-event-ledger {
+  display: grid;
+  gap: var(--size-4-3);
+  margin-top: var(--size-4-4);
+}
+
+.mind-trace-event-ledger-item {
+  padding: 0 0 var(--size-4-3) var(--size-4-4);
+  border-bottom: 1px solid var(--mind-trace-hairline);
+  border-left: 2px solid color-mix(in srgb, var(--interactive-accent) 56%, transparent);
+  transition:
+    background 240ms ease,
+    border-left-color 240ms ease,
+    box-shadow 240ms ease;
+}
+
+.mind-trace-event-ledger-item:last-child {
+  border-bottom: 0;
+}
+
+.mind-trace-event-ledger-item.is-focused {
+  border-left-color: var(--interactive-accent);
+  background: color-mix(in srgb, var(--mind-trace-soft-accent) 55%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 55%, transparent);
+}
+
+.mind-trace-event-ledger-heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--size-4-3);
+}
+
+.mind-trace-event-ledger-index {
+  color: var(--text-faint);
+  font-family: var(--font-monospace);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-event-ledger-title {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: 1em;
+  font-weight: var(--font-semibold);
+  text-align: left;
+}
+
+button.mind-trace-event-ledger-title:hover {
+  color: var(--text-accent);
+}
+
+.mind-trace-event-ledger-item > p {
+  margin: var(--size-2-2) 0;
+  color: var(--text-muted);
+  line-height: 1.65;
+}
+
+.mind-trace-event-status {
+  color: var(--text-faint);
+  font-family: var(--font-monospace);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-event-traces {
+  display: grid;
+  gap: var(--size-2-2);
+  margin: var(--size-4-3) 0;
+  padding-left: var(--size-4-3);
+  border-left: 1px solid color-mix(in srgb, var(--mind-trace-role-observation) 42%, var(--mind-trace-hairline));
+}
+
+.mind-trace-event-trace {
+  min-width: 0;
+}
+
+.mind-trace-event-trace-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--text-faint);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-event-trace-heading > :first-child {
+  color: var(--mind-trace-role-observation);
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-event-trace > p {
+  margin: 3px 0 0;
+  color: var(--text-normal);
+  line-height: 1.55;
+}
+
+.mind-trace-event-trace > small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-faint);
+  line-height: 1.5;
+}
+
+.mind-trace-event-ledger-elements {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-2);
+}
+
+.mind-trace-event-element,
+.mind-trace-event-kind-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid var(--mind-trace-hairline);
+  border-radius: 7px;
+  color: var(--text-muted);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-event-element.is-person,
+.mind-trace-event-kind-legend .is-person {
+  border-radius: 999px;
+}
+
+.mind-trace-event-element.is-place,
+.mind-trace-event-kind-legend .is-place {
+  border-style: double;
+}
+
+.mind-trace-event-element.is-topic,
+.mind-trace-event-kind-legend .is-topic {
+  border-style: dashed;
+}
+
+.mind-trace-event-element > span {
+  color: var(--text-faint);
+}
+
+.mind-trace-event-element > strong {
+  color: var(--text-normal);
+  font-weight: var(--font-medium);
+}
+
+.mind-trace-event-ledger-relations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-2);
+  margin-top: var(--size-2-2);
+}
+
+.mind-trace-event-ledger-relations > span {
+  padding: 3px 8px;
+  border: 1px dashed color-mix(in srgb, var(--mind-trace-star-amber) 52%, var(--mind-trace-hairline));
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-event-snapshot-status,
+.mind-trace-event-backfill-message {
+  display: flex;
+  gap: var(--size-2-2);
+  margin-bottom: var(--size-4-3);
+  padding: var(--size-4-3);
+  border-left: 2px solid var(--interactive-accent);
+  background: var(--mind-trace-soft-accent);
+  color: var(--text-muted);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-event-snapshot-status strong {
+  color: var(--text-normal);
+}
+
+.mind-trace-event-coverage-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-3);
+  margin-bottom: var(--size-4-3);
+  padding: var(--size-4-3) var(--size-4-4);
+  border: 1px solid var(--mind-trace-hairline);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+}
+
+.mind-trace-event-coverage-card strong {
+  color: var(--text-normal);
+}
+
+.mind-trace-event-coverage-card p {
+  margin: var(--size-2-1) 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-weekly-element-graph {
+  overflow-x: auto;
+  border-top: 1px solid var(--mind-trace-hairline);
+  border-bottom: 1px solid var(--mind-trace-hairline);
+  position: relative;
+  margin-top: var(--size-4-3);
+}
+
+.mind-trace-event-kind-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-2);
+  position: static;
+  width: max-content;
+  margin: 0 0 var(--size-4-3);
+  padding: var(--size-2-2) 0;
+}
+
+.mind-trace-event-ledger-disclosure {
+  margin-top: var(--size-4-5);
+  border-top: 1px solid var(--mind-trace-hairline);
+  border-bottom: 1px solid var(--mind-trace-hairline);
+}
+
+.mind-trace-event-ledger-disclosure > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--size-2-2);
+  align-items: center;
+  padding: var(--size-4-3) var(--size-2-2);
+  color: var(--text-muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+.mind-trace-event-ledger-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.mind-trace-event-ledger-disclosure > summary::before {
+  color: var(--text-faint);
+  content: none;
+  font-size: 20px;
+  line-height: 1;
+  transform: rotate(0deg);
+  transform-origin: center;
+  transition: transform 140ms ease;
+}
+
+.mind-trace-event-ledger-disclosure[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.mind-trace-event-ledger-disclosure > summary:hover {
+  color: var(--text-normal);
+}
+
+.mind-trace-event-ledger-disclosure > summary:focus-visible {
+  color: var(--text-normal);
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.mind-trace-event-ledger-disclosure-title {
+  overflow: hidden;
+  color: currentColor;
+  font-family: var(--font-interface);
+  font-size: var(--font-small);
+  font-weight: var(--font-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mind-trace-event-ledger-disclosure-count {
+  color: var(--text-faint);
+  font-family: var(--font-monospace);
+  font-size: var(--font-smallest);
+  font-variant-numeric: tabular-nums;
+}
+
+.mind-trace-event-ledger-disclosure[open] > summary {
+  border-bottom: 1px solid var(--mind-trace-hairline);
+}
+
+.mind-trace-event-ledger-disclosure[open] > div {
+  padding-bottom: var(--size-4-3);
+}
+
+.mind-trace-weekly-event-ledger-host {
+  margin-top: var(--size-4-3);
+}
+
+.mind-trace-weekly-event-day {
+  margin-top: var(--size-4-4);
+}
+
+.mind-trace-weekly-event-day > time {
+  color: var(--text-accent);
+  font-family: var(--font-monospace);
+  font-size: var(--font-smallest);
+  font-variant-numeric: tabular-nums;
+}
+
+.mind-trace-print-document {
+  display: none;
+}
+
+.mind-trace-event-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--size-2-2) var(--size-2-3);
+  width: 100%;
+  padding: var(--size-2-2) 0;
+  border: 0;
+  border-bottom: 1px solid var(--mind-trace-hairline);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.mind-trace-event-row:last-child {
+  border-bottom: 0;
+}
+
+.mind-trace-view button.mind-trace-event-row {
+  background: transparent;
+}
+
+.mind-trace-view button.mind-trace-event-row:hover {
+  background: color-mix(in srgb, var(--background-modifier-hover) 55%, transparent);
+}
+
+.mind-trace-event-row:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.mind-trace-event-meta {
+  color: var(--text-faint);
+  font-family: var(--font-monospace);
+  font-size: var(--font-smallest);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mind-trace-event-type {
+  margin-left: auto;
+  color: var(--mind-trace-ink-blue);
+  font-size: var(--font-smallest);
+  white-space: nowrap;
+}
+
+.mind-trace-event-title {
+  overflow: hidden;
+  color: var(--text-normal);
+  font-size: var(--font-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mind-trace-saved-weekly-report {
+  font-family: var(--font-interface);
+}
+
+.mind-trace-saved-weekly-report .mind-trace-weekly-shell {
+  width: min(100%, 1040px);
+}
+
+.mind-trace-saved-weekly-report .mind-trace-card-title,
+.mind-trace-saved-weekly-report .mind-trace-rating-comparison-title {
+  font-family: var(--font-interface);
+}
+
+.mind-trace-saved-weekly-report .mind-trace-weekly-header h1 {
+  font-family: var(--font-interface);
+  color: var(--mind-trace-ink);
+  font-size: clamp(1.8em, 4vw, 2.55em);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+}
+
+.mind-trace-saved-weekly-report .mind-trace-weekly-header p,
+.mind-trace-saved-weekly-report time,
+.mind-trace-saved-weekly-report output {
+  font-family: var(--font-monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.mind-trace-saved-weekly-report .mind-trace-weekly-fold {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(148px, 0.34fr) minmax(0, 1.66fr);
+  margin-bottom: clamp(32px, 6vw, 54px);
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--mind-trace-ink-blue) 78%, transparent);
+  border-radius: 0;
+  background: var(--background-primary);
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--mind-trace-shadow-color) 28%, transparent);
+}
+
+.mind-trace-saved-weekly-report .mind-trace-weekly-fold::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  border-bottom: 1px solid var(--mind-trace-hairline);
+  border-left: 1px solid var(--mind-trace-hairline);
+  background: color-mix(in srgb, var(--mind-trace-mist) 72%, var(--background-secondary));
+  clip-path: polygon(100% 0, 0 0, 100% 100%);
+  content: "";
+  pointer-events: none;
+}
+
+.mind-trace-saved-weekly-report .mind-trace-weekly-fold-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: clamp(30px, 6vw, 58px) clamp(28px, 6vw, 62px);
+}
+
+.mind-trace-saved-weekly-report .mind-trace-weekly-summary {
+  max-width: 42em;
+  margin-top: var(--size-4-5);
+  padding-left: clamp(18px, 3vw, 30px);
+  border-left: 2px solid color-mix(in srgb, var(--mind-trace-ink-blue) 42%, transparent);
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(1.9em - 1px),
+    color-mix(in srgb, var(--text-muted) 8%, transparent) calc(1.9em - 1px),
+    color-mix(in srgb, var(--text-muted) 8%, transparent) 1.9em
+  );
+  font-size: clamp(1.02em, 2vw, 1.12em);
+  line-height: 1.9;
+}
+
+.mind-trace-saved-weekly-report .mind-trace-weekly-metrics {
+  margin-bottom: clamp(32px, 6vw, 54px);
+}
+
+.mind-trace-saved-weekly-report .mind-trace-weekly-metric-card {
+  background: color-mix(in srgb, var(--mind-trace-surface) 70%, var(--background-primary));
+}
+
+.mind-trace-saved-weekly-report .mind-trace-weekly-metric-value {
+  display: flex;
+  align-items: baseline;
+  gap: var(--size-2-2);
+}
+
+.mind-trace-saved-weekly-report .mind-trace-weekly-metric-value output {
+  color: var(--mind-trace-scale-color);
+  font-size: clamp(2.2em, 5vw, 3.35em);
+  font-weight: var(--font-bold);
+  line-height: 1;
+}
+
+.mind-trace-saved-weekly-report .mind-trace-weekly-metric-value span {
+  color: var(--text-faint);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-saved-weekly-report .mind-trace-rating-difference {
+  font-family: var(--font-monospace);
+  font-variant-numeric: tabular-nums;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--background-primary);
+}
+
+.mind-trace-saved-weekly-report .mind-trace-rating-difference.is-favorable {
+  color: var(--mind-trace-energy);
+}
+
+.mind-trace-saved-weekly-report .mind-trace-rating-difference.is-unfavorable {
+  color: var(--mind-trace-mood);
+}
+
+.mind-trace-saved-weekly-report .mind-trace-rating-difference.is-neutral {
+  color: var(--text-faint);
+}
+
+.mind-trace-saved-weekly-report .mind-trace-question-card .mind-trace-compact-editor {
+  min-height: 0;
+}
+
+.mind-trace-saved-weekly-report .mind-trace-weekly-truncated {
+  margin: var(--size-4-5) 0 0;
+  padding-top: var(--size-4-4);
+  border-top: 1px dashed var(--mind-trace-hairline);
+  color: var(--text-faint);
+  font-size: var(--font-smallest);
+  line-height: 1.6;
+}
+
+.mind-trace-saved-weekly-report .mind-trace-weekly-shell.is-entering > :not(.mind-trace-weekly-header) {
+  animation: mind-trace-weekly-section-in 250ms ease-out both;
+}
+
+@keyframes mind-trace-weekly-section-in {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.mind-trace-monthly-shell,
+.mind-trace-saved-monthly-report {
+  --mind-trace-month-accent: var(--mind-trace-ink-blue);
+}
+
+.mind-trace-monthly-rhythm {
+  margin-top: 24px;
+  padding: 24px;
+  border: 1px solid var(--mind-trace-hairline);
+  border-radius: var(--radius-l);
+  background: color-mix(in srgb, var(--background-secondary) 68%, transparent);
+}
+
+.mind-trace-monthly-rhythm-axis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.mind-trace-monthly-rhythm-week {
+  min-height: 116px;
+  padding: 12px;
+  border-top: 2px solid color-mix(in srgb, var(--mind-trace-month-accent) 42%, var(--mind-trace-hairline));
+  border-bottom: 1px solid var(--mind-trace-hairline);
+  background: var(--background-primary);
+}
+
+.mind-trace-monthly-rhythm-label {
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+}
+
+.mind-trace-monthly-rhythm-bars {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: end;
+  gap: 7px;
+  height: 48px;
+  margin: 12px 0 8px;
+}
+
+.mind-trace-monthly-rhythm-bar {
+  height: max(6px, calc(var(--mind-trace-rhythm-value) * 8px));
+  min-height: 6px;
+  border-radius: 3px 3px 1px 1px;
+  background: var(--mind-trace-month-accent);
+  opacity: 0.75;
+}
+
+.mind-trace-monthly-rhythm-bar.is-energy {
+  background: var(--mind-trace-energy);
+}
+
+.mind-trace-monthly-rhythm-bar.is-stress {
+  background: var(--mind-trace-stress);
+}
+
+.mind-trace-monthly-rhythm-meta {
+  color: var(--text-faint);
+  font-size: 0.74rem;
+}
+
+.mind-trace-monthly-graph-disclosure {
+  margin-top: 24px;
+  border: 1px solid var(--mind-trace-hairline);
+  border-radius: var(--radius-l);
+  background: color-mix(in srgb, var(--background-secondary) 58%, transparent);
+}
+
+.mind-trace-monthly-graph-disclosure > summary {
+  padding: 16px 18px;
+  color: var(--text-normal);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.mind-trace-monthly-graph-disclosure > summary:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.mind-trace-monthly-graph-disclosure .mind-trace-monthly-element-graph {
+  margin: 0;
+  border-top: 1px solid var(--mind-trace-hairline);
+  border-radius: 0 0 var(--radius-l) var(--radius-l);
+}
+
+.mind-trace-view .mind-trace-event-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 7px 9px;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--mind-trace-keyline);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.mind-trace-view .mind-trace-event-row:last-child { border-bottom: 0; }
+.mind-trace-view .mind-trace-event-row:hover { background: var(--background-modifier-hover); }
+.mind-trace-view .mind-trace-event-meta { color: var(--text-faint); font-family: var(--font-monospace); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mind-trace-view .mind-trace-event-type { color: var(--interactive-accent); font-size: 13px; white-space: nowrap; }
+.mind-trace-view .mind-trace-event-row::after { content: none; }
+
+.mind-trace-view .mind-trace-event-row-icon {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+  color: var(--text-faint);
+}
+
+.mind-trace-view .mind-trace-event-row-icon svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.8;
+}
+
+.mind-trace-view .mind-trace-event-ledger-disclosure > summary::before {
+  content: none;
+}
+
+.mind-trace-view .mind-trace-event-ledger-disclosure-chevron {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  color: var(--text-faint);
+  transition: transform var(--mind-trace-transition);
+}
+
+.mind-trace-view .mind-trace-event-ledger-disclosure-chevron svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.8;
+}
+
+.mind-trace-view .mind-trace-event-ledger-disclosure[open] .mind-trace-event-ledger-disclosure-chevron {
+  transform: rotate(90deg);
+}
+
+.mind-trace-view .mind-trace-saved-shell,
+.mind-trace-view .mind-trace-saved-weekly-report,
+.mind-trace-view .mind-trace-saved-monthly-report {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.mind-trace-view .mind-trace-saved-header h1 { color: var(--text-normal); font-size: clamp(23px, 3vw, 30px); font-weight: 650; letter-spacing: -0.025em; line-height: 1.24; }
+.mind-trace-view .mind-trace-saved-header p { margin: 7px 0 0; color: var(--mind-trace-readable-meta); font-size: 14px; line-height: 1.55; }
+.mind-trace-view .mind-trace-saved-session { margin: 0; padding: 18px 0; border-top: 1px solid var(--mind-trace-keyline); }
+.mind-trace-view .mind-trace-saved-session:first-of-type { border-top: 0; }
+.mind-trace-view .mind-trace-saved-weekly-report .mind-trace-weekly-summary { background-image: none; }
+.mind-trace-view.mind-trace-saved-file-view {
+  box-sizing: border-box;
+  width: min(100%, var(--mind-trace-content-width));
+  max-width: var(--mind-trace-content-width);
+  margin-inline: auto;
+  padding: 28px var(--mind-trace-content-padding) 72px;
+}
+.mind-trace-view .mind-trace-saved-render {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  height: auto;
+  max-width: none;
+  overflow: visible;
+}
+.mind-trace-view .mind-trace-weekly-summary {
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+}
+
+.mind-trace-view .mind-trace-saved-weekly-report .mind-trace-weekly-fold {
+  min-height: 0;
+  height: auto;
+}
+
+.mind-trace-view .mind-trace-saved-weekly-report .mind-trace-weekly-fold-body {
+  justify-content: flex-start;
+}
+.mind-trace-view:is(.mind-trace-saved-file-view, .mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) {
+  --mind-trace-reader-line: var(--mind-trace-keyline);
+  --mind-trace-reader-line-strong: var(--mind-trace-keyline-strong);
+}
+
+.mind-trace-view:is(.mind-trace-saved-file-view, .mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-saved-render, .mind-trace-view:is(.mind-trace-saved-file-view, .mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-saved-shell {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+.mind-trace-view:is(.mind-trace-saved-file-view, .mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-saved-header {
+  margin: 0 0 20px;
+  padding: 0 0 16px;
+  border-bottom: 1px solid var(--mind-trace-reader-line);
+}
+
+.mind-trace-view:is(.mind-trace-saved-file-view, .mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-saved-session {
+  margin: 0;
+  padding: 20px 0 28px;
+  border-top: 1px solid var(--mind-trace-reader-line);
+}
+
+.mind-trace-view:is(.mind-trace-saved-file-view, .mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-saved-session:first-of-type {
+  border-top: 0;
+}
+
+.mind-trace-view:is(.mind-trace-saved-file-view, .mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-weekly-metrics {
+  border-top: 1px solid var(--mind-trace-reader-line);
+  border-bottom: 1px solid var(--mind-trace-reader-line);
+}
+
+.mind-trace-view.mind-trace-saved-file-view .mind-trace-diary-writing {
+  max-width: 68ch;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.mind-trace-view:is(.mind-trace-saved-file-view, .mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-event-section {
+  margin: 0;
+  padding: 20px 0 24px;
+  border: 0;
+  border-bottom: 1px solid var(--mind-trace-reader-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.mind-trace-view:is(.mind-trace-saved-file-view, .mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-event-editor-card, .mind-trace-view:is(.mind-trace-saved-file-view, .mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) :where(.mind-trace-monthly-graph-disclosure, .mind-trace-weekly-element-graph, .mind-trace-monthly-element-graph) {
+  border-radius: var(--radius-m);
+  box-shadow: none;
+}
+.mind-trace-view:is(.mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-facets-section {
+  margin: 0;
+  padding: 20px 0 24px;
+  border: 0;
+  border-bottom: 1px solid var(--mind-trace-reader-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.mind-trace-view:is(.mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-facets-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  border-top: 1px solid var(--mind-trace-reader-line);
+  border-bottom: 1px solid var(--mind-trace-reader-line);
+}
+
+.mind-trace-view:is(.mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-facet-card {
+  min-height: 0;
+  padding: 17px 16px 19px;
+  border: 0;
+  border-inline-start: 1px solid var(--mind-trace-reader-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.mind-trace-view:is(.mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-facet-card:nth-child(3n + 1) {
+  border-inline-start: 0;
+}
+
+.mind-trace-view:is(.mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-facet-card:nth-child(n + 4) {
+  border-top: 1px solid var(--mind-trace-reader-line);
+}
+
+.mind-trace-view:is(.mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-facet-kind {
+  padding: 0 0 3px;
+  border: 0;
+  border-bottom: 1px solid var(--mind-trace-role-record);
+  border-radius: 0;
+  background: transparent;
+}
+
+.mind-trace-view:is(.mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-facet-divider {
+  width: 100%;
+  height: 1px;
+  margin: 0 0 11px;
+  background: var(--mind-trace-reader-line);
+}
+.mind-trace-view:is(.mind-trace-saved-file-view, .mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-reflection-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(260px, 0.82fr);
+  gap: 0;
+  margin: 0;
+  padding: 20px 0 24px;
+  border-bottom: 1px solid var(--mind-trace-reader-line);
+}
+
+.mind-trace-view:is(.mind-trace-saved-file-view, .mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-insights-card {
+  min-width: 0;
+  padding: 0 20px 0 0;
+  border: 0;
+  border-inline-end: 1px solid var(--mind-trace-reader-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.mind-trace-view:is(.mind-trace-saved-file-view, .mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-insight-row {
+  margin: 0;
+  padding: 14px 0;
+  border-top: 1px solid var(--mind-trace-reader-line);
+}
+
+.mind-trace-view:is(.mind-trace-saved-file-view, .mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-insight-mark {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--mind-trace-role-observation);
+  text-align: left;
+}
+
+.mind-trace-view:is(.mind-trace-saved-file-view, .mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-next-column {
+  display: grid;
+  grid-template-rows: auto auto;
+  gap: 0;
+  min-width: 0;
+  padding-left: 20px;
+}
+
+.mind-trace-view:is(.mind-trace-saved-file-view, .mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) :where(.mind-trace-action-card, .mind-trace-question-card) {
+  min-width: 0;
+  padding: 0 0 17px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.mind-trace-view:is(.mind-trace-saved-file-view, .mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-question-card {
+  padding-top: 17px;
+  padding-bottom: 0;
+  border-top: 1px solid var(--mind-trace-reader-line);
+}
+
+.mind-trace-view:is(.mind-trace-saved-file-view, .mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-themes-section {
+  margin: 0;
+  padding: 20px 0 24px;
+  border-top: 0;
+  border-bottom: 1px solid var(--mind-trace-reader-line);
+  background: transparent;
+}
+
+.mind-trace-view:is(.mind-trace-saved-file-view, .mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-theme-pill:first-child {
+  border-inline-start: 0;
+}
+
+.mind-trace-view:is(.mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-weekly-metrics {
+  margin: 0 0 22px;
+}
+
+.mind-trace-view:is(.mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-monthly-rhythm {
+  margin: 0 0 22px;
+  padding: 20px 0 22px;
+  border-top: 1px solid var(--mind-trace-reader-line);
+  border-bottom: 1px solid var(--mind-trace-reader-line);
+  background: transparent;
+}
+
+.mind-trace-view:is(.mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-monthly-rhythm-axis {
+  gap: 0;
+  margin-top: 14px;
+  border-top: 1px solid var(--mind-trace-reader-line);
+  border-bottom: 1px solid var(--mind-trace-reader-line);
+}
+
+.mind-trace-view:is(.mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-monthly-rhythm-week {
+  min-height: 106px;
+  padding: 12px;
+  border: 0;
+  border-inline-start: 1px solid var(--mind-trace-reader-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.mind-trace-view:is(.mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-monthly-rhythm-week:first-child {
+  border-inline-start: 0;
+}
+.mind-trace-view:is(.mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-weekly-fold {
+  display: grid;
+  grid-template-columns: minmax(170px, 0.34fr) minmax(0, 1.66fr);
+  min-height: 0;
+  margin: 0 0 22px;
+  padding: 0;
+  border-top: 1px solid var(--mind-trace-reader-line);
+  border-right: 0;
+  border-bottom: 1px solid var(--mind-trace-reader-line);
+  border-left: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  height: auto;
+}
+
+.mind-trace-view:is(.mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-weekly-fold-body {
+  justify-content: flex-start;
+  padding: 22px 24px 24px;
+}
+
+.mind-trace-view:is(.mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-weekly-summary {
+  max-width: none;
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 15px;
+  line-height: 1.82;
+  width: 100%;
+}
+
+.mind-trace-view .mind-trace-weekly-overview-index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--mind-trace-reader-line);
+  color: var(--mind-trace-readable-meta);
+  font-family: var(--font-monospace);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mind-trace-view .mind-trace-weekly-metric-scale {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(10px, 1fr));
+  gap: 4px;
+  width: min(100%, 180px);
+  margin-top: 12px;
+}
+
+.mind-trace-view .mind-trace-weekly-metric-scale-cell {
+  height: 5px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text-muted) 22%, var(--background-primary));
+}
+
+.mind-trace-view .mind-trace-rating-comparison-mood .mind-trace-weekly-metric-scale-cell.is-filled { background: var(--mind-trace-role-mood); }
+.mind-trace-view .mind-trace-rating-comparison-energy .mind-trace-weekly-metric-scale-cell.is-filled { background: var(--mind-trace-role-energy); }
+.mind-trace-view .mind-trace-rating-comparison-stress .mind-trace-weekly-metric-scale-cell.is-filled { background: var(--mind-trace-role-stress); }
+.mind-trace-view:is(.mind-trace-saved-file-view, .mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-theme-editor {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1px;
+  border: 1px solid var(--mind-trace-reader-line);
+  background: var(--mind-trace-reader-line);
+}
+
+.mind-trace-view:is(.mind-trace-saved-file-view, .mind-trace-saved-weekly-report, .mind-trace-saved-monthly-report) .mind-trace-theme-pill {
+  min-height: 40px;
+  padding: 10px 14px;
+  border: 0;
+  border-inline-start: 1px solid var(--mind-trace-reader-line);
+  border-radius: 0;
+  background: var(--background-primary);
+  min-width: 0;
+}
+.mind-trace-view .mind-trace-monthly-element-graph {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.mind-trace-view:is(.mind-trace-saved-file-view, .mind-trace-report-file-view) {
+  background: var(--mind-trace-reader-canvas);
+  color: var(--text-normal);
+}
+
+.mind-trace-view .mind-trace-event-traces {
+  border-inline-start-color: color-mix(in srgb, var(--mind-trace-role-observation) 72%, var(--mind-trace-keyline));
+}
+
+.mind-trace-view .mind-trace-facets-card {
+  padding-block: 16px;
+  border-top: 1px solid var(--mind-trace-keyline);
+  border-bottom: 1px solid var(--mind-trace-keyline);
+}
+
+.mind-trace-view .mind-trace-weekly-event-center {
+  border-top-color: color-mix(in srgb, var(--mind-trace-role-trajectory) 68%, var(--mind-trace-keyline));
+  background: var(--mind-trace-panel);
+}
+
+.mind-trace-view .mind-trace-monthly-event-center {
+  border-top-color: color-mix(in srgb, var(--mind-trace-role-observation) 72%, var(--mind-trace-keyline));
+}
+
+.mind-trace-view .mind-trace-weekly-event-ledger-disclosure > summary {
+  padding-block: 8px;
+}
+
+.mind-trace-view .mind-trace-event-editor {
+  min-width: 0;
+}
+
+.mind-trace-view .mind-trace-saved-event-editor {
+  border-inline-start-color: color-mix(in srgb, var(--mind-trace-role-record) 76%, var(--mind-trace-keyline));
+  min-width: 0;
+}
+
+.mind-trace-view .mind-trace-events-list.is-sparse .mind-trace-event-row {
+  min-height: 52px;
+  padding-block: 12px;
+}
+
+.mind-trace-view .mind-trace-events-list.is-balanced .mind-trace-event-row {
+  min-height: 42px;
+  padding-block: 8px;
+}
+
+.mind-trace-view .mind-trace-events-list.is-dense .mind-trace-event-row {
+  min-height: 38px;
+  padding-block: 6px;
+}
+
+.mind-trace-view .mind-trace-event-title {
+  overflow: hidden; color: var(--text-normal); font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-detail:focus-visible {
+  outline: var(--border-width) solid var(--background-modifier-border-focus);
+  outline-offset: var(--size-4-1);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-summary {
+  margin: var(--size-4-3) 0 0;
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-detail .mind-trace-event-traces {
+  margin-top: var(--size-4-3);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-detail .mind-trace-event-trace {
+  padding: var(--size-4-2) 0;
+  border-top: var(--border-width) solid var(--background-modifier-border);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-detail .mind-trace-event-trace:first-child {
+  border-top: 0;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-detail .mind-trace-event-trace-heading,
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-detail .mind-trace-event-trace small {
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-detail .mind-trace-event-trace p {
+  margin: var(--size-4-1) 0 0;
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-detail .mind-trace-event-ledger-elements,
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-detail .mind-trace-event-ledger-relations {
+  margin-top: var(--size-4-3);
+}
+
+.mind-trace-view .mind-trace-saved-shell .mind-trace-saved-session-time {
+  color: var(--text-accent);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.mind-trace-view .mind-trace-events-list .mind-trace-event-row {
+  flex: 0 0 auto;
+}
+
+.mind-trace-view .mind-trace-events-list .mind-trace-event-row[hidden] {
+  display: none;
+}
+.mind-trace-view.mind-trace-saved-file-view .mind-trace-diary-card {
+  margin: 0;
+  padding: 28px 0 30px;
+  border: 0;
+  border-top: 1px solid var(--mind-trace-reader-line);
+  border-bottom: 1px solid var(--mind-trace-reader-line);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+}
+
+.mind-trace-view.mind-trace-saved-file-view .mind-trace-diary-heading {
+  margin-bottom: 22px;
+  width: min(100%, 76ch);
+  max-width: 76ch;
+  margin-inline: auto;
+}
+
+.mind-trace-view .mind-trace-diary-writing.has-margin {
+  display: block;
+  grid-template-columns: minmax(0, 68ch) minmax(220px, 1fr);
+  align-items: start;
+  gap: clamp(24px, 4vw, 44px);
+  width: min(100%, 76ch);
+  max-width: 76ch;
+  margin-inline: auto;
+}
+
+.mind-trace-view.mind-trace-saved-file-view .mind-trace-saved-diary {
+  max-width: 76ch;
+  font-size: clamp(16px, 1.4vw, 18px);
+  line-height: 1.95;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  color: var(--text-normal);
+  letter-spacing: 0.008em;
+}
+
+.mind-trace-view .mind-trace-diary-writing.has-margin .mind-trace-saved-diary {
+  min-width: 0;
+  max-width: 76ch;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  color: var(--text-normal);
+  font-size: clamp(16px, 1.4vw, 18px);
+  letter-spacing: 0.008em;
+  line-height: 1.95;
+}
+
+.mind-trace-view .mind-trace-diary-notes {
+  width: min(100%, 76ch);
+  margin-top: 24px;
+  margin-inline: auto;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--mind-trace-reader-line-strong);
+  border-inline-start: 0;
+}
+
+.mind-trace-view .mind-trace-diary-notes ul {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 9px 20px;
+}
+.mind-trace-journal-regeneration-preview-body .mind-trace-diary-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+}
+
+.mind-trace-journal-regeneration-preview-body .mind-trace-diary-heading {
+  width: min(100%, 76ch);
+  max-width: 76ch;
+  margin-inline: auto;
+}
+
+.mind-trace-journal-regeneration-preview-body .mind-trace-diary-writing {
+  display: block;
+  width: min(100%, 76ch);
+  max-width: 76ch;
+  margin-inline: auto;
+}
+
+.mind-trace-journal-regeneration-preview-body .mind-trace-saved-diary {
+  min-height: 0;
+  max-width: 76ch;
+}
+
+.mind-trace-journal-regeneration-preview-body .mind-trace-diary-notes {
+  width: min(100%, 76ch);
+  margin-inline: auto;
+}
+.mind-trace-view.mind-trace-saved-journal .mind-trace-theme-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-2-2);
+  border: 0;
+  background: transparent;
+}
+
+.mind-trace-view.mind-trace-saved-journal .mind-trace-theme-pill {
+  min-height: 0;
+  padding: var(--size-2-2) var(--size-4-2);
+  border: 1px solid color-mix(in srgb, var(--interactive-accent) 28%, transparent);
+  border-radius: 999px;
+  background: var(--mind-trace-soft-accent);
+  color: var(--text-normal);
+  font-size: var(--font-smallest);
+}
+.mind-trace-event-ledger-host {
+  margin-top: var(--size-4-2);
+}
+
+.mind-trace-event-title-list {
+  display: grid;
+  gap: var(--size-2-2);
+}
+
+.mind-trace-event-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--size-4-3);
+  padding: var(--size-2-2) var(--size-2-3);
+  border-left: 2px solid transparent;
+  border-radius: var(--mind-trace-radius-control, 6px);
+}
+
+.mind-trace-event-title-row:hover {
+  background: var(--background-modifier-hover);
+}
+
+.mind-trace-event-title-row .mind-trace-event-ledger-title {
+  font-weight: var(--font-medium);
+}
+.mind-trace-saved-meta-line {
+  margin: var(--size-2-2) 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: 1.65;
+}
+
+.mind-trace-narrative-contrast-after > .mind-trace-saved-copy,
+.mind-trace-narrative-callback-current > .mind-trace-saved-copy {
+  color: var(--text-normal);
+}
+.mind-trace-evidence-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-popover, 40);
+  display: flex;
+  justify-content: flex-end;
+  background: color-mix(in srgb, var(--background-primary) 42%, transparent);
+}
+
+.mind-trace-evidence-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  width: min(420px, 92%);
+  height: 100%;
+  overflow-y: auto;
+  padding: var(--size-4-3);
+  border-inline-start: 1px solid var(--mind-trace-hairline);
+  background: var(--background-primary);
+  box-shadow: -8px 0 24px color-mix(in srgb, var(--background-primary) 36%, transparent);
+}
+
+.mind-trace-evidence-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--size-3-2);
+}
+
+.mind-trace-evidence-kicker {
+  color: var(--text-faint);
+  font-size: var(--font-smallest);
+  letter-spacing: 0.08em;
+}
+
+.mind-trace-evidence-close {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--font-smallest);
+  cursor: pointer;
+}
+
+.mind-trace-evidence-copy {
+  color: var(--text-muted);
+  border-inline-start: 2px solid var(--mind-trace-hairline);
+  padding-inline-start: var(--size-3-2);
+}
+
+.mind-trace-evidence-list {
+  display: grid;
+  gap: var(--size-4-2);
+}
+
+.mind-trace-evidence-event {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-1);
+  padding-bottom: var(--size-4-1);
+  border-bottom: 1px solid var(--mind-trace-hairline);
+}
+
+.mind-trace-evidence-event:last-child {
+  border-bottom: 0;
+}
+
+.mind-trace-evidence-meta {
+  display: flex;
+  gap: var(--size-2-2);
+  color: var(--text-faint);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-evidence-title {
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-evidence-summary {
+  color: var(--text-muted);
+}
+
+.mind-trace-evidence-open {
+  align-self: flex-start;
+  padding: 2px 10px;
+  border: 1px solid var(--mind-trace-hairline);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-accent);
+  font-size: var(--font-smallest);
+  cursor: pointer;
+}
+
+.mind-trace-evidence-open:hover {
+  background: var(--mind-trace-soft-accent);
+}
+
+.mind-trace-evidence-empty {
+  color: var(--text-faint);
+}
+
+.mind-trace-evidence-open:focus-visible,
+.mind-trace-evidence-close:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.mind-trace-view .mind-trace-journal-surface :where(
+  .mind-trace-rating-comparison,
+  .mind-trace-review-map,
+  .mind-trace-diary-card,
+  .mind-trace-event-section,
+  .mind-trace-facets-section,
+  .mind-trace-themes-section
+) {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--mind-trace-keyline);
+  border-radius: var(--radius-m);
+  background: var(--mind-trace-panel, var(--background-primary));
+  box-shadow: none;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-review-map {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  padding: 10px;
+  background: color-mix(in srgb, var(--mind-trace-role-record) 4%, var(--mind-trace-panel, var(--background-primary)));
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-rating-comparison-grid {
+  gap: 10px;
+  border: 0;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-rating-comparison-card {
+  min-width: 0;
+  border: 1px solid var(--mind-trace-keyline);
+  background: color-mix(in srgb, var(--background-primary) 42%, var(--mind-trace-panel, var(--background-primary)));
+  border-radius: var(--radius-m);
+  padding: var(--size-4-5);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-writing.has-margin {
+  width: min(100%, 76ch);
+  max-width: 76ch;
+  margin-inline: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-notes {
+  width: min(100%, 76ch);
+  margin: 16px auto 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--mind-trace-keyline);
+  border-inline-start: 0;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-reflection-grid > :where(.mind-trace-insights-card, .mind-trace-next-column) {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--mind-trace-keyline);
+  border-radius: var(--radius-m);
+  background: var(--mind-trace-panel, var(--background-primary));
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-insight-row {
+  margin: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--mind-trace-keyline);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-insight-row:first-of-type {
+  border-top: 0;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-theme-editor {
+  min-width: 0;
+}
+
+.mind-trace-view.mind-trace-saved-file-view .mind-trace-saved-header {
+  border-top: 0;
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.mind-trace-view.mind-trace-saved-file-view .mind-trace-saved-session {
+  border-top: 0;
+  border-bottom: 0;
+  padding: 0;
+}
+.mind-trace-view .mind-trace-journal-surface .mind-trace-rating-self,
+.mind-trace-view .mind-trace-journal-surface .mind-trace-rating-ai {
+  box-sizing: border-box;
+  padding-inline-start: 10px;
+}
+.mind-trace-view .mind-trace-journal-surface :is(
+  .mind-trace-rating-comparison,
+  .mind-trace-rating-comparison-card,
+  .mind-trace-review-map,
+  .mind-trace-diary-card,
+  .mind-trace-facets-section,
+  .mind-trace-facet-card,
+  .mind-trace-event-section,
+  .mind-trace-event-editor-card,
+  .mind-trace-reflection-grid > :where(.mind-trace-insights-card, .mind-trace-next-column),
+  .mind-trace-action-card,
+  .mind-trace-question-card,
+  .mind-trace-themes-section
+) {
+  background: var(--background-primary);
+}
+.mind-trace-view .mind-trace-event-type.is-interaction {
+  color: var(--mind-trace-role-observation);
+}
+
+.mind-trace-view .mind-trace-event-type.is-decision {
+  color: var(--mind-trace-role-record);
+}
+
+.mind-trace-view .mind-trace-event-type.is-action {
+  color: var(--mind-trace-role-trajectory);
+}
+
+.mind-trace-view .mind-trace-event-type.is-progress {
+  color: var(--mind-trace-role-energy);
+}
+
+.mind-trace-view .mind-trace-event-type.is-obstacle {
+  color: var(--mind-trace-role-stress);
+}
+
+.mind-trace-view .mind-trace-event-type.is-change {
+  color: var(--text-accent);
+}
+
+.mind-trace-view .mind-trace-event-type.is-experience {
+  color: color-mix(in srgb, var(--mind-trace-role-observation) 72%, var(--text-normal));
+}
+
+.mind-trace-view .mind-trace-event-type.is-intention,
+.mind-trace-view .mind-trace-event-type.is-open_loop {
+  color: color-mix(in srgb, var(--mind-trace-role-stress) 78%, var(--text-normal));
+}
+
+.mind-trace-view .mind-trace-event-type.is-other {
+  color: var(--text-muted);
+}
+
+.mind-trace-view .mind-trace-journal-surface {
+  display: grid;
+  gap: var(--size-4-6);
+  min-width: 0;
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+}
+
+.mind-trace-view .mind-trace-journal-surface :is(
+  .mind-trace-rating-comparison,
+  .mind-trace-review-map,
+  .mind-trace-diary-card,
+  .mind-trace-event-section,
+  .mind-trace-facets-section,
+  .mind-trace-reflection-grid > :where(.mind-trace-insights-card, .mind-trace-next-column),
+  .mind-trace-themes-section
+) {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background: var(--background-primary);
+  box-shadow: 0 var(--size-4-1) var(--size-4-4)
+    color-mix(in srgb, var(--background-modifier-border) 16%, transparent);
+}
+
+.mind-trace-view .mind-trace-journal-surface-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--size-4-4);
+  min-width: 0;
+  padding: 0 0 2px;
+  padding-inline: var(--size-4-1);
+}
+
+.mind-trace-view .mind-trace-journal-surface-heading > :first-child {
+  min-width: 0;
+}
+
+.mind-trace-view .mind-trace-saved-session-title {
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  font-size: var(--font-ui-medium);
+  font-weight: 650;
+  line-height: var(--line-height-tight);
+  margin-top: var(--size-4-2);
+}
+
+.mind-trace-view .mind-trace-journal-surface-meta {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--size-4-2);
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.mind-trace-view .mind-trace-journal-surface-meta time {
+  color: var(--text-accent);
+}
+
+.mind-trace-view .mind-trace-journal-surface-meta button,
+.mind-trace-view .mind-trace-saved-header-actions button {
+  min-height: var(--size-4-8);
+  padding: var(--size-4-2) var(--size-4-3);
+  border: var(--border-width) solid var(--background-modifier-border);
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-tight);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  box-shadow: none;
+}
+
+.mind-trace-view .mind-trace-journal-surface-meta button:hover,
+.mind-trace-view .mind-trace-diary-evidence-item:hover,
+.mind-trace-view .mind-trace-saved-header-actions button:hover {
+  border-color: var(--background-modifier-border-hover);
+  background: var(--background-modifier-hover);
+}
+
+.mind-trace-view .mind-trace-journal-surface-meta button:focus-visible,
+.mind-trace-view .mind-trace-diary-evidence-item:focus-visible,
+.mind-trace-view .mind-trace-diary-evidence-mark:focus-visible,
+.mind-trace-view .mind-trace-saved-header-actions button:focus-visible {
+  outline: var(--border-width) solid var(--background-modifier-border-focus);
+  outline-offset: var(--size-4-1);
+}
+
+.mind-trace-view .mind-trace-diary-card {
+  border-inline-start-color: color-mix(in srgb, var(--mind-trace-role-record) 76%, var(--mind-trace-keyline));
+  padding: var(--size-4-8);
+}
+
+.mind-trace-view .mind-trace-diary-heading {
+  align-items: start;
+  width: min(100%, 82ch);
+  margin-inline: auto;
+  margin-bottom: var(--size-4-4);
+}
+
+.mind-trace-view .mind-trace-diary-kicker {
+  color: var(--text-accent);
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+}
+
+.mind-trace-view .mind-trace-diary-title {
+  margin-top: var(--size-4-2);
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  font-size: var(--font-ui-medium);
+  font-weight: 650;
+  line-height: var(--line-height-tight);
+}
+
+.mind-trace-view .mind-trace-diary-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--size-4-1);
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+.mind-trace-view .mind-trace-diary-writing { background-image: none;
+  display: block;
+  width: min(100%, 82ch);
+  max-width: 76ch;
+  margin-inline: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.mind-trace-view .mind-trace-diary-editor-shell {
+  position: relative;
+  min-height: 14rem;
+  overflow: hidden;
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary-alt);
+}
+
+.mind-trace-view .mind-trace-diary-mirror {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 14rem;
+  padding: var(--size-4-6);
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  font-size: var(--font-ui-medium);
+  letter-spacing: 0.008em;
+  line-height: var(--line-height-normal);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.mind-trace-view .mind-trace-saved-diary {
+  max-width: 68ch; padding-left: 14px; border-left: 1px solid var(--mind-trace-role-record);
+  color: var(--text-normal);
+  line-height: var(--line-height-normal);
+  overflow-wrap: anywhere;
+  border-inline-start-color: color-mix(in srgb, var(--mind-trace-role-record) 76%, var(--mind-trace-keyline));
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 14rem;
+  padding: var(--size-4-6);
+  font-family: var(--font-text);
+  font-size: var(--font-ui-medium);
+  letter-spacing: 0.008em;
+  white-space: pre-wrap;
+}
+
+.mind-trace-view .mind-trace-diary-editor {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100%;
+  height: 100%;
+  margin: 0;
+  padding: var(--size-4-6);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--text-accent);
+  font-family: var(--font-text);
+  font-size: var(--font-ui-medium);
+  letter-spacing: 0.008em;
+  line-height: var(--line-height-normal);
+  -webkit-text-fill-color: transparent;
+  overflow: auto;
+  resize: none;
+}
+
+.mind-trace-view .mind-trace-diary-editor:is(:hover, :focus) {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+
+.mind-trace-view .mind-trace-diary-editor-shell:focus-within {
+  border-color: var(--background-modifier-border-focus);
+  box-shadow: 0 0 0 var(--size-4-1) color-mix(in srgb, var(--interactive-accent) 16%, transparent);
+}
+
+.mind-trace-view .mind-trace-diary-evidence-mark {
+  position: relative;
+  border-radius: var(--radius-s);
+  color: var(--text-normal);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: var(--border-width);
+  text-underline-offset: var(--size-4-1);
+}
+
+.mind-trace-view .mind-trace-diary-evidence-mark.is-evidence-focused,
+.mind-trace-view .mind-trace-diary-evidence-mark:hover {
+  outline: var(--border-width) solid currentColor;
+  outline-offset: var(--size-4-1);
+}
+
+.mind-trace-view .mind-trace-diary-evidence-legend {
+  width: min(100%, 82ch);
+  margin: var(--size-4-4) auto 0;
+  padding-top: var(--size-4-4);
+  border-top: var(--border-width) solid var(--background-modifier-border);
+}
+
+.mind-trace-view .mind-trace-diary-margin-title {
+  margin-bottom: 10px;
+  color: var(--text-accent);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.mind-trace-view .mind-trace-diary-evidence-help {
+  margin: var(--size-4-2) 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-view .mind-trace-diary-evidence-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-3);
+}
+
+.mind-trace-view .mind-trace-diary-evidence-item {
+  min-height: var(--size-4-8);
+  padding: var(--size-4-2) var(--size-4-3);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--interactive-normal);
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-tight);
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--size-4-2);
+  min-width: 0;
+  text-align: start;
+}
+
+.mind-trace-view .mind-trace-diary-evidence-swatch {
+  width: var(--size-4-3);
+  height: var(--size-4-3);
+  border-radius: var(--radius-s);
+  background: var(--interactive-accent);
+}
+
+.mind-trace-view .mind-trace-diary-evidence-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mind-trace-view .mind-trace-diary-evidence-state {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+
+.mind-trace-view .mind-trace-facets-section { margin-top: 19px; padding-top: 16px; border-top: 1px solid var(--mind-trace-keyline); background: transparent;
+  padding: var(--size-4-6);
+}
+
+.mind-trace-view .mind-trace-event-section {
+  border-top-color: color-mix(in srgb, var(--mind-trace-role-trajectory) 68%, var(--mind-trace-keyline));
+  padding: var(--size-4-6);
+  border-inline-start: var(--size-4-1) solid var(--interactive-accent);
+}
+
+.mind-trace-view .mind-trace-event-title-list {
+  display: grid;
+  gap: 0;
+}
+
+.mind-trace-view .mind-trace-event-title-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--size-4-3);
+  min-width: 0;
+  padding: var(--size-4-3) 0;
+  border-bottom: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+}
+
+.mind-trace-view .mind-trace-event-title-row:last-child {
+  border-bottom: 0;
+}
+
+.mind-trace-view .mind-trace-diary-evidence-number {
+  color: var(--text-faint);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+
+.mind-trace-view .mind-trace-event-ledger-index {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+}
+
+.mind-trace-view .mind-trace-event-ledger-title {
+  min-width: 0;
+  color: var(--text-normal);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.mind-trace-view .mind-trace-event-status {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.mind-trace-view .mind-trace-event-ledger {
+  display: grid;
+  gap: var(--size-4-3);
+  margin-top: var(--size-4-3);
+}
+
+.mind-trace-view .mind-trace-event-ledger-item {
+  min-width: 0;
+  padding: var(--size-4-4);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary-alt);
+}
+
+.mind-trace-view .mind-trace-event-ledger-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--size-4-2) var(--size-4-3);
+}
+
+.mind-trace-view .mind-trace-event-ledger-item > p {
+  margin: var(--size-4-2) 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-view .mind-trace-facets-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--size-4-3);
+  margin-top: var(--size-4-4);
+}
+
+.mind-trace-view .mind-trace-facet-card {
+  min-width: 0;
+  padding: var(--size-4-4);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary-alt);
+}
+
+.mind-trace-view .mind-trace-reflection-grid { margin-top: 19px; padding-top: 16px; border-top: 1px solid var(--mind-trace-keyline); background: transparent;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr);
+  gap: var(--size-4-6);
+  min-width: 0;
+}
+
+.mind-trace-view .mind-trace-reflection-grid > :where(.mind-trace-insights-card, .mind-trace-next-column) {
+  padding: var(--size-4-6);
+}
+
+.mind-trace-view .mind-trace-facet-category,
+.mind-trace-view .mind-trace-facet-summary {
+  font-family: var(--font-text);
+  font-size: var(--font-ui-medium);
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-view .mind-trace-saved-header {
+  display: block;
+  margin: 0 0 20px;
+  padding: var(--size-4-6);
+  border-bottom: 1px solid var(--mind-trace-keyline);
+  box-sizing: border-box;
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background: var(--background-primary);
+}
+
+.mind-trace-view .mind-trace-saved-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-4);
+}
+
+.mind-trace-view .mind-trace-saved-header-actions button .mind-trace-icon-label {
+  justify-content: center;
+}
+
+.mind-trace-view :is(.mind-trace-saved-header-actions, .mind-trace-journal-surface-meta) button.mod-cta {
+  border-color: var(--mind-trace-role-record);
+  background: var(--mind-trace-role-record);
+  color: var(--text-on-accent);
+}
+
+.mind-trace-view :is(.mind-trace-saved-header-actions, .mind-trace-journal-surface-meta) button.mod-cta:hover {
+  background: color-mix(in srgb, var(--mind-trace-role-record) 88%, var(--text-normal));
+}
+
+.mind-trace-view :is(.mind-trace-saved-header-actions, .mind-trace-journal-surface-meta) button:disabled {
+  color: var(--text-faint);
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+.mind-trace-view .mind-trace-journal-surface [class*="is-evidence-tone-"] .mind-trace-diary-evidence-swatch,
+.mind-trace-view .mind-trace-journal-surface [class*="is-evidence-tone-"] .mind-trace-diary-evidence-mark {
+  background: color-mix(in srgb, var(--interactive-accent) 14%, var(--background-primary));
+}
+
+.mind-trace-view .mind-trace-journal-surface .is-evidence-tone-blue .mind-trace-diary-evidence-swatch { background: color-mix(in srgb, var(--color-blue) 22%, var(--background-primary)); }
+.mind-trace-view .mind-trace-journal-surface .is-evidence-tone-green .mind-trace-diary-evidence-swatch { background: color-mix(in srgb, var(--color-green) 22%, var(--background-primary)); }
+.mind-trace-view .mind-trace-journal-surface .is-evidence-tone-orange .mind-trace-diary-evidence-swatch { background: color-mix(in srgb, var(--color-orange) 22%, var(--background-primary)); }
+.mind-trace-view .mind-trace-journal-surface .is-evidence-tone-purple .mind-trace-diary-evidence-swatch { background: color-mix(in srgb, var(--color-purple) 22%, var(--background-primary)); }
+.mind-trace-view .mind-trace-journal-surface .is-evidence-tone-cyan .mind-trace-diary-evidence-swatch { background: color-mix(in srgb, var(--color-cyan) 22%, var(--background-primary)); }
+.mind-trace-view .mind-trace-journal-surface .is-evidence-tone-pink .mind-trace-diary-evidence-swatch { background: color-mix(in srgb, var(--color-pink) 22%, var(--background-primary)); }
+
+.mind-trace-view .mind-trace-journal-surface .is-evidence-tone-blue.mind-trace-diary-evidence-mark { background: color-mix(in srgb, var(--color-blue) 22%, var(--background-primary)); text-decoration-color: var(--color-blue); }
+.mind-trace-view .mind-trace-journal-surface .is-evidence-tone-green.mind-trace-diary-evidence-mark { background: color-mix(in srgb, var(--color-green) 22%, var(--background-primary)); text-decoration-color: var(--color-green); }
+.mind-trace-view .mind-trace-journal-surface .is-evidence-tone-orange.mind-trace-diary-evidence-mark { background: color-mix(in srgb, var(--color-orange) 22%, var(--background-primary)); text-decoration-color: var(--color-orange); }
+.mind-trace-view .mind-trace-journal-surface .is-evidence-tone-purple.mind-trace-diary-evidence-mark { background: color-mix(in srgb, var(--color-purple) 22%, var(--background-primary)); text-decoration-color: var(--color-purple); }
+.mind-trace-view .mind-trace-journal-surface .is-evidence-tone-cyan.mind-trace-diary-evidence-mark { background: color-mix(in srgb, var(--color-cyan) 22%, var(--background-primary)); text-decoration-color: var(--color-cyan); }
+.mind-trace-view .mind-trace-journal-surface .is-evidence-tone-pink.mind-trace-diary-evidence-mark { background: color-mix(in srgb, var(--color-pink) 22%, var(--background-primary)); text-decoration-color: var(--color-pink); }
+.mind-trace-view .mind-trace-journal-surface .mind-trace-card-title {
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-medium);
+  font-weight: 600;
+  line-height: var(--line-height-tight);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-card-heading > span {
+  color: var(--text-faint);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+  line-height: var(--line-height-tight);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-section-kicker,
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-kicker,
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-meta {
+  font-family: var(--font-interface);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-facet-category {
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-medium);
+  font-weight: 600;
+  line-height: var(--line-height-tight);
+}
+
+.mind-trace-view .mind-trace-journal-surface :is(
+  .mind-trace-theme-pill,
+  .mind-trace-facet-kind,
+  .mind-trace-facet-edit-hint,
+  .mind-trace-rating-comparison-badge
+) {
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+}
+
+.mind-trace-view .mind-trace-journal-surface :is(
+  .mind-trace-rating-comparison,
+  .mind-trace-rating-comparison-card,
+  .mind-trace-rating-comparison-card output,
+  .mind-trace-rating-comparison-card p
+) {
+  font-family: var(--font-interface);
+}
+
+.mind-trace-view .mind-trace-journal-surface :is(.mind-trace-rating-ai-point, .mind-trace-rating-difference) {
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-heading {
+  width: 100%;
+  max-width: none;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-title {
+  font-size: calc(var(--font-ui-medium) + var(--font-ui-small));
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-mirror {
+  padding: var(--size-4-6);
+  font-size: var(--font-ui-medium);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-evidence-legend {
+  width: 100%;
+  max-width: none;
+  margin-top: var(--size-4-4);
+  padding-top: var(--size-4-4);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-title-row:first-child {
+  padding-top: 0;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-status {
+  max-width: 10ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-ledger {
+  width: 100%;
+  margin-top: 0;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-ledger-item {
+  box-sizing: border-box;
+  transform: none;
+  background: var(--background-primary-alt);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-inline-state {
+  flex: 1 1 auto;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-rating-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-rating-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  min-width: 0;
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  font-weight: 650;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-rating-card-title .mind-trace-icon {
+  color: var(--text-accent);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-rating-comparison-card:nth-child(1) .mind-trace-rating-card-title .mind-trace-icon {
+  color: var(--color-red);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-rating-comparison-card:nth-child(2) .mind-trace-rating-card-title .mind-trace-icon {
+  color: var(--color-green);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-rating-comparison-card:nth-child(3) .mind-trace-rating-card-title .mind-trace-icon {
+  color: var(--color-yellow);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-reflection-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(18rem, 0.85fr);
+  gap: var(--size-4-6);
+  min-width: 0;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-insights-card {
+  background: var(--background-primary);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-next-column {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  grid-template-rows: none;
+  align-content: start;
+  align-self: start;
+  gap: 12px;
+  background: var(--background-primary);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-next-column > :where(.mind-trace-action-card, .mind-trace-question-card) {
+  min-width: 0;
+  padding: var(--size-4-4);
+  border: var(--border-width) solid var(--background-modifier-border);
+  background: var(--background-primary-alt);
+  border-radius: var(--radius-m);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-themes-section {
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--size-4-4) var(--size-4-6);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+}
+
+.mind-trace-view .mind-trace-saved-shell .mind-trace-saved-header > :where(.mind-trace-eyebrow, h1, p) {
+  grid-column: 1;
+  min-width: 0;
+}
+
+.mind-trace-view .mind-trace-saved-shell .mind-trace-saved-header > h1 {
+  margin: 0;
+  font-family: var(--font-text);
+  font-size: calc(var(--font-ui-medium) + var(--font-ui-small));
+  line-height: var(--line-height-tight);
+}
+
+.mind-trace-view .mind-trace-saved-shell .mind-trace-saved-header > p {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+}
+
+.mind-trace-view .mind-trace-journal-surface-heading.is-compact {
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 0;
+}
+
+.mind-trace-view .mind-trace-journal-surface-heading.is-compact > :first-child {
+  display: none;
+}
+
+.mind-trace-view .mind-trace-journal-surface-heading.is-compact .mind-trace-journal-surface-meta {
+  justify-content: flex-end;
+}
+
+.mind-trace-view .mind-trace-saved-shell .mind-trace-saved-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--size-4-3) var(--size-4-6);
+  text-align: start;
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+  padding: var(--size-4-5) var(--size-4-6);
+}
+
+.mind-trace-view .mind-trace-saved-shell .mind-trace-saved-header > .mind-trace-eyebrow {
+  display: none;
+}
+
+.mind-trace-view .mind-trace-saved-shell .mind-trace-saved-date-row {
+  display: flex;
+  grid-column: 1;
+  align-items: baseline;
+  min-width: 0;
+  gap: var(--size-4-3);
+  padding-inline-start: 0;
+}
+
+.mind-trace-view .mind-trace-saved-shell .mind-trace-saved-date-row > h1 {
+  min-width: 0;
+  margin: 0;
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  font-size: calc(var(--font-ui-medium) * 2.4);
+  font-weight: 700;
+  line-height: var(--line-height-tight);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.mind-trace-view .mind-trace-saved-shell .mind-trace-saved-weekday {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  white-space: nowrap;
+}
+
+.mind-trace-view .mind-trace-saved-shell .mind-trace-saved-header > :where(p, .mind-trace-saved-meta-line) {
+  grid-column: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
+  text-align: start;
+  padding-inline-start: 0;
+}
+
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-facets-grid {
+  border: 0;
+  gap: 10px;
+  grid-auto-rows: 1fr;
+  align-items: stretch;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-facet-divider {
+  display: none;
+}
+
+.mind-trace-view .mind-trace-journal-surface :is(
+  .mind-trace-event-title-row,
+  .mind-trace-event-ledger-item,
+  .mind-trace-diary-evidence-item
+) {
+  box-sizing: border-box;
+  transform: none;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-title-row.is-evidence-focused,
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-ledger-item.is-evidence-focused {
+  background: transparent;
+  box-shadow: none;
+}
+
+.mind-trace-view .mind-trace-journal-surface
+  :is(.mind-trace-event-title-row, .mind-trace-event-ledger-item).is-evidence-focused
+  .mind-trace-event-ledger-title > :last-child {
+  text-decoration-line: underline;
+  text-decoration-color: var(--interactive-accent);
+  text-decoration-thickness: var(--border-width);
+  text-underline-offset: var(--size-2-2);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-evidence-item.is-evidence-tone-blue .mind-trace-diary-evidence-swatch { background: var(--color-blue); }
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-evidence-item.is-evidence-tone-green .mind-trace-diary-evidence-swatch { background: var(--color-green); }
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-evidence-item.is-evidence-tone-orange .mind-trace-diary-evidence-swatch { background: var(--color-orange); }
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-evidence-item.is-evidence-tone-purple .mind-trace-diary-evidence-swatch { background: var(--color-purple); }
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-evidence-item.is-evidence-tone-cyan .mind-trace-diary-evidence-swatch { background: var(--color-cyan); }
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-evidence-item.is-evidence-tone-pink .mind-trace-diary-evidence-swatch { background: var(--color-pink); }
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-title-row:last-child {
+  border-bottom: 0;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-title-row:hover {
+  background: color-mix(in srgb, var(--interactive-hover) 72%, var(--background-primary));
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-title-row:focus-visible {
+  background: color-mix(in srgb, var(--interactive-hover) 72%, var(--background-primary));
+  outline: var(--border-width) solid var(--background-modifier-border-focus);
+  outline-offset: var(--size-4-1);
+}
+
+.mind-trace-view .mind-trace-saved-shell .mind-trace-saved-header-actions {
+  display: grid;
+  grid-column: 2;
+  grid-row: 1 / span 4;
+  grid-template-columns: max-content max-content max-content;
+  align-items: center;
+  align-self: start;
+  justify-content: flex-end;
+  gap: var(--size-4-2);
+  margin-top: 0;
+  flex-wrap: wrap;
+  position: static;
+  grid-template-areas:
+    "export edit delete"
+    "session session session"
+    "day day day";
+  width: max-content;
+  max-width: 100%;
+  justify-self: end;
+}
+
+.mind-trace-view .mind-trace-saved-shell .mind-trace-export-pdf { grid-area: export; }
+.mind-trace-view .mind-trace-saved-shell .mind-trace-edit-source { grid-area: edit; }
+.mind-trace-view .mind-trace-saved-shell .mind-trace-delete-file { grid-area: delete; }
+
+@keyframes mind-trace-event-detail-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--size-4-1) * -1));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.mind-trace-view .mind-trace-saved-shell .mind-trace-saved-header-actions > :not(.mind-trace-saved-session-actions) {
+  order: 1;
+}
+
+.mind-trace-view .mind-trace-saved-shell .mind-trace-saved-session-actions {
+  display: flex;
+  flex: 0 0 100%;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--size-4-2);
+  order: 2;
+  grid-area: session;
+  width: 100%;
+}
+
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-title-row {
+  appearance: none;
+  box-sizing: border-box;
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  border-bottom: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  font: inherit;
+  transform: none;
+  grid-template-columns: var(--size-4-6) var(--size-4-4) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--size-4-2);
+  min-height: 0;
+  padding: var(--size-4-3) 0;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-detail {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--size-4-4);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-inline-start: var(--size-4-1) solid var(--interactive-accent);
+  border-radius: var(--radius-m);
+  background: var(--background-primary-alt);
+  color: var(--text-normal);
+  overflow-wrap: anywhere;
+  animation: mind-trace-event-detail-in 160ms ease-out;
+  border-inline-start-width: var(--size-4-1);
+  box-shadow: 0 0 0 var(--border-width) color-mix(in srgb, var(--background-modifier-border) 82%, transparent);
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-summary:first-child {
+  margin-top: 0;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-evidence-item {
+  background: var(--background-primary-alt);
+  box-sizing: border-box;
+  transform: none;
+  border-inline-start-width: var(--border-width);
+  border-inline-start-style: solid;
+  border-inline-start-color: var(--background-modifier-border);
+  box-shadow: none;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-evidence-item.is-evidence-tone-blue {
+  border-inline-start-color: var(--color-blue);
+  background: color-mix(in srgb, var(--color-blue) 7%, var(--background-primary));
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-evidence-item.is-evidence-tone-green {
+  border-inline-start-color: var(--color-green);
+  background: color-mix(in srgb, var(--color-green) 7%, var(--background-primary));
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-evidence-item.is-evidence-tone-orange {
+  border-inline-start-color: var(--color-orange);
+  background: color-mix(in srgb, var(--color-orange) 7%, var(--background-primary));
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-evidence-item.is-evidence-tone-purple {
+  border-inline-start-color: var(--color-purple);
+  background: color-mix(in srgb, var(--color-purple) 7%, var(--background-primary));
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-evidence-item.is-evidence-tone-cyan {
+  border-inline-start-color: var(--color-cyan);
+  background: color-mix(in srgb, var(--color-cyan) 7%, var(--background-primary));
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-evidence-item.is-evidence-tone-pink {
+  border-inline-start-color: var(--color-pink);
+  background: color-mix(in srgb, var(--color-pink) 7%, var(--background-primary));
+}
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-event-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(18rem, 0.9fr);
+  align-items: stretch;
+  gap: 0;
+  min-width: 0;
+  overflow: hidden;
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background: var(--background-primary);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-event-grid > * {
+  min-width: 0;
+  margin: 0;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-card {
+  border-inline-start: 0;
+  position: relative;
+  overflow: hidden;
+  padding: var(--size-4-6);
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--background-primary);
+  box-shadow: none;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-card::after {
+  display: none;
+  content: none;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-card::before {
+  position: absolute;
+  inset-block-start: var(--size-4-4);
+  inset-inline-end: var(--size-4-6);
+  color: color-mix(in srgb, var(--interactive-accent) 16%, var(--background-primary));
+  content: none;
+  font-family: var(--font-text);
+  font-size: calc(var(--font-ui-medium) * 4);
+  font-weight: 700;
+  line-height: var(--line-height-tight);
+  pointer-events: none;
+  display: none;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-journal-events-slot {
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-section {
+  border-inline-start: var(--border-width) solid var(--background-modifier-border);
+  margin: 0;
+  padding: var(--size-4-6);
+  border: 0;
+  border-radius: 0;
+  background: var(--background-primary);
+  box-shadow: none;
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-editor-shell {
+  min-height: 18rem;
+  background: var(--background-primary-alt);
+  width: 100%;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-saved-diary {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 76ch;
+  min-height: 18rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  letter-spacing: 0.008em;
+  line-height: 1.95;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-facet-card {
+  min-width: 0;
+  border: 1px solid var(--mind-trace-keyline);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  box-sizing: border-box;
+  border-width: var(--border-width);
+  border-color: var(--background-modifier-border);
+  box-shadow: none;
+}
+
+/* Journal facets are standalone cards. Their palette is independent from
+   the table-like facet cells used by saved weekly/monthly reports. */
+.mind-trace-view .mind-trace-journal-surface .mind-trace-facet-card:nth-child(1) {
+  --mind-trace-facet-color: var(--color-blue);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-facet-card:nth-child(2) {
+  --mind-trace-facet-color: var(--color-green);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-facet-card:nth-child(3) {
+  --mind-trace-facet-color: var(--color-purple);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-facet-card:nth-child(4) {
+  --mind-trace-facet-color: var(--color-orange);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-facet-card:nth-child(5) {
+  --mind-trace-facet-color: var(--color-cyan);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-facet-card:nth-child(6) {
+  --mind-trace-facet-color: var(--color-pink);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-facet-card:nth-child(-n + 6) {
+  border-color: color-mix(
+    in srgb,
+    var(--mind-trace-facet-color) 36%,
+    var(--background-modifier-border)
+  );
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-section > .mind-trace-card-heading {
+  margin-bottom: var(--size-4-4);
+  align-items: start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--size-4-3);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-section > .mind-trace-card-heading > :first-child {
+  min-width: 0;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-section > .mind-trace-card-heading p {
+  line-height: var(--line-height-normal);
+  max-width: 28ch;
+  margin: var(--size-4-2) 0 0;
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-heading-actions {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: var(--size-4-2);
+  color: var(--text-accent);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  padding-top: var(--size-4-1);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-heading-actions > span {
+  color: var(--text-accent);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-heading-actions button {
+  min-height: var(--size-4-8);
+  padding: var(--size-4-2) var(--size-4-3);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--interactive-normal);
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-tight);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-heading-actions button:is(:hover, :focus-visible) {
+  border-color: var(--background-modifier-border-hover);
+  background: var(--interactive-hover);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-ledger-host {
+  min-width: 0;
+  margin-top: var(--size-4-4);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-title-list {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry {
+  display: block;
+  min-width: 0;
+  border-bottom: var(--border-width) solid var(--background-modifier-border);
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  border: 0;
+  border-inline-start: 0;
+  box-shadow: none;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry:last-child {
+  border-bottom: 0;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry > .mind-trace-event-title-row:is(:hover, :focus-visible) {
+  background: var(--background-modifier-hover);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry.is-selected > .mind-trace-event-title-row {
+  border-inline-start: 0;
+  background: transparent;
+  box-shadow: none;
+  display: grid;
+  grid-template-columns: minmax(2.5ch, var(--size-4-8)) var(--size-4-4) minmax(0, 1fr) max-content;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--size-4-8);
+  margin: 0;
+  padding: var(--size-4-3) 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--text-normal);
+  text-align: start;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry.is-selected > .mind-trace-event-title-row:is(:hover, :focus-visible) {
+  border-inline-start: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-ledger-title > :last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry.is-selected :is(
+  .mind-trace-event-ledger-index,
+  .mind-trace-event-status
+),
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-ledger-title .mind-trace-icon {
+  color: var(--text-accent);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry.is-evidence-tone-blue .mind-trace-event-ledger-title .mind-trace-icon,
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry.is-selected.is-evidence-tone-blue :is(
+  .mind-trace-event-ledger-index,
+  .mind-trace-event-status
+) {
+  color: var(--color-blue);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry.is-evidence-tone-green .mind-trace-event-ledger-title .mind-trace-icon,
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry.is-selected.is-evidence-tone-green :is(
+  .mind-trace-event-ledger-index,
+  .mind-trace-event-status
+) {
+  color: var(--color-green);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry.is-evidence-tone-orange .mind-trace-event-ledger-title .mind-trace-icon,
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry.is-selected.is-evidence-tone-orange :is(
+  .mind-trace-event-ledger-index,
+  .mind-trace-event-status
+) {
+  color: var(--color-orange);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry.is-evidence-tone-purple .mind-trace-event-ledger-title .mind-trace-icon,
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry.is-selected.is-evidence-tone-purple :is(
+  .mind-trace-event-ledger-index,
+  .mind-trace-event-status
+) {
+  color: var(--color-purple);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry.is-evidence-tone-cyan .mind-trace-event-ledger-title .mind-trace-icon,
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry.is-selected.is-evidence-tone-cyan :is(
+  .mind-trace-event-ledger-index,
+  .mind-trace-event-status
+) {
+  color: var(--color-cyan);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry.is-evidence-tone-pink .mind-trace-event-ledger-title .mind-trace-icon,
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry.is-selected.is-evidence-tone-pink :is(
+  .mind-trace-event-ledger-index,
+  .mind-trace-event-status
+) {
+  color: var(--color-pink);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry > .mind-trace-event-selected-detail-host {
+  margin: var(--size-4-3) 0;
+  min-width: 0;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-selected-detail {
+  margin: 0;
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-inline-start: var(--border-width) solid var(--interactive-accent);
+  border-radius: var(--radius-m);
+  background: var(--background-primary-alt);
+  box-shadow: none;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--size-4-4);
+  color: var(--text-normal);
+  overflow-wrap: anywhere;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-selected-summary {
+  margin: 0;
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-traces {
+  margin-top: var(--size-4-3);
+  padding-inline-start: var(--size-4-3);
+  border-inline-start: var(--border-width) solid var(--interactive-accent);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-trace {
+  padding: 0;
+  border-top: 0;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-trace + .mind-trace-event-trace {
+  margin-top: var(--size-4-2);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-trace-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-1);
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+  line-height: var(--line-height-tight);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-trace-heading > span {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  padding: var(--size-2-1) var(--size-4-2);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-weight: var(--font-medium);
+  white-space: nowrap;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-trace-heading > span:first-child {
+  border-color: color-mix(in srgb, var(--interactive-accent) 28%, var(--background-modifier-border));
+  background: color-mix(in srgb, var(--interactive-accent) 8%, var(--background-secondary));
+  color: var(--text-accent);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-trace p {
+  margin: var(--size-4-1) 0 0;
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-trace small {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-2);
+  padding: var(--size-4-2);
+  border-inline-start: var(--size-2-1) solid var(--background-modifier-border);
+  border-radius: 0 var(--radius-s) var(--radius-s) 0;
+  background: var(--background-secondary);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-trace-evidence-label {
+  color: var(--text-accent);
+  font-weight: var(--font-semibold);
+  white-space: nowrap;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-trace-evidence-copy {
+  min-width: 0;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-ledger-elements,
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-ledger-relations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-3);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-element {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  min-width: 0;
+  padding: var(--size-4-1) var(--size-4-2);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background: var(--background-primary);
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-tight);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-element strong {
+  color: var(--text-normal);
+  font-weight: 600;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-ledger-relations > span {
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-selected-detail.is-evidence-tone-blue {
+  border-color: color-mix(in srgb, var(--color-blue) 34%, var(--background-modifier-border));
+  border-inline-start-color: var(--color-blue);
+  background: var(--background-primary);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-selected-detail.is-evidence-tone-green {
+  border-color: color-mix(in srgb, var(--color-green) 34%, var(--background-modifier-border));
+  border-inline-start-color: var(--color-green);
+  background: var(--background-primary);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-selected-detail.is-evidence-tone-orange {
+  border-color: color-mix(in srgb, var(--color-orange) 34%, var(--background-modifier-border));
+  border-inline-start-color: var(--color-orange);
+  background: var(--background-primary);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-selected-detail.is-evidence-tone-purple {
+  border-color: color-mix(in srgb, var(--color-purple) 34%, var(--background-modifier-border));
+  border-inline-start-color: var(--color-purple);
+  background: var(--background-primary);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-selected-detail.is-evidence-tone-cyan {
+  border-color: color-mix(in srgb, var(--color-cyan) 34%, var(--background-modifier-border));
+  border-inline-start-color: var(--color-cyan);
+  background: var(--background-primary);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-selected-detail.is-evidence-tone-pink {
+  border-color: color-mix(in srgb, var(--color-pink) 34%, var(--background-modifier-border));
+  border-inline-start-color: var(--color-pink);
+  background: var(--background-primary);
+}
+.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-writing {
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+  padding: 0;
+  border: 0;
+  position: relative;
+  margin: 0;
+  box-sizing: border-box;
+  background: transparent;
+  padding-block: var(--size-4-4);
+}
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry.is-selected > .mind-trace-event-title-row .mind-trace-event-ledger-title > :last-child {
+  display: none;
+}
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry.is-selected {
+  border: 0;
+  border-inline-start: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+  display: block;
+  min-width: 0;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-detail > .mind-trace-event-title-row:is(:hover, :focus-visible) {
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-detail > .mind-trace-event-title-row.is-event-title-compact .mind-trace-event-ledger-title {
+  font-size: var(--font-ui-small);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-detail > .mind-trace-event-title-row.is-event-title-dense .mind-trace-event-ledger-title {
+  font-size: var(--font-ui-smaller);
+}
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-selected-detail.is-evidence-focused {
+  background: color-mix(in srgb, var(--interactive-hover) 12%, var(--background-primary-alt));
+  box-shadow: 0 0 0 var(--border-width) color-mix(in srgb, var(--interactive-accent) 42%, var(--background-modifier-border));
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-selected-detail.is-evidence-focused > .mind-trace-event-title-row,
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-selected-detail.is-evidence-focused > .mind-trace-event-title-row:is(:hover, :focus-visible) {
+  background: transparent;
+  box-shadow: none;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-detail > .mind-trace-event-title-row .mind-trace-event-ledger-title > :last-child {
+  display: block;
+  min-width: 0;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
+  height: auto;
+  max-height: none;
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-detail > .mind-trace-event-title-row .mind-trace-event-status {
+  align-self: flex-start;
+  display: none;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-status-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin: 0 0 var(--size-4-3);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-status-tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  padding: var(--size-4-1) var(--size-4-2);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background: color-mix(in srgb, var(--interactive-hover) 72%, var(--background-primary));
+  color: var(--text-accent);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+  line-height: var(--line-height-tight);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Shared button reset for both ledger rows. Keep .mind-trace-view in the
+   selector: it is part of the Obsidian/theme specificity boundary. */
+.mind-trace-view .mind-trace-journal-surface :is(
+  .mind-trace-event-entry,
+  .mind-trace-event-selected-detail
+) > .mind-trace-event-title-row {
+  display: grid;
+  align-items: center;
+  column-gap: var(--size-4-2);
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: var(--size-4-8);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  text-align: start;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry > .mind-trace-event-title-row {
+  appearance: none;
+  box-sizing: border-box;
+  grid-template-columns:
+    minmax(2.5ch, var(--size-4-8))
+    minmax(0, 1fr)
+    max-content;
+
+  /* Do not inherit Obsidian's fixed button control height. */
+  margin: 0;
+  padding: var(--size-4-2) 0;
+  border-inline-start: 0;
+  font: inherit;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-detail > .mind-trace-event-title-row {
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin: 0 0 var(--size-4-4);
+  padding-inline: 0;
+  padding-block: var(--size-4-2) var(--size-4-4);
+  border-bottom: var(--border-width) solid var(--background-modifier-border);
+  max-height: none;
+  overflow: visible;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-ledger-index {
+  position: relative;
+  inset-inline-start: var(--size-4-3);
+  align-self: center;
+  line-height: var(--line-height-normal);
+  min-width: 0;
+  color: var(--text-faint);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-status {
+  align-self: center;
+  line-height: var(--line-height-normal);
+  display: block;
+  min-width: 0;
+  width: calc(var(--size-4-8) + var(--size-4-8));
+  max-width: 10ch;
+  overflow: hidden;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-detail > .mind-trace-event-title-row .mind-trace-event-ledger-index {
+  inset-inline-start: calc(-1 * (var(--size-4-4) + var(--border-width)) + var(--size-4-3));
+  align-self: center;
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-ledger-title {
+  align-self: center;
+  line-height: var(--line-height-tight);
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  gap: var(--size-4-2);
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-medium);
+  font-weight: 600;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-detail > .mind-trace-event-title-row .mind-trace-event-ledger-title {
+  align-items: center;
+  overflow: visible;
+  white-space: normal;
+  font-size: var(--font-ui-medium);
+  line-height: var(--line-height-normal);
+  height: auto;
+  max-height: none;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+.mind-trace-view .mind-trace-journal-surface .mind-trace-facets-section {
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--size-4-6);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-review-map-item {
+  border-inline-start: 0;
+  border-left: 0;
+  border-inline-end: var(--border-width) solid var(--background-modifier-border);
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-review-map-item:last-child {
+  border-inline-end: 0;
+}
+.mind-trace-view .mind-trace-journal-surface > .mind-trace-reflection-grid {
+  margin-top: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-block-start: 0;
+  padding-block-start: 0;
+  padding-block-end: 0;
+  border-top: 0;
+  border-block-start: 0;
+  border-bottom: 0;
+  border-block-end: 0;
+}
+.mind-trace-view .mind-trace-journal-surface > .mind-trace-themes-section {
+  margin-top: 0;
+  margin-block-start: 0;
+  border-top: var(--border-width) solid var(--background-modifier-border);
+  border-block-start: var(--border-width) solid var(--background-modifier-border);
+}
+
+/* Review v6: compact comparison, change/observation cards, and feedback. */
+.mind-trace-review-comparison,
+.mind-trace-review-light-changes,
+.mind-trace-review-observations {
+  border-top: 1px solid color-mix(in srgb, var(--mind-trace-role-observation) 34%, var(--mind-trace-hairline));
+}
+
+.mind-trace-review-comparison-rows {
+  display: grid;
+  gap: var(--size-2-2);
+}
+
+.mind-trace-review-comparison-row {
+  display: grid;
+  grid-template-columns: minmax(5rem, 1fr) auto auto;
+  gap: var(--size-4-2);
+  align-items: baseline;
+  padding-block: var(--size-2-2);
+  border-bottom: 1px solid var(--mind-trace-hairline);
+}
+
+.mind-trace-review-comparison-row > :last-child {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.mind-trace-review-comparison-highlights {
+  margin: var(--size-4-3) 0 0;
+  padding-inline-start: var(--size-4-5);
+  color: var(--text-muted);
+}
+
+.mind-trace-review-item-list {
+  display: grid;
+  gap: var(--size-4-2);
+}
+
+.mind-trace-review-item-row {
+  min-width: 0;
+  padding: var(--size-4-3);
+  border: 1px solid var(--mind-trace-hairline);
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--mind-trace-role-observation) 5%, var(--background-primary));
+}
+
+.mind-trace-review-item-row .mind-trace-narrative-item-foot {
+  margin-top: var(--size-4-2);
+}
+
+.mind-trace-review-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-2);
+  margin-top: var(--size-4-2);
+}
+
+.mind-trace-review-feedback-status {
+  flex-basis: 100%;
+  min-height: 1em;
+  color: var(--text-muted);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-review-feedback-button {
+  min-height: 30px;
+  padding: var(--size-2-1) var(--size-2-3);
+  border: 1px solid var(--mind-trace-hairline);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-review-feedback-button:hover,
+.mind-trace-review-feedback-button:focus-visible,
+.mind-trace-review-feedback-button.is-selected {
+  border-color: var(--mind-trace-role-observation);
+  background: color-mix(in srgb, var(--mind-trace-role-observation) 12%, transparent);
+  color: var(--text-normal);
+}
+
+.mind-trace-evidence-support-heading,
+.mind-trace-evidence-counter-heading {
+  margin: var(--size-4-3) 0 var(--size-2-2);
+  font-size: var(--font-smallest);
+  font-weight: var(--font-semibold);
+}
+
+.mind-trace-evidence-support-heading {
+  color: var(--text-muted);
+}
+
+.mind-trace-evidence-counter-heading {
+  color: var(--color-orange);
+}
+
+.mind-trace-evidence-event.is-counter {
+  border-inline-start-color: var(--color-orange);
+}
+
+/* Weekly reports: the date strip is a week, not seven separate actions. */
+.mind-trace-weekly-story-trajectory:not(:has(.is-during)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mind-trace-weekly-story-attribution-reasoning { grid-column: 1 / -1; }
+.mind-trace-weekly-story-attribution-reasoning summary { cursor: pointer; padding-block: var(--size-4-3); color: var(--text-muted); }
+@container mind-trace-weekly-report (max-width: 660px) {
+  .mind-trace-weekly-story-trajectory:not(:has(.is-during)) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.mind-trace-view #mind-trace-report-panel-weekly .mind-trace-home-row {
+  height: auto;
+  min-height: var(--input-height);
+  white-space: normal;
+}
+
+.mind-trace-weekly-story-sources > summary::-webkit-details-marker { display: none; }
+.mind-trace-weekly-story-sources > summary:hover { background: var(--mind-trace-weekly-story-wash); }
+.mind-trace-weekly-story-sources-label { display: grid; gap: var(--size-4-1); min-width: 0; }
+.mind-trace-weekly-story-sources-label small { color: var(--text-muted); font-size: var(--font-smallest); font-weight: var(--font-normal); }
+.mind-trace-weekly-story-sources-disclosure { display: flex; align-items: center; gap: var(--size-4-1); margin-inline-start: auto; flex-shrink: 0; color: var(--text-muted); font-size: var(--font-smallest); font-weight: var(--font-normal); }
+.mind-trace-weekly-story-sources-disclosure::before { content: "展开"; }
+.mind-trace-weekly-story-sources[open] .mind-trace-weekly-story-sources-disclosure::before { content: "收起"; }
+.mind-trace-weekly-story-sources[open] .mind-trace-weekly-story-sources-disclosure svg { transform: rotate(180deg); }
+
+/* Weekly evidence reads as one surface, with a focused graph and details below. */
+.mind-trace-weekly-story-event-host { padding: var(--size-4-5); }
+.mind-trace-weekly-story-event-host .mind-trace-card-heading { align-items: flex-start; gap: var(--size-4-4); }
+.mind-trace-weekly-story-event-host .mind-trace-card-title { font-size: var(--font-ui-large); font-weight: var(--font-semibold); }
+.mind-trace-weekly-story-event-host .mind-trace-card-heading p { margin-block: var(--size-4-2); color: var(--text-muted); line-height: var(--line-height-normal); }
+.mind-trace-weekly-story-event-host .mind-trace-card-heading > span { white-space: nowrap; color: var(--text-muted); font-size: var(--font-smallest); }
+.mind-trace-weekly-graph-controls { display: flex; gap: var(--size-4-2); margin-block: var(--size-4-3); }
+.mind-trace-weekly-graph-controls button { box-shadow: none; background: transparent; color: var(--text-muted); }
+.mind-trace-weekly-graph-controls button[aria-pressed="true"] { background: var(--background-modifier-hover); color: var(--text-accent); border-color: var(--interactive-accent); }
+.mind-trace-weekly-story-event-host .mind-trace-weekly-element-graph { border: 0; background: transparent; padding: 0; }
+.mind-trace-weekly-story-event-host .mind-trace-memory-layout { padding: 0; }
+.mind-trace-weekly-story-event-host .mind-trace-memory-stage { height: 520px; border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-m); background: var(--background-primary); }
+.mind-trace-weekly-story-event-host .mind-trace-memory-toolbar { border-radius: var(--radius-s); box-shadow: none; border-color: var(--background-modifier-border); }
+.mind-trace-weekly-story-event-host .mind-trace-memory-event-node rect { fill: var(--background-primary); stroke: var(--text-muted); filter: none; rx: 8px; }
+.mind-trace-weekly-story-event-host .mind-trace-memory-event-node:is(.is-active, :hover, :focus) rect { stroke: var(--interactive-accent); fill: var(--background-secondary); }
+.mind-trace-weekly-story-event-host .mind-trace-memory-event-title { font-family: var(--font-interface); font-size: 12px; font-weight: var(--font-medium); }
+.mind-trace-weekly-story-event-host .mind-trace-memory-entity-node :is(circle, rect, polygon) { fill: var(--background-secondary); stroke: var(--text-accent); }
+.mind-trace-weekly-story-event-host .mind-trace-memory-argument-edge { stroke: var(--text-faint); opacity: 0.55; }
+.mind-trace-weekly-story-event-host .mind-trace-memory-argument-edge.is-active { stroke: var(--interactive-accent); opacity: 1; }
+.mind-trace-weekly-story-event-host .mind-trace-memory-inspector { position: static; width: 100%; max-height: 360px; margin-block-start: var(--size-4-3); box-sizing: border-box; border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-m); box-shadow: none; background: var(--background-secondary); }
+.mind-trace-weekly-story-event-host .mind-trace-event-kind-legend { display: flex; flex-wrap: wrap; gap: var(--size-4-3); padding-block: var(--size-4-3); color: var(--text-muted); font-size: var(--font-smallest); }
+.mind-trace-weekly-story-event-host .mind-trace-event-kind-legend > span { border: 0; background: transparent; padding: 0; }
+.mind-trace-weekly-story-event-host .mind-trace-weekly-event-ledger-disclosure { margin-block-start: var(--size-4-3); border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-m); overflow: hidden; }
+.mind-trace-weekly-story-event-host .mind-trace-weekly-event-ledger-disclosure > summary { padding: var(--size-4-3) var(--size-4-4); }
+.mind-trace-weekly-story-event-host .mind-trace-weekly-event-ledger-host { padding: var(--size-4-4); }
+@container mind-trace-weekly-report (max-width: 660px) {
+  .mind-trace-weekly-story-event-host { padding: var(--size-4-3); }
+  .mind-trace-weekly-story-event-host .mind-trace-card-heading { flex-direction: column; gap: var(--size-4-1); }
+  .mind-trace-weekly-story-event-host .mind-trace-memory-stage { height: 400px; }
+}
+.mind-trace-weekly-story-event-host .is-compact-graph .mind-trace-memory-event-title { font-size: 14px; }
+.mind-trace-weekly-story-event-host .is-compact-graph .mind-trace-memory-event-type { font-size: 11px; }
+.mind-trace-weekly-story-event-host .is-compact-graph .mind-trace-memory-entity-label { font-size: 13px; }
+.mind-trace-weekly-story-event-host .mind-trace-memory-star { box-sizing: border-box; padding-block-start: 42px; }
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-followup-list {
+  display: grid;
+  gap: var(--size-4-3);
+}
+.mind-trace-view .mind-trace-journal-surface .mind-trace-followup-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--size-4-2);
+  padding-block: var(--size-4-2);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.mind-trace-view .mind-trace-journal-surface .mind-trace-followup-item > :first-child {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  white-space: pre-wrap;
+}
+.mind-trace-view .mind-trace-journal-surface .mind-trace-followup-add {
+  margin-top: var(--size-4-3);
+}
+
+.mind-trace-view .mind-trace-journal-surface :is(.mind-trace-next-column, .mind-trace-review-map-item)[hidden] {
+  display: none;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-followup-item textarea {
+  min-height: 3.5em;
+  font-style: normal;
+}
+
+.mind-trace-view .mind-trace-journal-surface .mind-trace-reflection-grid > .mind-trace-next-column:only-child {
+  grid-column: 1 / -1;
+}
+
+.mind-trace-report-regeneration {
+  width: min(900px, 94vw);
+}
+.mind-trace-report-regeneration textarea {
+  display: block;
+  width: 100%;
+  margin-block: 8px 16px;
+  resize: vertical;
+}
+.mind-trace-report-regeneration button {
+  margin-inline-end: 8px;
+  margin-block-end: 8px;
+}
+.mind-trace-personal-report-notes p {
+  white-space: pre-wrap;
+}
+
+.modal.mind-trace-trial {
+  width: min(1080px, 94vw);
+  container-type: inline-size;
+}
+.mind-trace-trial-bar,
+.mind-trace-trial-bar label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+.mind-trace-trial-bar label {
+  margin-inline-end: auto;
+  color: var(--text-muted);
+}
+.mind-trace-trial [role="status"] {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+.mind-trace-trial-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+  gap: var(--size-4-5);
+  margin-block-end: var(--size-4-3);
+}
+.mind-trace-trial-paper {
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  max-height: 53vh;
+  padding-inline: var(--size-4-4);
+  line-height: 1.8;
+  border-block-start: 2px solid var(--interactive-accent);
+  background: var(--background-primary);
+}
+.mind-trace-trial-paper:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+}
+.mind-trace-trial-paper > strong {
+  display: block;
+  position: sticky;
+  inset-block-start: 0;
+  padding-block: var(--size-4-2);
+  color: var(--text-accent);
+  font-size: var(--font-ui-small);
+  background: var(--background-primary);
+}
+.mind-trace-trial-paper blockquote {
+  margin-inline: 0;
+  padding-inline-start: 1em;
+  color: var(--text-muted);
+  border-inline-start: 2px solid var(--background-modifier-border);
+}
+
+/* Keep saved diary prose first. Event details still use the original focusable controls. */
+.mind-trace-view .mind-trace-journal-surface.is-readonly .mind-trace-diary-event-grid {
+  display: block;
+  border: none;
+  overflow: visible;
+  margin-block: var(--size-4-3) var(--size-4-5);
+}
+.mind-trace-view .mind-trace-journal-surface.is-readonly .mind-trace-diary-card {
+  padding: 0;
+  max-width: 44em;
+  margin-inline: auto;
+}
+.mind-trace-view .mind-trace-journal-surface.is-readonly .mind-trace-saved-diary {
+  min-height: 0;
+  line-height: 1.95;
+  font-size: var(--font-text-size);
+  font-family: var(--font-text);
+  overflow-wrap: anywhere;
+}
+.mind-trace-view .mind-trace-journal-surface.is-readonly .mind-trace-saved-diary mark:not(:hover, :focus, .is-evidence-focused) {
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+  border-block-end: var(--border-width) dotted var(--text-faint);
+}
+.mind-trace-view .mind-trace-journal-surface .mind-trace-daily-notes {
+  min-inline-size: 0;
+  border-block-start: var(--border-width) solid var(--background-modifier-border);
+}
+.mind-trace-view .mind-trace-daily-notes > summary {
+  cursor: pointer;
+  padding-block: var(--size-4-3);
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+.mind-trace-view .mind-trace-daily-notes > summary:is(:hover, :focus-visible) {
+  color: var(--text-accent);
+}
+.mind-trace-view .mind-trace-daily-notes > summary:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+.mind-trace-view .mind-trace-daily-notes .mind-trace-event-section {
+  border-inline-start: 0;
+  inline-size: 100%;
+  padding: var(--size-4-3);
+}
+.mind-trace-view .mind-trace-daily-notes .mind-trace-journal-events-slot {
+  display: block;
+}
+
+.mind-trace-view.mind-trace-saved-journal .mind-trace-saved-shell:not(.mind-trace-print-shell) {
+  max-inline-size: 50rem;
+  margin-inline: auto;
+  inline-size: 100%;
+  container: daily-reader / inline-size;
+}
+.mind-trace-view.mind-trace-saved-journal .mind-trace-saved-shell .mind-trace-saved-header {
+  border: none;
+  border-block-end: var(--border-width) solid var(--background-modifier-border);
+  border-radius: 0;
+  background: transparent;
+  padding-inline: 0;
+}
+.mind-trace-view .mind-trace-journal-surface.is-readonly .mind-trace-diary-writing {
+  padding-inline: var(--size-4-2);
+  min-height: 0;
+  background: transparent;
+}
+@container daily-reader (max-width: 38rem) {
+  .mind-trace-view.mind-trace-saved-journal .mind-trace-saved-shell .mind-trace-saved-header {
+    display: flex;
+    align-items: start;
+    flex-direction: column;
+  }
+  .mind-trace-view.mind-trace-saved-journal .mind-trace-saved-shell .mind-trace-saved-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+}

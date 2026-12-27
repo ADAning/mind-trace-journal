@@ -1,0 +1,362 @@
+/* Focused daily sheet. The date, question and answer stay in the same column. */
+.mind-trace-view .mt-native-pane .mind-trace-journal-shell.mt-record {
+  container: mt-record / inline-size;
+  width: var(--mt-width);
+  max-width: 858px;
+  margin-inline: auto;
+  padding: clamp(24px, 3.6cqw, 48px) 0 32px;
+  overflow-wrap: anywhere;
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+}
+
+.mind-trace-view .mt-record :is(.mt-record-top, .mt-record-date,
+  .mt-record-scales, .mt-record-scale, .mt-record-metric, .mt-record-stops,
+  .mt-record-footer, .mt-record-note, .mt-record-actions, .mt-record-progress,
+  .mt-record-progress > :where(span), .mt-record-past-title) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mind-trace-view .mt-record :is(.mt-record-top, .mt-record-footer,
+  .mt-record-note, .mt-record-actions, .mt-record-past-title) {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: var(--font-ui-small);
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.mind-trace-view .mt-record .mt-record-date {
+  width: fit-content;
+  min-height: 28px;
+  letter-spacing: .035em;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.mind-trace-view .mt-record :is(.mt-record-date, .mt-record-metric, .mt-record-actions) svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.mind-trace-view .mt-record details > summary {
+  cursor: pointer;
+  border-radius: var(--radius-s);
+}
+
+.mind-trace-view .mt-record .mt-record-top > .mt-record-clear { margin-inline-start: auto; }
+.mind-trace-view .mt-record :is(.mt-record-date-note, .mt-record-note) { font-size: var(--font-ui-smaller); }
+
+.mind-trace-view .mt-record .mt-record-heading {
+  margin: 13px 0 clamp(15px, 3.6cqw, 30px);
+  color: var(--text-normal);
+  font: var(--font-semibold, 600) var(--mt-display)/1.5 var(--font-interface);
+  letter-spacing: .01em;
+  text-wrap: balance;
+}
+
+.mind-trace-view .mt-record .mt-record-sheet > p {
+  margin: 8px 0;
+  color: var(--text-muted);
+  font-size: var(--mt-subtext);
+}
+
+.mind-trace-view .mt-record .mt-record-sheet textarea.mt-record-writing {
+  --mt-leading: 2.16em;
+  --mt-ruling: color-mix(in srgb, var(--text-normal) 10%, transparent);
+  --mt-lines: 6;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: calc(var(--mt-lines) * var(--mt-leading) + 3px);
+  min-height: calc(3 * var(--mt-leading) + 3px);
+  max-height: none;
+  margin: 0;
+  padding: 0 2px 2px;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  overflow: auto;
+  resize: vertical;
+  color: var(--text-normal);
+  caret-color: var(--text-accent);
+  font: var(--font-text-size)/var(--mt-leading) var(--font-text);
+  letter-spacing: .012em;
+  background: repeating-linear-gradient(transparent 0 calc(var(--mt-leading) - 1px),
+    var(--mt-ruling) calc(var(--mt-leading) - 1px) var(--mt-leading)) local;
+}
+
+.mind-trace-view .mt-record .mt-record-sheet textarea.mt-record-writing::placeholder {
+  color: color-mix(in srgb, var(--text-muted) 82%, transparent);
+  opacity: 1;
+}
+
+.mind-trace-view .mt-record .mt-record-sheet textarea.mt-record-writing:focus {
+  --mt-ruling: color-mix(in srgb, var(--interactive-accent) 30%, transparent);
+}
+
+.mind-trace-view .mt-record .mt-record-scales {
+  margin: 20px 0 14px;
+  padding: 0;
+  justify-content: space-between;
+  gap: 3px 18px;
+}
+
+.mind-trace-view .mt-record .mt-record-scale {
+  gap: 9px;
+  font: var(--font-ui-small)/1.5 var(--font-interface);
+  white-space: nowrap;
+}
+
+.mind-trace-view .mt-record .mt-record-metric { color: var(--text-muted); gap: 6px; }
+.mind-trace-view .mt-record .mt-record-metric svg { color: var(--text-accent); stroke-width: 1.65; }
+.mind-trace-view .mt-record .mt-record-stops { gap: 0; }
+
+.mind-trace-view .mt-record .mt-record-stop {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(22px, 3.1cqw, 27px);
+  height: 35px;
+  cursor: pointer;
+}
+
+.mind-trace-view .mt-record .mt-record-stop input[type="radio"] {
+  position: absolute;
+  appearance: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.mind-trace-view .mt-record .mt-record-stop span {
+  pointer-events: none;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.35px solid color-mix(in srgb, var(--text-muted) 55%, var(--background-primary));
+}
+
+.mind-trace-view .mt-record .mt-record-stop.is-filled span {
+  background: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+}
+
+.mind-trace-view .mt-record .mt-record-stop:hover span,
+.mind-trace-view .mt-record .mt-record-stop input:focus-visible + span {
+  outline: 2px solid color-mix(in srgb, var(--interactive-accent) 65%, transparent);
+  outline-offset: 2px;
+}
+
+.mind-trace-view .mt-record .mt-record-word {
+  min-width: 2.1em;
+  color: var(--text-accent);
+  font-size: var(--font-ui-smaller);
+}
+
+.mind-trace-view .mt-record .mt-record-footer {
+  justify-content: space-between;
+  padding-top: 18px;
+  border-top: 1px solid var(--mt-rule);
+  row-gap: 12px;
+}
+
+.mind-trace-view .mt-record .mt-record-actions {
+  justify-content: flex-end;
+  margin-inline-start: auto;
+  gap: 8px 20px;
+}
+
+.mind-trace-view .mt-record .mt-record-actions .mod-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 111px;
+  min-height: 38px;
+  gap: 10px;
+  font-size: var(--font-ui-medium);
+  box-shadow: none;
+}
+
+.mind-trace-view .mt-record .mt-record-progress {
+  gap: 10px;
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+
+.mind-trace-view .mt-record .mt-record-progress > span { gap: 4px; }
+
+.mind-trace-view .mt-record .mt-record-progress i {
+  display: block;
+  width: 19px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--mt-rule);
+}
+
+.mind-trace-view .mt-record .mt-record-progress i.is-complete { background: var(--interactive-accent); }
+
+.mind-trace-view .mt-record button.mt-record-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0;
+  color: var(--text-muted);
+  font: inherit;
+  box-shadow: none;
+  border: none;
+  border-radius: var(--radius-s);
+  background: transparent;
+}
+
+.mind-trace-view .mt-record .mt-record-link[hidden] { display: none; }
+.mind-trace-view .mt-record button.mt-record-link.mt-retry-save {
+  color: var(--text-accent);
+  font-weight: var(--font-medium);
+}
+
+.mind-trace-view .mt-record button.mt-record-link:hover,
+.mind-trace-view .mt-record details summary:hover {
+  color: var(--text-accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.mind-trace-view .mt-record :is(.mt-record-past, .mind-trace-skipped-questions) {
+  margin-top: 20px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-view .mt-record .mt-record-past-title { margin-top: 15px; }
+.mind-trace-view .mt-record .mt-record-past-title button.mt-record-link { color: var(--text-accent); }
+
+.mind-trace-view .mt-record .mind-trace-conversation-history-copy > p {
+  margin: 8px 0 16px;
+  white-space: pre-wrap;
+  color: var(--text-normal);
+  font: var(--font-text-size)/1.9 var(--font-text);
+}
+
+.mind-trace-view .mt-record .mt-record-past .mind-trace-history-edit-input {
+  font: var(--font-text-size)/1.75 var(--font-text);
+}
+
+@media (max-height: 880px) {
+  .mind-trace-view .mt-native-pane .mind-trace-journal-shell.mt-record { padding-top: 16px; }
+  .mind-trace-view .mt-record .mt-record-sheet textarea.mt-record-writing { --mt-lines: 5; }
+  .mind-trace-view .mt-record .mt-record-heading { margin-bottom: 18px; }
+}
+
+@media (max-height: 740px) {
+  .mind-trace-view .mt-record .mt-record-sheet textarea.mt-record-writing { --mt-lines: 4; }
+  .mind-trace-view .mt-record .mt-record-scales { margin-block: 10px; }
+}
+
+@container mt-record (max-width: 730px) {
+  .mind-trace-view .mt-record .mt-record-scales { gap: 4px; }
+  .mind-trace-view .mt-record .mt-record-scale { gap: 5px; }
+  .mind-trace-view .mt-record .mt-record-stop { width: 21px; }
+  .mind-trace-view .mt-record .mt-record-heading { font-size: clamp(22px, 4.2cqw, 29px); }
+  .mind-trace-view .mt-record .mt-record-actions { gap: 6px 13px; }
+  .mind-trace-view .mt-record .mt-record-actions .mod-cta { min-width: 0; }
+}
+
+@container mt-record (max-width: 630px) {
+  .mind-trace-view .mt-record .mt-record-scales {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-block: 12px;
+  }
+  .mind-trace-view .mt-record .mt-record-scale {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0 5px;
+  }
+  .mind-trace-view .mt-record .mt-record-stops { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
+  .mind-trace-view .mt-record .mt-record-stop { width: clamp(18px, 5cqw, 26px); height: 32px; }
+  .mind-trace-view .mt-record .mt-record-stop span { width: 11px; height: 11px; }
+  .mind-trace-view .mt-record .mt-record-metric { gap: 4px; }
+  .mind-trace-view .mt-record .mt-record-actions { gap: 7px 12px; }
+  .mind-trace-view .mt-record .mt-record-progress > span:first-child { display: none; }
+  .mind-trace-view .mt-record .mt-record-heading { font-size: clamp(21px, var(--mt-display), 26px); }
+  .mind-trace-view .mt-record .mt-record-footer { padding-top: 12px; }
+  .mind-trace-view .mt-record .mt-record-actions:has(.mt-record-link) { width: 100%; }
+  .mind-trace-view .mt-record .mt-record-actions .mt-record-progress { margin-inline-end: auto; }
+}
+
+@container mt-record (max-width: 405px) {
+  .mind-trace-view .mt-record .mt-record-date { font-size: var(--font-ui-smaller); gap: 5px; }
+  .mind-trace-view .mt-record .mt-record-heading { font-size: var(--mt-title); margin-top: 8px; }
+  .mind-trace-view .mt-record .mt-record-sheet textarea.mt-record-writing { --mt-leading: 1.97em; }
+  .mind-trace-view .mt-record :is(.mt-record-note, .mt-record-actions, .mt-record-footer) { gap: 8px; }
+  .mind-trace-view .mt-record .mt-record-actions .mod-cta { padding-inline: 12px; gap: 5px; }
+  .mind-trace-view .mt-record .mt-record-stop { width: clamp(18px, 6.2cqw, 24px); }
+}
+
+@container mt-record (max-width: 320px) {
+  .mind-trace-view .mt-record .mt-record-scales { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+  .mind-trace-view .mt-record .mt-record-scale { display: flex; justify-content: space-between; }
+  .mind-trace-view .mt-record .mt-record-stop { width: clamp(21px, 9cqw, 29px); }
+  .mind-trace-view .mt-record .mt-record-actions { gap: 6px; }
+}
+
+/* Give the editable diary a single heading. Keep the evidence mirror and its
+   textarea aligned by leaving their shared typography and insets untouched. */
+.mind-trace-view .mt-record.is-preview .mind-trace-journal-surface .mind-trace-diary-event-grid {
+  grid-template-columns: minmax(0, 1fr);
+  border-inline: 0;
+  border-radius: 0;
+}
+
+.mind-trace-view .mt-record.is-preview .mind-trace-journal-surface .mind-trace-diary-card {
+  padding-inline: 0;
+}
+
+.mind-trace-view .mt-record.is-preview .mind-trace-journal-surface .mind-trace-diary-heading {
+  max-width: none;
+  margin: 0 0 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.mind-trace-view .mt-record.is-preview .mind-trace-journal-surface .mind-trace-diary-title,
+.mind-trace-view .mt-record.is-preview .mind-trace-journal-surface .mind-trace-diary-meta > :first-child {
+  display: none;
+}
+
+.mind-trace-view .mt-record.is-preview .mind-trace-journal-surface .mind-trace-diary-meta {
+  color: var(--text-muted);
+}
+
+.mind-trace-view .mt-record.is-preview .mind-trace-journal-surface .mind-trace-event-section {
+  border-inline-start: 0;
+  border-top: 1px solid var(--mt-rule);
+  min-height: auto;
+}
+
+.mind-trace-view .mt-record.is-preview .mind-trace-preview-footer {
+  flex-wrap: wrap;
+  padding-top: 16px;
+  border-top: 1px solid var(--mt-rule);
+  gap: 12px;
+}
+
+.mind-trace-view .mt-record.is-preview .mind-trace-preview-footer .mind-trace-actions {
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+
+.mind-trace-view .mt-record.is-preview .mind-trace-preview-footer button { min-width: 0; }

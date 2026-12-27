@@ -1,0 +1,115 @@
+import assert from "node:assert/strict";
+import { build } from "esbuild";
+const bundle = await build({ entryPoints: ["src/weekly-calendar.ts"], bundle: true, platform: "node", format: "esm", write: false });
+// eslint-disable-next-line no-unsanitized/method -- Local in-memory test bundle.
+const { weeklyCalendarRows, weeklyCalendarLabel } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString("base64")}`);
+const local = (y, m, d) => new Date(y, m - 1, d, 12);
+const september = weeklyCalendarRows(local(2026, 9, 1), local(2026, 9, 19));
+assert.equal(september.length, 5);
+assert.equal(september[0].key, "2026-08-31");
+assert.equal(september.at(-1).end, "2026-10-04");
+assert.equal(september[2].period.end, "2026-09-19");
+assert.equal(september[2].period.status, "partial");
+assert.equal(september[3].future, true);
+assert.equal(weeklyCalendarRows(local(2026, 10, 1), local(2026, 9, 19))[0].key, september.at(-1).key);
+assert.equal(weeklyCalendarRows(local(2026, 1, 1), local(2026, 1, 1))[0].key, "2025-12-29");
+assert.ok(weeklyCalendarRows(local(2024, 2, 1), local(2024, 3, 4)).some(row => row.days.some(day => day.date === "2024-02-29")));
+const sunday = weeklyCalendarRows(local(2026, 9, 1), local(2026, 9, 20));
+assert.equal(sunday.find(row => row.current).key, "2026-09-14");
+assert.equal(sunday.find(row => row.current).period.status, "partial");
+const monday = weeklyCalendarRows(local(2026, 9, 1), local(2026, 9, 21));
+assert.equal(monday.find(row => row.current).key, "2026-09-21");
+assert.equal(monday[2].period.status, "complete");
+const past = september[0];
+assert.equal(weeklyCalendarLabel(past, { kind: "ready", file: {} }, null), "已生成");
+assert.equal(weeklyCalendarLabel(past, { kind: "stale", file: {}, preview: true }, null), "待补全");
+assert.equal(weeklyCalendarLabel(past, { kind: "stale", file: {} }, null), "待更新");
+assert.equal(weeklyCalendarLabel(past, { kind: "insufficient" }, null), "记录不足");
+assert.equal(weeklyCalendarLabel(past, { kind: "missing" }, null), "可生成");
+assert.equal(weeklyCalendarLabel(past, null, { state: "running" }), "生成中");
+assert.equal(weeklyCalendarLabel(past, null, { state: "error" }), "生成失败");
+assert.equal(weeklyCalendarLabel(past, { kind: "missing" }, null), "可生成", "取消后恢复可生成");
+assert.equal(weeklyCalendarLabel(september[2], { kind: "ready", file: {} }, null), "已有预览");
+process.stdout.write("Weekly calendar boundary and state checks passed.\n");
+
+const { loadWeeklyTestModule, TestFile } = await import("./weekly-test-runtime.mjs");
+const storage = await loadWeeklyTestModule("src/weekly-report.ts");
+const reader = await loadWeeklyTestModule("src/saved-weekly-report-view.ts");
+const savedJournal = await loadWeeklyTestModule("src/saved-journal.ts");
+const source = { period: { type: "weekly", start: "2026-08-31", end: "2026-09-06", status: "complete" }, stats: { days: 5, sessions: 5, mood: 3, energy: 3, stress: 3 }, previousStats: { days: 5, sessions: 5, mood: 3, energy: 3, stress: 3 }, entries: [], events: { records: [] } };
+const item = { text: "请假获批", evidenceIds: ["approved"], evidenceDates: ["2026-09-04"] };
+const report = { schemaVersion: 7, headline: "实验与请假", summary: "这周处理了两件事情。", chapters: [{ title: "请假", synopsis: "已有结果", eventSequence: [{ ...item, date: "2026-09-04" }], trajectory: { previous: { ...item, text: "上周准备请假" }, current: item }, meaningfulChange: null, attribution: null, callback: null }], timeHandoff: { resolved: [item], continuing: [], carryForward: [] }, experimentLoop: { previous: null, guidance: null }, sideNotes: [], coverage: { sourceDays: 5, sourceSessions: 5, lastRecordDate: "2026-09-04" }, preferencesSnapshot: {} };
+const markdown = storage.weeklyReportMarkdown(source, report);
+assert.doesNotMatch(markdown, /\*\*本周展开\*\*/);
+assert.match(markdown, /### 有了结果/);
+assert.doesNotMatch(markdown, /### 仍在发生/);
+const parsed = reader.parseSavedReport(markdown, savedJournal.parseFrontmatter(markdown));
+assert.equal(parsed.timeHandoff.resolved[0].text, item.text);
+assert.equal(parsed.trajectory, undefined);
+const old = structuredClone(report);
+delete old.timeHandoff.resolved;
+old.chapters[0].trajectory.during = item;
+const legacy = storage.weeklyReportMarkdown(source, old);
+const legacyParsed = reader.parseSavedReport(legacy, savedJournal.parseFrontmatter(legacy));
+assert.equal(legacyParsed.chapters[0].trajectory.during.text, item.text);
+assert.equal(legacyParsed.timeHandoff.resolved.length, 0);
+// A Tuesday preview must be found when completing its Sunday-ended week.
+const preview = new TestFile("Mind Trace/报告/周报/2026-08-31--2026-09-01.md", { "mind-trace-report": true, "report-type": "weekly", "period-start": "2026-08-31", "period-end": "2026-09-01", "period-status": "partial" });
+const files = [preview];
+const app = { vault: { getAbstractFileByPath: path => files.find(file => file.path === path) ?? null, getMarkdownFiles: () => files }, metadataCache: { getFileCache: file => ({ frontmatter: file.frontmatter }) } };
+const repository = new storage.WeeklyReportRepository(app);
+const settings = { pathSchemaVersion: 2, rootFolder: "Mind Trace", reportFolder: "报告" };
+assert.equal(repository.resolveWriteTarget(settings, source.period).file, preview);
+assert.equal(repository.resolveWriteTarget(settings, source.period).completingPreview, true);
+preview.path = "Mind Trace/报告/周报/renamed.md";
+assert.equal(repository.resolveWriteTarget(settings, source.period).file, preview);
+files.pop();
+assert.equal(repository.resolveWriteTarget(settings, source.period).file, null);
+process.stdout.write("Weekly saved-report compatibility and preview lookup checks passed.\n");
+
+const { ReportCoordinator } = await loadWeeklyTestModule("src/report-coordinator.ts");
+const host = {
+  settings: { weeklyReportMinimumDays: 5 },
+  weeklyReportRepository: { collect: async () => ({ ...source, stats: { days: 0 } }), resolveWriteTarget: () => ({ file: null, completingPreview: false }) },
+  isProviderConfigured: () => true
+};
+const coordinator = new ReportCoordinator(host);
+let notifications = 0;
+const unsubscribe = coordinator.onReportActivity(() => { notifications += 1; });
+await assert.rejects(coordinator.generateWeeklyReport(source.period), /至少需要/);
+assert.equal(coordinator.weeklyBusy, false);
+assert.equal(coordinator.weeklyTask(source.period.start).state, "error");
+assert.equal(notifications, 2);
+host.weeklyReportRepository.collect = async () => source;
+coordinator.clearSourceCaches();
+const abort = new AbortController();
+abort.abort();
+await assert.rejects(coordinator.generateWeeklyReport(source.period, false, false, null, abort.signal), /取消/);
+assert.equal(coordinator.weeklyTask(source.period.start), undefined);
+assert.equal(coordinator.weeklyBusy, false);
+unsubscribe();
+const observed = notifications;
+await assert.rejects(coordinator.generateWeeklyReport(source.period, false, false, null, abort.signal), /取消/);
+assert.equal(notifications, observed, "关闭视图后不再通知");
+let release;
+let collects = 0;
+coordinator.clearSourceCaches();
+host.weeklyReportRepository.collect = () => { collects++; return new Promise(resolve => { release = resolve; }); };
+const first = coordinator.generateWeeklyReport(source.period, false, false, null, abort.signal);
+const duplicate = coordinator.generateWeeklyReport(source.period, false, false, null, abort.signal);
+await assert.rejects(coordinator.generateWeeklyReport({ ...source.period, start: "2026-09-07", end: "2026-09-13" }), /另一个周记/);
+release(source);
+await Promise.all([assert.rejects(first, /取消/), assert.rejects(duplicate, /取消/)]);
+assert.equal(collects, 1, "重复点击复用同一任务");
+assert.equal(coordinator.weeklyBusy, false);
+process.stdout.write("Weekly generation failure, cancellation, duplicate and cleanup checks passed.\n");
+
+// Only the current monthly format is accepted; shared narrative fields round-trip.
+const monthSource = { ...source, period: {start:'2026-09-01',end:'2026-09-30',status:'complete'}, comparisonPeriod:{start:'2026-08-01',end:'2026-08-31'}, stats:{...source.stats,activeWeeks:2}, previousStats:{...source.previousStats,activeWeeks:1}, weekStats:[] };
+const monthReport = {schemaVersion:6,summary:'九月回顾',arc:[],moments:[],continuities:[],shifts:[],callbacks:[],openEnds:[],lightChanges:[],observations:[],compareHighlights:[],topicPulse:null};
+const monthMarkdown=storage.monthlyReportMarkdown(monthSource,monthReport);
+const monthFrontmatter=savedJournal.parseFrontmatter(monthMarkdown);
+assert.equal(reader.parseSavedReport(monthMarkdown,monthFrontmatter).summary,'九月回顾');
+for(const version of [3,4,5]) assert.throws(()=>reader.parseSavedReport(monthMarkdown,{...monthFrontmatter,'mind-trace-report-version':version}),/版本/);
+for(const version of [3,4,5,6]) assert.throws(()=>reader.parseSavedReport(markdown,{...savedJournal.parseFrontmatter(markdown),'mind-trace-report-version':version}),/v7/);
+process.stdout.write('Current monthly round-trip and obsolete report rejection checks passed.\n');

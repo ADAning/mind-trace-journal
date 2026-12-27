@@ -1,0 +1,173 @@
+/* Keep the actual paragraphs together in the selectable reader. Interleave
+   the notes visually, without inserting controls into the source text. */
+@media screen {
+  .mind-trace-view .mt-journal-folio .mt-folio-main .mind-trace-diary-writing.mt-later-flow {
+    display: flex;
+    container: mt-later / inline-size;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .mind-trace-view .mt-journal-folio .mt-later-flow::after {
+    content: "";
+    order: 2147483647;
+    height: 26px;
+  }
+  .mind-trace-view .mt-journal-folio .mt-later-flow > .mind-trace-saved-diary { display: contents; }
+  .mind-trace-view .mt-later-flow > .mind-trace-saved-diary > p,
+  .mind-trace-view .mt-later-flow > details.mt-later-note { order: var(--mt-later-order); }
+  .mind-trace-view .mt-journal-folio .mt-folio-main .mt-later-flow .mind-trace-saved-diary > p.mt-before-later {
+    margin-block-end: 0;
+  }
+  .mind-trace-view .mt-journal-folio .mt-later-flow details.mt-later-note {
+    max-width: 100%;
+    min-width: 0;
+    margin: 5px 0 10px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    white-space: normal;
+    font: var(--font-ui-small)/1.6 var(--font-interface);
+    color: var(--text-muted);
+  }
+  .mind-trace-view .mt-journal-folio .mt-later-flow > details.mt-later-note.mt-later-end:last-child {
+    margin-block-end: 0;
+  }
+  .mind-trace-view .mt-journal-folio details.mt-later-note > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 30px;
+    margin: 0;
+    padding: 2px 0;
+    border: 0;
+    list-style: none;
+    font: inherit;
+    background: none;
+    cursor: pointer;
+    user-select: none;
+    color: var(--text-accent);
+  }
+  .mind-trace-view .mt-later-note > summary::-webkit-details-marker,
+  .mind-trace-view .mt-later-note > summary::before { display: none; }
+  .mind-trace-view .mt-later-note > summary strong {
+    color: inherit;
+    flex: none;
+    font-weight: var(--font-medium);
+  }
+  .mind-trace-view .mt-later-note summary svg { display: block; width: 15px; height: 15px; }
+  .mind-trace-view .mt-later-note summary .mt-later-title {
+    min-width: 0;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .mind-trace-view .mt-later-count {
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .mind-trace-view .mt-later-count::before { content: "·"; margin-inline-end: 8px; }
+  .mind-trace-view .mt-later-note summary .mt-later-arrow { margin-inline-start: -4px; }
+  .mind-trace-view .mt-later-note[open] > summary .mt-later-arrow { transform: rotate(90deg); }
+  .mind-trace-view .mt-journal-folio details.mt-later-note > summary:hover,
+  .mind-trace-view .mt-journal-folio .mt-later-body :is(button.mt-later-date,.mt-later-gap button):hover {
+    color: var(--text-accent-hover);
+  }
+  .mind-trace-view .mt-journal-folio .mt-later-note :is(button,summary):focus-visible {
+    outline: 2px solid var(--interactive-accent);
+    outline-offset: 3px;
+  }
+  .mind-trace-view .mt-journal-folio .mt-later-body {
+    --mt-later-indent: 22px;
+    margin-block: 6px 7px;
+  }
+  .mind-trace-view .mt-journal-folio .mt-later-body ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .mind-trace-view .mt-journal-folio .mt-later-body li {
+    position: relative;
+    display: grid;
+    align-items: start;
+    grid-template-columns: 10.4em minmax(0,1fr) auto;
+    gap: 0 12px;
+    margin: 0;
+    padding: 0 0 12px var(--mt-later-indent);
+  }
+  .mind-trace-view .mt-journal-folio .mt-later-body li:last-child { padding-bottom: 0; }
+  .mind-trace-view .mt-journal-folio .mt-later-body li::before {
+    content: "";
+    position: absolute;
+    left: 5px;
+    top: 11px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--interactive-accent) 76%, var(--background-primary));
+  }
+  .mind-trace-view .mt-journal-folio .mt-later-body li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    inset: 20px auto -7px 7px;
+    border-inline-start: 1px solid var(--mt-rule);
+  }
+  .mind-trace-view .mt-journal-folio .mt-later-body .mt-later-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 12px;
+  }
+  .mind-trace-view .mt-journal-folio .mt-later-meta small,
+  .mind-trace-view .mt-journal-folio .mt-later-original > span {
+    color: var(--text-muted);
+    font: var(--font-ui-smaller)/1.6 var(--font-interface);
+  }
+  .mind-trace-view .mt-journal-folio .mt-later-body :is(button.mt-later-date,.mt-later-gap button) {
+    width: auto;
+    height: auto;
+    min-height: 27px;
+    gap: 3px;
+    padding: 0;
+    margin: 0;
+    background: none;
+    box-shadow: none;
+    border: 0;
+    border-radius: 0;
+    color: var(--text-accent);
+    cursor: pointer;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+  }
+  .mind-trace-view .mt-journal-folio .mt-later-gap button { grid-column: 1 / -1; justify-self: start; }
+  .mind-trace-view .mt-journal-folio .mt-later-date svg { display: block; width: 13px; height: 13px; }
+  .mind-trace-view .mt-journal-folio .mt-later-body button.mt-reading-options { align-self: start; }
+  .mind-trace-view .mt-journal-folio .mt-later-body p {
+    padding: 0;
+    margin: 0;
+    font: max(var(--font-ui-medium), .88rem)/1.8 var(--font-text);
+    color: var(--text-normal);
+    overflow-wrap: anywhere;
+    text-indent: 0;
+    white-space: pre-wrap;
+    user-select: text;
+  }
+  .mind-trace-view .mt-journal-folio .mt-later-body .mt-later-original {
+    margin: 0 0 12px var(--mt-later-indent);
+  }
+  .mind-trace-view .mt-journal-folio .mt-later-original p { color: var(--text-muted); }
+  @container mt-later (max-width: 510px) {
+    .mind-trace-view .mt-journal-folio .mt-later-body li {
+      grid-template-columns: minmax(0,1fr) auto;
+      column-gap: 4px;
+    }
+    .mind-trace-view .mt-journal-folio .mt-later-body li p { grid-area: 2 / 1 / auto / -1; }
+    .mind-trace-view .mt-journal-folio details.mt-later-note > summary { gap: 6px; }
+  }
+}
+@media print {
+  .mind-trace-view .mt-later-note { display: none; }
+}

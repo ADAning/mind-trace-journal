@@ -16,6 +16,6 @@ function mindTraceWorkspaceDocument(app) {
 
 function showMindTraceNotice(message, timeout = 4e3) {
   const notice = new obsidian.Notice(message, timeout);
-  notice.messageEl?.classList.add("mind-trace-notice");
+  notice.messageEl?.classList.add("mind-trace-surface", "mind-trace-notice");
   return notice;
 }

@@ -1,36 +1,59 @@
+import { fileProblem, readingProblem, readingStatus } from "./page-feedback";
+import { appendPeriodScores } from "./journal-folio";
+import { mountPeriodConnection } from "./connection-reading-ui";
+import { installReaderBar, watchPaneToolbar } from "./reader-bar";
+import { openReportInquiry } from "./inquiry-ui";
+import { readMonthArcs } from "./month-review";
+import { verifyMonthSource } from "./month-source";
+import { callbackTitle, evidenceDays, handoffGroups, inquiryFromDiscovery, monthSections, readingChapters } from "./period-reading";
+import { verifyDiscovery } from "./week-material";
+import { personalReportNotes } from "./report-format";
+import { readMonthlyNoticings } from "./life-review";
 // src/saved-weekly-report-view.ts
 import * as obsidian from "obsidian";
-import { EVENT_KINDS, EVENT_KIND_LABELS, EVENT_LABEL_KINDS, EVENT_RELATION_LABEL_VALUES, EVENT_ROLES, EVENT_ROLE_LABEL_VALUES, EVENT_STATUSES, EVENT_STATUS_LABELS, EVENT_STATUS_LABEL_VALUES, EVENT_TYPE_LABELS, EVENT_TYPE_LABEL_VALUES, validateEvents } from "./conversation";
+import { EVENT_KINDS, EVENT_KIND_LABELS, EVENT_LABEL_KINDS, EVENT_RELATION_LABEL_VALUES, EVENT_ROLES, EVENT_ROLE_LABEL_VALUES, EVENT_STATUSES, EVENT_STATUS_LABELS, EVENT_STATUS_LABEL_VALUES, EVENT_TYPE_LABELS, EVENT_TYPE_LABEL_VALUES, REVIEW_CONTINUITY_KIND_LABELS, REVIEW_OPEN_END_STATUS_LABELS, REVIEW_PRESENCE_LABELS, reviewNarrativeContinuityKindValue, reviewNarrativeOpenEndStatusValue, reviewNarrativePresenceValue, validateEvents } from "./conversation";
 import { svgElement } from "./dashboard";
 import { localDateString, localDayOrdinal, parseLocalDate } from "./date-utils";
 import { errorMessage } from "./journal-view";
 import { renderPrivacyGate } from "./privacy";
 import { attachLlmActivityStatus, captureMindTraceContext, confirmMindTraceFileDeletion, openMindTraceOperation, restoreMindTraceContext } from "./providers";
 import { mindTraceWindow } from "./runtime-preamble";
+import { normalizeLlmGenerationMetadata } from "./llm-metadata";
 import { aggregateEventRecords, eventArgumentKey, eventElementKey, parseEventTraces, parseFrontmatter, renderEventLedger, renderEventTraces } from "./saved-journal";
 import { PROVIDER_LABELS } from "./settings";
 import { parseEventMarkdownText } from "./storage";
 import { weeklyReportFrontmatterStatus } from "./weekly-report";
 
-export { SavedWeeklyReportView, WEEKLY_REPORT_VIEW_TYPE, parseSavedReport, v4ReportEnumLabel, weeklyGeneratedAtText, weeklyReportSection };
+export { SavedWeeklyReportView, WEEKLY_REPORT_VIEW_TYPE, parseSavedReport, weeklyGeneratedAtText, weeklyReportSection };
 
 var WEEKLY_REPORT_VIEW_TYPE = "mind-trace-weekly-report-view";
 function weeklyReportSection(content, heading) {
-  const marker = `## ${heading}`;
-  const start = content.indexOf(marker);
-  if (start === -1) {
-    return "";
-  }
-  const contentStart = start + marker.length;
-  const nextHeading = content.indexOf("\n## ", contentStart);
-  return content.slice(contentStart, nextHeading === -1 ? content.length : nextHeading).trim();
+  // A title inside the inline JSON snapshot, a subsection, or personal notes
+  // cannot stand in for the report's own heading.
+  const body = content.split("<!-- mind-trace-personal-notes:start -->", 1)[0];
+  const title = [...body.matchAll(/^## ([^\r\n]+)$/gm)].find(match => match[1].trim() === heading);
+  if (!title) return "";
+  return body.slice(title.index + title[0].length).split(/^## |^<\/?details>\s*$/m, 1)[0].trim();
 }
 function requiredWeeklyReportSection(content, heading) {
   const section = weeklyReportSection(content, heading);
   if (section.length === 0) {
-    throw new Error(`周报缺少“${heading}”部分`);
+    throw new Error(`周记缺少“${heading}”部分`);
   }
   return section;
+}
+function parseWeeklyNarrativeSnapshot(content) {
+  const match = /<!-- mind-trace-weekly-narrative: ([\s\S]*?) -->/.exec(content);
+  if (match === null) throw new Error("周记缺少 v7 叙事数据，请重新生成");
+  let value;
+  try {
+    value = JSON.parse(match[1]);
+  } catch {
+    throw new Error("周记 v7 叙事数据已损坏，请重新生成");
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value) || value.schemaVersion !== 7 || typeof value.headline !== "string" || typeof value.summary !== "string" || !Array.isArray(value.chapters) || value.chapters.length === 0) throw new Error("周记 v7 叙事结构无法识别，请重新生成");
+  value.timeHandoff = { fading: [], continuing: [], carryForward: [], resolved: [], closed: [], unconfirmed: [], ...value.timeHandoff };
+  return value;
 }
 function stripWeeklyInlineMarkdown(value) {
   return value.replace(/\*\*(.+?)\*\*/g, "$1").replace(/_(.+?)_/g, "$1").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").trim();
@@ -54,23 +77,144 @@ function parseWeeklyEvidenceItems(section, label) {
     }
   }
   if (items.length === 0) {
-    throw new Error(`周报的“${label}”没有可识别内容`);
+    throw new Error(`周记的“${label}”没有可识别内容`);
   }
   return items;
 }
-function parseReportV4MarkdownItems(section) {
+
+
+
+
+function parseNarrativeMarkdownItems(section) {
   const items = [];
-  for (const line of section.split("\n")) {
+  for (const line of String(section ?? "").split("\n")) {
     if (!line.startsWith("- ")) continue;
     let text = line.slice(2).trim();
     const refsMatch = /\s*<!--\s*mind-trace-event-refs:\s*([^>]+)-->\s*$/.exec(text);
     const eventRefs = refsMatch === null ? [] : refsMatch[1].split(",").map((value) => value.trim()).filter(Boolean);
     if (refsMatch !== null) text = text.slice(0, refsMatch.index).trim();
+    // Only unwrap links inside the date suffix, leaving the author's text untouched.
+    text = text.replace(/_（((?:\[\[[^\]\n|]+\|\d{4}-\d{2}-\d{2}\]\]|[\d、-])+)）_$/, (_, links) => "_（" + links.replace(/\[\[[^\]\n|]+\|(\d{4}-\d{2}-\d{2})\]\]/g, "$1") + "）_");
+    const evidence = /\s*_（((?:\d{4}-\d{2}-\d{2})(?:、\d{4}-\d{2}-\d{2})*)）_\s*$/.exec(text);
+    const evidenceDates = evidence === null ? [] : evidence[1].split("、").filter((date) => parseLocalDate(date) !== null);
+    if (evidence !== null) text = text.slice(0, evidence.index).trim();
+    if (text.length > 0) items.push({ text, evidenceDates, eventRefs });
+  }
+  return items;
+}
+function parseReviewItemSection(section) {
+  const items = [];
+  let metadata = null;
+  for (const line of String(section ?? "").split("\n")) {
+    const comment = /^<!--\s*mind-trace-review-item:\s*(\{[^\n]+\})\s*-->$/.exec(line.trim());
+    if (comment !== null) {
+      try { metadata = JSON.parse(comment[1]); } catch { metadata = null; }
+      continue;
+    }
+    if (!line.startsWith("- ")) continue;
+    let text = line.slice(2).trim();
     const evidence = /\s*_（((?:\d{4}-\d{2}-\d{2})(?:、\d{4}-\d{2}-\d{2})*)）_\s*$/.exec(text);
     const evidenceDates = evidence === null ? [] : evidence[1].split("、").filter((date) => parseLocalDate(date) !== null);
     if (evidence !== null) text = text.slice(0, evidence.index).trim();
     text = stripWeeklyInlineMarkdown(text);
-    if (text.length > 0) items.push({ text, evidenceDates, eventRefs });
+    if (text.length > 0) {
+      items.push({
+        id: typeof metadata?.id === "string" ? metadata.id : "",
+        kind: typeof metadata?.kind === "string" ? metadata.kind : "",
+        text,
+        evidenceDates,
+        evidenceIds: Array.isArray(metadata?.evidenceIds) ? metadata.evidenceIds.filter((value) => typeof value === "string") : [],
+        counterEvidenceIds: Array.isArray(metadata?.counterEvidenceIds) ? metadata.counterEvidenceIds.filter((value) => typeof value === "string") : [],
+        comparisonCandidateIds: Array.isArray(metadata?.comparisonCandidateIds) ? metadata.comparisonCandidateIds.filter((value) => typeof value === "string") : []
+      });
+    }
+    metadata = null;
+  }
+  return items;
+}
+function parseTopicPulseSection(section) {
+  const match = /<!--\s*mind-trace-topic-pulse:\s*(\{[^\n]+\})\s*-->/.exec(String(section ?? ""));
+  if (match === null) return null;
+  try {
+    const value = JSON.parse(match[1]);
+    if (typeof value !== "object" || value === null || Array.isArray(value) || typeof value.id !== "string" || typeof value.threadCandidateId !== "string" || typeof value.title !== "string" || typeof value.summary !== "string") return null;
+    const keyPoints = Array.isArray(value.keyPoints) ? value.keyPoints.flatMap((item) => typeof item === "object" && item !== null && !Array.isArray(item) && typeof item.text === "string" ? [{ text: item.text, evidenceIds: Array.isArray(item.evidenceIds) ? item.evidenceIds.filter((id) => typeof id === "string") : [] }] : []).slice(0, 3) : [];
+    const suggestion = typeof value.suggestion === "object" && value.suggestion !== null && !Array.isArray(value.suggestion) && typeof value.suggestion.text === "string" ? { text: value.suggestion.text, evidenceIds: Array.isArray(value.suggestion.evidenceIds) ? value.suggestion.evidenceIds.filter((id) => typeof id === "string") : [] } : null;
+    if (suggestion === null) return null;
+    return { ...value, keyPoints, suggestion, evidenceIds: Array.isArray(value.evidenceIds) ? value.evidenceIds.filter((id) => typeof id === "string") : [] };
+  } catch {
+    return null;
+  }
+}
+function parseNarrativeBoldLead(item) {
+  const match = /^\*\*(.+?)\*\*：(.*)$/s.exec(item.text);
+  if (match === null) return null;
+  return { lead: stripWeeklyInlineMarkdown(match[1]).trim(), rest: match[2].trim() };
+}
+function parseNarrativeMomentItems(section) {
+  return parseNarrativeMarkdownItems(section).map((item) => {
+    const quoteMatch = /（“([^”]+)”）\s*$/.exec(item.text);
+    const quote = quoteMatch === null ? "" : quoteMatch[1].trim();
+    if (quoteMatch !== null) item.text = item.text.slice(0, quoteMatch.index).trim();
+    return { ...item, quote };
+  }).filter((item) => item.text.length > 0);
+}
+function parseNarrativeContinuityItems(section) {
+  const items = [];
+  for (const item of parseNarrativeMarkdownItems(section)) {
+    const lead = parseNarrativeBoldLead(item);
+    if (lead === null) continue;
+    const parts = lead.lead.split("｜").map((part) => part.trim());
+    if (parts.length < 3) continue;
+    const presence = reviewNarrativePresenceValue(parts[parts.length - 1]);
+    if (presence === null) continue;
+    const kind = reviewNarrativeContinuityKindValue(parts[0]);
+    const name = parts.slice(1, -1).join("｜");
+    if (name.length === 0) continue;
+    items.push({ ...item, kind, name, presence, observation: lead.rest });
+  }
+  return items;
+}
+function parseNarrativeContrastItems(section) {
+  const items = [];
+  for (const item of parseNarrativeMarkdownItems(section)) {
+    const lead = parseNarrativeBoldLead(item);
+    if (lead === null) continue;
+    const parts = lead.lead.split("｜").map((part) => part.trim());
+    if (parts.length < 3) continue;
+    const subject = parts[0];
+    const before = parts[1].replace(/^之前\s*/, "");
+    const now = parts[2].replace(/^后来\s*/, "");
+    if (subject.length === 0) continue;
+    items.push({ ...item, subject, before, now, observation: lead.rest });
+  }
+  return items;
+}
+function parseNarrativeCallbackItems(section, periodStart = "") {
+  return parseNarrativeMarkdownItems(section).map((item) => ({
+    ...item,
+    previousEvidenceDates: item.evidenceDates.filter((date) => date < periodStart),
+    currentEvidenceDates: item.evidenceDates.filter((date) => date >= periodStart)
+  }));
+}
+function parseNarrativeOpenEndItems(section) {
+  const items = [];
+  for (const item of parseNarrativeMarkdownItems(section)) {
+    const lead = parseNarrativeBoldLead(item);
+    if (lead === null) continue;
+    const status = reviewNarrativeOpenEndStatusValue(lead.lead);
+    if (status === null) continue;
+    items.push({ ...item, status, text: lead.rest });
+  }
+  return items;
+}
+function parseNarrativeArcItems(section) {
+  const items = [];
+  for (const item of parseNarrativeMarkdownItems(section)) {
+    const lead = parseNarrativeBoldLead(item);
+    if (lead === null) continue;
+    if (lead.lead.length === 0 || lead.rest.length === 0) continue;
+    items.push({ ...item, label: lead.lead, observation: lead.rest });
   }
   return items;
 }
@@ -113,58 +257,22 @@ function parseWeeklyMetrics(section) {
   }
   for (const key of ["mood", "energy", "stress"]) {
     if (parsed[key] === void 0) {
-      throw new Error(`周报缺少${key === "mood" ? "心情" : key === "energy" ? "精力" : "压力"}对照数据`);
+      throw new Error(`周记缺少${key === "mood" ? "心情" : key === "energy" ? "精力" : "压力"}对照数据`);
     }
     const currentValue = Number.parseFloat(parsed[key].current);
     const deltaValue = Number.parseFloat(parsed[key].delta);
     if (parsed[key].current !== "—" && (!Number.isFinite(currentValue) || currentValue < 1 || currentValue > 5)) {
-      throw new Error(`周报${parsed[key].label}本周值应为 1–5`);
+      throw new Error(`周记${parsed[key].label}本周值应为 1–5`);
     }
     if (parsed[key].delta !== "—" && (!Number.isFinite(deltaValue) || Math.abs(deltaValue) > 4)) {
-      throw new Error(`周报${parsed[key].label}变化量无法识别`);
+      throw new Error(`周记${parsed[key].label}变化量无法识别`);
     }
   }
   return [parsed.mood, parsed.energy, parsed.stress];
 }
-function parseWeeklyEmotion(section) {
-  const lines = section.split("\n").map((line) => line.replace(/^>\s?/, "").trim());
-  const clues = lines.filter((line) => line.startsWith("- ")).map((line) => stripWeeklyInlineMarkdown(line.slice(2))).filter((line) => line.length > 0);
-  const alternativeLine = lines.find((line) => /^\*\*另一种可能：\*\*/.test(line));
-  const alternative = alternativeLine === void 0 ? "" : stripWeeklyInlineMarkdown(alternativeLine.replace(/^\*\*另一种可能：\*\*/, ""));
-  const hypothesis = lines.find((line) => line.length > 0 && !line.startsWith("[!note]") && !line.startsWith("- ") && !line.startsWith("**另一种可能")) ?? "";
-  if (hypothesis.length === 0 || clues.length === 0 || alternative.length === 0) {
-    throw new Error("AI 情绪假设格式无法识别");
-  }
-  return {
-    hypothesis: stripWeeklyInlineMarkdown(hypothesis),
-    clues,
-    alternative
-  };
-}
-function parseWeeklyThemes(section) {
-  const themes = [...section.matchAll(/^- \*\*(.+?)\*\*：(.+)$/gm)].map((match) => ({
-    name: stripWeeklyInlineMarkdown(match[1] ?? ""),
-    observation: stripWeeklyInlineMarkdown(match[2] ?? "")
-  })).filter((theme) => theme.name.length > 0 && theme.observation.length > 0);
-  if (themes.length === 0) {
-    throw new Error("周报主题格式无法识别");
-  }
-  return themes;
-}
-function parseWeeklyNextStep(section) {
-  const actionMatch = /^\*\*(.+?)\*\*\s*$/m.exec(section);
-  if (actionMatch === null || actionMatch[1] === void 0) {
-    throw new Error("周报缺少下周行动");
-  }
-  const reason = stripWeeklyInlineMarkdown(section.slice(actionMatch.index + actionMatch[0].length));
-  if (reason.length === 0) {
-    throw new Error("周报缺少行动理由");
-  }
-  return {
-    action: stripWeeklyInlineMarkdown(actionMatch[1]),
-    reason
-  };
-}
+
+
+
 function parseWeeklyEventSnapshot(section) {
   if (section.length === 0) {
     return null;
@@ -235,7 +343,8 @@ function parseWeeklyEventSnapshot(section) {
     }
     try {
       const event = validateEvents([{ type, status, title, summary, traces, arguments: arguments2, relations }])[0];
-      records.push({ id: `snapshot#${index}`, filePath: "", sessionIndex: -1, eventIndex: index, date, time, ...event });
+      const sourceId = parseEventMarkdownText(/^<!-- mind-trace-event-id: (.+?) -->$/m.exec(block)?.[1] ?? "");
+      records.push({ ...event, id: sourceId || `snapshot#${index}`, sourceId, filePath: "", sessionIndex: -1, eventIndex: index, date, time });
     } catch {
     }
   }
@@ -243,83 +352,39 @@ function parseWeeklyEventSnapshot(section) {
 }
 function parseSavedWeeklyReport(content, frontmatter) {
   if (frontmatter["mind-trace-report"] !== true || frontmatter["report-type"] !== "weekly") {
-    throw new Error("这不是可识别的心迹周报");
+    throw new Error("这不是可识别的心迹周记");
   }
   const reportVersion = Number(frontmatter["mind-trace-report-version"]);
-  if (![3, 4].includes(reportVersion)) {
-    throw new Error("周报版本无法识别");
+  if (reportVersion !== 7) {
+    throw new Error("这份周记不是 v7，请重新生成后再查看");
   }
   const periodStart = typeof frontmatter["period-start"] === "string" ? frontmatter["period-start"] : "";
   const periodEnd = typeof frontmatter["period-end"] === "string" ? frontmatter["period-end"] : "";
   if (parseLocalDate(periodStart) === null || parseLocalDate(periodEnd) === null || periodStart > periodEnd) {
-    throw new Error("周报周期日期无法识别");
+    throw new Error("周记周期日期无法识别");
   }
   const sourceDays = Number(frontmatter["source-days"]);
   const sourceSessions = Number(frontmatter["source-sessions"]);
   if (!Number.isInteger(sourceDays) || sourceDays < 0 || !Number.isInteger(sourceSessions) || sourceSessions < 0) {
-    throw new Error("周报记录数量无法识别");
+    throw new Error("周记记录数量无法识别");
   }
   const generatedAt = typeof frontmatter["generated-at"] === "string" ? frontmatter["generated-at"] : "";
   if (generatedAt.length === 0 || Number.isNaN(new Date(generatedAt).getTime())) {
-    throw new Error("周报生成时间无法识别");
+    throw new Error("周记生成时间无法识别");
   }
-  if (reportVersion === 4) {
-    const eventSnapshot = parseWeeklyEventSnapshot(weeklyReportSection(content, "本周事件图谱"));
-    const highlights = parseReportV4MarkdownItems(requiredWeeklyReportSection(content, "本周发生"));
-    const progress = parseReportV4MarkdownItems(requiredWeeklyReportSection(content, "进展与状态"));
-    const openLoops = parseReportV4MarkdownItems(requiredWeeklyReportSection(content, "尚未结束"));
-    const themes = parseReportV4MarkdownItems(requiredWeeklyReportSection(content, "本周反复出现"));
-    const carryForward = parseReportV4MarkdownItems(requiredWeeklyReportSection(content, "明确带到下周"));
-    return {
-      reportType: "weekly", reportVersion, periodStart, periodEnd,
-      periodStatus: weeklyReportFrontmatterStatus(frontmatter), generatedAt, sourceDays, sourceSessions,
-      eventCount: Number(frontmatter["event-count"] ?? eventSnapshot?.records.length ?? 0) || 0,
-      eventCoveredSessions: Number(frontmatter["event-covered-sessions"] ?? 0) || 0,
-      eventSourceSessions: Number(frontmatter["event-source-sessions"] ?? sourceSessions) || sourceSessions,
-      eventSnapshot,
-      summary: stripWeeklyInlineMarkdown(requiredWeeklyReportSection(content, "一周概览")),
-      metrics: parseWeeklyMetrics(requiredWeeklyReportSection(content, "本周数字")),
-      highlights, progress, openLoops,
-      themes: themes.map((item) => ({ ...item, name: item.text.split("：")[0] ?? "主题", observation: item.text.split("：").slice(1).join("：") || item.text })),
-      carryForward,
-      truncated: content.includes("> [!info] 本周日记较长")
-    };
-  }
-  const summary = stripWeeklyInlineMarkdown(requiredWeeklyReportSection(content, "一周概览"));
-  const questionSection = requiredWeeklyReportSection(content, "留给自己的问题");
-  const question = stripWeeklyInlineMarkdown(questionSection.split("\n> [!info]")[0] ?? "");
-  if (summary.length === 0 || question.length === 0) {
-    throw new Error("周报摘要或自我问题为空");
-  }
-  const keepPeriodDates = (items) => items.map((item) => ({
-    ...item,
-    evidenceDates: item.evidenceDates.filter((date) => date >= periodStart && date <= periodEnd)
-  }));
+  const generation = normalizeLlmGenerationMetadata({ provider: frontmatter["llm-provider"], model: frontmatter["llm-model"] });
   const eventSnapshot = parseWeeklyEventSnapshot(weeklyReportSection(content, "本周事件图谱"));
-  const eventCount = Number(frontmatter["event-count"] ?? eventSnapshot?.records.length ?? 0);
-  const eventCoveredSessions = Number(frontmatter["event-covered-sessions"] ?? 0);
-  const eventSourceSessions = Number(frontmatter["event-source-sessions"] ?? sourceSessions);
+  const narrative = parseWeeklyNarrativeSnapshot(content);
   return {
-    reportVersion,
-    periodStart,
-    periodEnd,
-    periodStatus: weeklyReportFrontmatterStatus(frontmatter),
-    generatedAt,
-    sourceDays,
-    sourceSessions,
-    eventCount: Number.isInteger(eventCount) && eventCount >= 0 ? eventCount : 0,
-    eventCoveredSessions: Number.isInteger(eventCoveredSessions) && eventCoveredSessions >= 0 ? eventCoveredSessions : 0,
-    eventSourceSessions: Number.isInteger(eventSourceSessions) && eventSourceSessions >= 0 ? eventSourceSessions : sourceSessions,
+    ...narrative,
+    reportType: "weekly", reportVersion, periodStart, periodEnd,
+    periodStatus: weeklyReportFrontmatterStatus(frontmatter), generatedAt, generation, sourceDays, sourceSessions,
+    eventCount: Number(frontmatter["event-count"] ?? 0) || 0,
+    eventCoveredSessions: Number(frontmatter["event-covered-sessions"] ?? 0) || 0,
+    eventSourceSessions: Number(frontmatter["event-source-sessions"] ?? sourceSessions) || sourceSessions,
     eventSnapshot,
-    summary,
     metrics: parseWeeklyMetrics(requiredWeeklyReportSection(content, "本周数字")),
-    changes: keepPeriodDates(parseWeeklyEvidenceItems(requiredWeeklyReportSection(content, "发生的变化"), "发生的变化")),
-    possibleCauses: keepPeriodDates(parseWeeklyEvidenceItems(requiredWeeklyReportSection(content, "可能的原因"), "可能的原因")),
-    emotion: parseWeeklyEmotion(requiredWeeklyReportSection(content, "AI 情绪假设")),
-    themes: parseWeeklyThemes(requiredWeeklyReportSection(content, "反复出现的主题")),
-    nextStep: parseWeeklyNextStep(requiredWeeklyReportSection(content, "下周最小的一步")),
-    selfQuestion: question,
-    truncated: content.includes("> [!info] 本周日记较长")
+    truncated: narrative.coverage?.truncated === true
   };
 }
 function parseMonthlyMetrics(section) {
@@ -342,7 +407,7 @@ function parseMonthlyMetrics(section) {
   }
   for (const key of ["mood", "energy", "stress"]) {
     if (parsed[key] === void 0) {
-      throw new Error(`月报缺少${key === "mood" ? "心情" : key === "energy" ? "精力" : "压力"}对照数据`);
+      throw new Error(`月记缺少${key === "mood" ? "心情" : key === "energy" ? "精力" : "压力"}对照数据`);
     }
   }
   return [parsed.mood, parsed.energy, parsed.stress];
@@ -378,50 +443,50 @@ function parseMonthlyRhythm(section, periodStart = "") {
   try {
     rhythm = parseWeeklyEvidenceItems(section, "月内节奏");
   } catch {
-    // v4 的确定性自然周表可以独立存在；模型没有额外节奏文字时不应让整份月报失效。
+    // 确定性自然周表可以独立存在；模型没有额外节奏文字时不应让整份月记失效。
     rhythm = [];
   }
   return { weeks, rhythm };
 }
 function parseSavedMonthlyReport(content, frontmatter) {
   if (frontmatter["mind-trace-report"] !== true || frontmatter["report-type"] !== "monthly") {
-    throw new Error("这不是可识别的心迹月报");
+    throw new Error("这不是可识别的心迹月记");
   }
   const reportVersion = Number(frontmatter["mind-trace-report-version"]);
-  if (![3, 4].includes(reportVersion)) {
-    throw new Error("月报版本无法识别");
+  if (reportVersion !== 6) {
+    throw new Error("月记版本无法识别");
   }
   const periodStart = typeof frontmatter["period-start"] === "string" ? frontmatter["period-start"] : "";
   const periodEnd = typeof frontmatter["period-end"] === "string" ? frontmatter["period-end"] : "";
   if (parseLocalDate(periodStart) === null || parseLocalDate(periodEnd) === null || periodStart > periodEnd) {
-    throw new Error("月报周期日期无法识别");
+    throw new Error("月记周期日期无法识别");
   }
   const periodStatus = frontmatter["period-status"] === "partial" ? "partial" : "complete";
   const comparisonStart = typeof frontmatter["comparison-start"] === "string" ? frontmatter["comparison-start"] : "";
   const comparisonEnd = typeof frontmatter["comparison-end"] === "string" ? frontmatter["comparison-end"] : "";
   if (parseLocalDate(comparisonStart) === null || parseLocalDate(comparisonEnd) === null || comparisonStart > comparisonEnd) {
-    throw new Error("月报对照周期日期无法识别");
+    throw new Error("月记对照周期日期无法识别");
   }
   const sourceDays = Number(frontmatter["source-days"]);
   const sourceSessions = Number(frontmatter["source-sessions"]);
   const activeWeeks = Number(frontmatter["source-active-weeks"]);
   if (![sourceDays, sourceSessions, activeWeeks].every((value) => Number.isInteger(value) && value >= 0)) {
-    throw new Error("月报记录数量无法识别");
+    throw new Error("月记记录数量无法识别");
   }
   const generatedAt = typeof frontmatter["generated-at"] === "string" ? frontmatter["generated-at"] : "";
   if (generatedAt.length === 0 || Number.isNaN(new Date(generatedAt).getTime())) {
-    throw new Error("月报生成时间无法识别");
+    throw new Error("月记生成时间无法识别");
   }
-  if (reportVersion === 4) {
-    const rhythmSection = requiredWeeklyReportSection(content, "月内节奏");
-    const parsedRhythm = parseMonthlyRhythm(rhythmSection, periodStart);
+  const generation = normalizeLlmGenerationMetadata({ provider: frontmatter["llm-provider"], model: frontmatter["llm-model"] });
+  {
+    const parsedRhythm = parseMonthlyRhythm(requiredWeeklyReportSection(content, "月内节奏"), periodStart);
     const eventSnapshot = parseWeeklyEventSnapshot(weeklyReportSection(content, "本月事件图谱"));
-    const turningPoints = parseReportV4MarkdownItems(requiredWeeklyReportSection(content, "跨周转折"));
-    const themeEvolution = parseReportV4MarkdownItems(requiredWeeklyReportSection(content, "主题如何演变"));
-    const threads = parseReportV4MarkdownItems(requiredWeeklyReportSection(content, "持续推进与停滞"));
-    const carryForward = parseReportV4MarkdownItems(requiredWeeklyReportSection(content, "带入下月的未决事项"));
+    const lightChanges = parseReviewItemSection(weeklyReportSection(content, "本月 Light Changes"));
+    const observations = parseReviewItemSection(weeklyReportSection(content, "本月值得留意的观察"));
+    const compareHighlights = parseReviewItemSection(weeklyReportSection(content, "与上月相比")).filter((item) => item.kind === "compare-highlight").map((item) => ({ text: item.text, comparisonCandidateIds: item.comparisonCandidateIds }));
+    const topicPulse = parseTopicPulseSection(weeklyReportSection(content, "话题脉搏"));
     return {
-      reportType: "monthly", reportVersion, periodStart, periodEnd, periodStatus, comparisonStart, comparisonEnd, generatedAt,
+      reportType: "monthly", contentDesign: Number(frontmatter["content-design"]) || 1, reportVersion, periodStart, periodEnd, periodStatus, comparisonStart, comparisonEnd, generatedAt, generation,
       sourceDays, sourceSessions, activeWeeks,
       eventCount: Number(frontmatter["event-count"] ?? eventSnapshot?.records.length ?? 0) || 0,
       eventCoveredSessions: Number(frontmatter["event-covered-sessions"] ?? 0) || 0,
@@ -430,50 +495,24 @@ function parseSavedMonthlyReport(content, frontmatter) {
       summary: stripWeeklyInlineMarkdown(requiredWeeklyReportSection(content, "本月概览")),
       metrics: parseMonthlyMetrics(requiredWeeklyReportSection(content, "本月数字")),
       weekStats: parsedRhythm.weeks, rhythm: parsedRhythm.rhythm,
-      turningPoints, themeEvolution, threads, carryForward,
+      arc: readMonthArcs(content, parseNarrativeArcItems(weeklyReportSection(content, "几件事，走到了这里") || weeklyReportSection(content, "这个月是怎样展开的"))),
+      moments: parseNarrativeMomentItems((weeklyReportSection(content, "想留住的片段") || weeklyReportSection(content, "值得记住的几个片段"))),
+      continuities: parseNarrativeContinuityItems(weeklyReportSection(content, "持续存在于生活里的东西")),
+      shifts: parseNarrativeContrastItems(weeklyReportSection(content, "这个月发生的转向")),
+      callbacks: parseNarrativeCallbackItems(weeklyReportSection(content, "有了后续"), periodStart),
+      openEnds: parseNarrativeOpenEndItems((weeklyReportSection(content, "进入下个月") || weeklyReportSection(content, "还留到现在的事情"))),
+      noticings: readMonthlyNoticings(content, eventSnapshot?.records ?? [], { start: periodStart, end: periodEnd }),
+      lightChanges,
+      observations,
+      compareHighlights,
+      topicPulse,
       truncated: content.includes("> [!info] 本月日记较长")
     };
   }
-  const summary = stripWeeklyInlineMarkdown(requiredWeeklyReportSection(content, "本月概览"));
-  const question = stripWeeklyInlineMarkdown(requiredWeeklyReportSection(content, "留给自己的问题"));
-  const rhythmSection = requiredWeeklyReportSection(content, "月内节奏");
-  const parsedRhythm = parseMonthlyRhythm(rhythmSection, periodStart);
-  const keepPeriodDates = (items) => items.map((item) => ({ ...item, evidenceDates: item.evidenceDates.filter((date) => date >= periodStart && date <= periodEnd) }));
-  const eventSnapshot = parseWeeklyEventSnapshot(weeklyReportSection(content, "本月事件图谱"));
-  const eventCount = Number(frontmatter["event-count"] ?? eventSnapshot?.records.length ?? 0);
-  const eventCoveredSessions = Number(frontmatter["event-covered-sessions"] ?? 0);
-  const eventSourceSessions = Number(frontmatter["event-source-sessions"] ?? sourceSessions);
-  return {
-    reportType: "monthly",
-    reportVersion,
-    periodStart,
-    periodEnd,
-    periodStatus,
-    comparisonStart,
-    comparisonEnd,
-    generatedAt,
-    sourceDays,
-    sourceSessions,
-    activeWeeks,
-    eventCount: Number.isInteger(eventCount) && eventCount >= 0 ? eventCount : 0,
-    eventCoveredSessions: Number.isInteger(eventCoveredSessions) && eventCoveredSessions >= 0 ? eventCoveredSessions : 0,
-    eventSourceSessions: Number.isInteger(eventSourceSessions) && eventSourceSessions >= 0 ? eventSourceSessions : sourceSessions,
-    eventSnapshot,
-    summary,
-    metrics: parseMonthlyMetrics(requiredWeeklyReportSection(content, "本月数字")),
-    weekStats: parsedRhythm.weeks,
-    rhythm: parsedRhythm.rhythm,
-    changes: keepPeriodDates(parseWeeklyEvidenceItems(requiredWeeklyReportSection(content, "发生的变化"), "发生的变化")),
-    possibleCauses: keepPeriodDates(parseWeeklyEvidenceItems(requiredWeeklyReportSection(content, "可能的原因"), "可能的原因")),
-    emotion: parseWeeklyEmotion(requiredWeeklyReportSection(content, "AI 情绪假设")),
-    themes: parseWeeklyThemes(requiredWeeklyReportSection(content, "反复出现的主题")),
-    nextStep: parseWeeklyNextStep(requiredWeeklyReportSection(content, "下月最小的一步")),
-    selfQuestion: question,
-    truncated: content.includes("> [!info] 本月日记较长")
-  };
 }
+
 function parseSavedReport(content, frontmatter) {
-  return frontmatter["report-type"] === "monthly" ? parseSavedMonthlyReport(content, frontmatter) : parseSavedWeeklyReport(content, frontmatter);
+  return { ...(frontmatter["report-type"] === "monthly" ? parseSavedMonthlyReport(content, frontmatter) : parseSavedWeeklyReport(content, frontmatter)), memoryGeneration: String(frontmatter["report-generation"] ?? ""), contentStandard: String(frontmatter["report-standard"] ?? "") };
 }
 function weeklyGeneratedAtText(value) {
   const date = new Date(value);
@@ -490,28 +529,7 @@ function weeklyMetricDeltaClass(metric) {
   const favorable = metric.key === "stress" ? value < 0 : value > 0;
   return favorable ? "is-favorable" : "is-unfavorable";
 }
-function renderWeeklyEvidenceRows(container, items, kind, onOpenEvidenceDate = null) {
-  for (const item of items) {
-    const row = container.createDiv({ cls: "mind-trace-weekly-evidence-row" });
-    row.createSpan({ cls: "mind-trace-weekly-evidence-mark", text: kind });
-    const copy = row.createDiv();
-    copy.createDiv({ cls: "mind-trace-saved-copy", text: item.text });
-    if (item.evidenceDates.length > 0) {
-      const dates = copy.createDiv({ cls: "mind-trace-weekly-evidence-dates", attr: { "aria-label": "文字证据日期" } });
-      for (const date of item.evidenceDates) {
-        if (onOpenEvidenceDate === null) {
-          dates.createEl("time", { text: date.slice(5).replace("-", "/"), attr: { datetime: date, title: date } });
-        } else {
-          const button = dates.createEl("button", {
-            text: date.slice(5).replace("-", "/"),
-            attr: { type: "button", title: date, "aria-label": `打开 ${date} 的日记` }
-          });
-          button.addEventListener("click", () => onOpenEvidenceDate(date));
-        }
-      }
-    }
-  }
-}
+
 function eventAggregateSignature(aggregate) {
   if (aggregate === null || aggregate === void 0) {
     return "";
@@ -852,7 +870,16 @@ function renderMemoryStarGraph(container, aggregate, options: any = {}) {
       });
     }
   }
-  const layout = layoutMemoryStarGraph(visibleRecords, entities, argumentLinks, relationLinks, Math.max(680, Math.min(1180, (container.clientWidth || 880) * 1.3)));
+  if (options.sharedEntitiesOnly) {
+    for (const [key, entity] of entities) if (entity.eventIds.size < 2) entities.delete(key);
+  }
+  const compactRows = Math.ceil(visibleRecords.length / 2);
+  const compactHeight = Math.max(440, compactRows * 82 + 60);
+  const layout = options.sharedEntitiesOnly ? {
+    width: 960, height: compactHeight,
+    eventPositions: new Map([...visibleRecords].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time)).map((record, index) => [record.id, { x: index < compactRows ? 140 : 820, y: 56 + (index % compactRows) * 82 }])),
+    entityPositions: new Map([...entities.keys()].map((key, index) => [key, { x: 480, y: compactHeight * (index + 1) / (entities.size + 1) }]))
+  } : layoutMemoryStarGraph(visibleRecords, entities, argumentLinks, relationLinks, Math.max(680, Math.min(1180, (container.clientWidth || 880) * 1.3)));
   const { eventPositions, entityPositions, width, height } = layout;
   container.empty();
   const shell = container.createDiv({ cls: "mind-trace-memory-layout" });
@@ -896,11 +923,12 @@ function renderMemoryStarGraph(container, aggregate, options: any = {}) {
     const point = eventPositions.get(record.id);
     if (point === void 0) continue;
     const node = svgElement(container, "g", { class: `mind-trace-memory-event-node is-${record.type ?? "other"}`, "data-event": record.id, tabindex: "-1", role: "button", "aria-pressed": "false", "aria-label": `${EVENT_TYPE_LABELS[record.type] ?? "事件"}：${record.title}` });
-    node.append(svgElement(container, "rect", { x: String(point.x - 68), y: String(point.y - 27), width: "136", height: "54", rx: "17" }));
+    node.append(svgElement(container, "rect", { x: String(point.x - (options.sharedEntitiesOnly ? 110 : 68)), y: String(point.y - 27), width: options.sharedEntitiesOnly ? "220" : "136", height: "54", rx: "17" }));
     const type = svgElement(container, "text", { x: String(point.x), y: String(point.y - 7), "text-anchor": "middle", class: "mind-trace-memory-event-type" });
-    type.textContent = EVENT_TYPE_LABELS[record.type] ?? "事件";
+    type.textContent = options.sharedEntitiesOnly ? `${record.date.slice(5)} · ${EVENT_TYPE_LABELS[record.type] ?? "事件"}` : EVENT_TYPE_LABELS[record.type] ?? "事件";
     const title = svgElement(container, "text", { x: String(point.x), y: String(point.y + 12), "text-anchor": "middle", class: "mind-trace-memory-event-title" });
-    title.textContent = record.title.length > 11 ? `${record.title.slice(0, 11)}…` : record.title;
+    const titleLimit = options.sharedEntitiesOnly ? 14 : 11;
+    title.textContent = record.title.length > titleLimit ? `${record.title.slice(0, titleLimit)}…` : record.title;
     node.append(type, title);
     viewport.append(node);
     eventNodes.push(node);
@@ -1180,7 +1208,18 @@ function renderMemoryStarGraph(container, aggregate, options: any = {}) {
   emitState();
   return { visibleRecords, visibleEventIds, getState: () => ({ activeEvent, activeEntity, scale: view.scale, x: view.x, y: view.y }) };
 }
+// The graph is an appendix. A broken snapshot should never hide the report.
 function renderWeeklyEventCenter(container, report, options: any = {}) {
+  try {
+    drawWeeklyEventCenter(container, report, options);
+  } catch (error) {
+    container.empty();
+    const fallback = container.createEl("section", { cls: "mind-trace-event-section mind-trace-weekly-event-center" });
+    options.onEventCenter?.(fallback);
+    readingProblem(fallback, { title: "事件图谱暂时无法显示", hint: "正文和统计仍可阅读。", inline: true, error, retry: options.onRetryEvents });
+  }
+}
+function drawWeeklyEventCenter(container, report, options) {
   const scope = options.scope ?? "本周";
   const monthly = options.reportType === "monthly";
   const section = options.existingSection ?? container.createEl("section", { cls: `mind-trace-event-section mind-trace-weekly-event-center${monthly ? " mind-trace-monthly-event-center" : ""}` });
@@ -1193,29 +1232,32 @@ function renderWeeklyEventCenter(container, report, options: any = {}) {
   const heading = section.createDiv({ cls: "mind-trace-card-heading" });
   const copy = heading.createDiv();
   copy.createDiv({ cls: "mind-trace-card-title", text: `${scope}围绕什么展开` });
-  copy.createEl("p", { text: "位置只由事件与论元的连接关系决定；选择节点后查看发生时间与完整上下文。" });
+  copy.createEl("p", { text: monthly ? "选择节点，查看发生时间与完整上下文。" : "选择事件或人物，查看关联记录。精简视图只连接重复出现的人物与事物。" });
   const liveSource = options.eventSource ?? null;
   const candidateAggregate = liveSource?.events ?? report.eventSnapshot;
   const aggregate = candidateAggregate !== null && typeof candidateAggregate === "object" && Array.isArray(candidateAggregate.records) && Array.isArray(candidateAggregate.nodes) ? candidateAggregate : aggregateEventRecords([]);
   const coverage = liveSource === null ? { covered: Number(report.eventCoveredSessions) || 0, source: Number(report.eventSourceSessions) || Number(report.sourceSessions) || 0 } : { covered: Number(liveSource.eventCoveredSessions) || 0, source: Number(liveSource.eventSourceSessions) || Number(report.sourceSessions) || 0 };
-  const graphStatus = heading.createSpan({ text: options.eventLoading ? "正在读取日记…" : `${aggregate.records.length} 件事件 · ${coverage.covered}/${coverage.source} 篇已覆盖` });
-  if (typeof options.eventError === "string" && options.eventError.length > 0) {
-    section.createDiv({ cls: "mind-trace-event-inline-state is-error", text: options.eventError, attr: { role: "alert" } });
+  const graphStatus = heading.createSpan({ text: aggregate.records.length || !options.eventError && !options.eventLoading
+    ? `${aggregate.records.length} 件事件 · ${coverage.covered}/${coverage.source} 篇已覆盖` : "" });
+  if (options.eventError) {
+    readingProblem(section, { title: "暂时无法更新事件图谱", inline: true, error: options.eventError,
+      hint: aggregate.records.length ? "先显示上次整理的事件。" : undefined, retry: options.onRetryEvents });
+    if (!aggregate.records.length && !liveSource) return;
   }
   const eventLimit = Number(options.eventLimit ?? options.weeklyEventLimit) || (monthly ? 100 : 50);
   const graphLimit = Number(options.graphEventLimit ?? (monthly ? options.monthlyGraphEventLimit : 20)) || (monthly ? 100 : 20);
-  if (aggregate.records.length > eventLimit) {
+  if (monthly && aggregate.records.length > eventLimit) {
     section.createDiv({ cls: "mind-trace-event-inline-state", text: `${scope}有 ${aggregate.records.length} 件事件，超过当前显示上限；人工确认内容仍被完整保留。`, attr: { role: "status" } });
   }
   if (liveSource !== null && report.eventSnapshot !== null && eventAggregateSignature(liveSource.events) !== eventAggregateSignature(report.eventSnapshot)) {
     const stale = section.createDiv({ cls: "mind-trace-event-snapshot-status" });
     stale.createEl("strong", { text: "当前图谱已根据日记更新" });
-    stale.createSpan({ text: `Markdown 快照仍是上次生成${monthly ? "月报" : "周报"}时的版本。` });
+    stale.createSpan({ text: `Markdown 快照仍是上次生成${monthly ? "月记" : "周记"}时的版本。` });
   }
   if ((liveSource?.eventInvalidSessions?.length ?? 0) > 0) {
     const invalidState = section.createDiv({ cls: "mind-trace-event-inline-state is-error", attr: { role: "alert" } });
     invalidState.createDiv({ cls: "mind-trace-event-empty-title", text: `${liveSource.eventInvalidSessions.length} 篇记录的事件结构不匹配` });
-    invalidState.createEl("p", { text: `可以逐篇打开处理，也可以确认后批量重新生成${monthly ? "；月报会按自然周分组" : ""}。原事件章节在新结果校验成功前不会改写。` });
+    invalidState.createEl("p", { text: `可以逐篇打开处理，也可以确认后批量重新生成${monthly ? "；月记会按自然周分组" : ""}。原事件章节在新结果校验成功前不会改写。` });
     if (options.onOpenEvent !== void 0 || options.onRegenerateInvalidEvents !== void 0) {
       const invalidActions = invalidState.createDiv({ cls: "mind-trace-actions" });
       if (options.onRegenerateInvalidEvents !== void 0) {
@@ -1231,27 +1273,26 @@ function renderWeeklyEventCenter(container, report, options: any = {}) {
       }
     }
   }
-  const calibrationCount = liveSource?.eventCalibrationSessions?.length ?? 0;
+  const calibrationCount = liveSource?.eventMissingSessions?.length ?? liveSource?.eventCalibrationSessions?.length ?? 0;
   if (calibrationCount > 0 && options.onBackfillEvents !== void 0) {
     const missing = section.createDiv({ cls: "mind-trace-event-coverage-card" });
     const missingCopy = missing.createDiv();
-    missingCopy.createEl("strong", { text: `${calibrationCount} 篇记录可以进行${monthly ? "按周" : "周级"}校准` });
-    missingCopy.createEl("p", { text: "确认后将统一事件进展、体验/方向线索、论元、关系与实体名称，人工确认内容保持不变。" });
-    const button = missing.createEl("button", { text: `校准${scope}事件`, attr: { type: "button" } });
+    missingCopy.createEl("strong", { text: `${calibrationCount} 篇记录缺少事件整理` });
+    missingCopy.createEl("p", { text: "确认后仅从这些记录当天的日记正文和切片补全事件；已有事件不会重新抽取或改写。" });
+    const button = missing.createEl("button", { text: `补全${scope}事件`, attr: { type: "button" } });
     button.disabled = options.backfillBusy === true;
     button.addEventListener("click", options.onBackfillEvents);
   }
   if (typeof options.backfillMessage === "string" && options.backfillMessage.length > 0) {
-    const status = section.createDiv({ cls: `mind-trace-event-backfill-message${options.backfillBusy === true ? " mind-trace-llm-inline-status" : ""}`, attr: { role: "status", "aria-live": "polite", "aria-atomic": "true" } });
     if (options.backfillBusy === true) {
-      attachLlmActivityStatus(status, options.llmActivitySource, options.backfillMessage);
+      section.createDiv({ cls: "mt-task-slot" });
     } else {
-      status.textContent = options.backfillMessage;
+      section.createDiv({ cls: "mind-trace-event-backfill-message", text: options.backfillMessage, attr: { role: "status" } });
     }
   }
   if (options.eventLoading && liveSource === null) {
-    section.createDiv({ cls: "mind-trace-event-inline-state", text: `正在从${scope}日记整理事件与元素…`, attr: { role: "status" } });
-    return;
+    readingStatus(section, `正在核对${scope}的事件…`, true);
+    if (!aggregate.records.length) return;
   }
   if (aggregate.records.length === 0) {
     const empty = section.createDiv({ cls: "mind-trace-event-inline-state" });
@@ -1310,18 +1351,36 @@ function renderWeeklyEventCenter(container, report, options: any = {}) {
     graphStatus.textContent = `展开后显示图谱 · ${aggregate.records.length} 件 · ${coverage.covered}/${coverage.source} 篇已覆盖`;
     return;
   }
-  const result = renderMemoryStarGraph(graphWrap, aggregate, {
-    eventLimit: graphLimit,
-    ariaLabel: `${scope}事件与论元记忆星图`,
-    initialState: options.graphState,
-    onStateChange: options.onGraphStateChange,
-    onSelection: renderLedger
-  });
-  graphStatus.textContent = `图中 ${result.visibleRecords.length}/${aggregate.records.length} 件 · ${coverage.covered}/${coverage.source} 篇已覆盖`;
-  const legend = graphWrap.createDiv({ cls: "mind-trace-event-kind-legend" });
-  for (const kind of EVENT_KINDS) {
-    legend.createSpan({ cls: `is-${kind}`, text: EVENT_KIND_LABELS[kind] });
+  const drawGraph = (compact) => {
+    const result = renderMemoryStarGraph(graphWrap, aggregate, {
+      eventLimit: compact ? Math.min(12, graphLimit) : graphLimit,
+      sharedEntitiesOnly: compact,
+      ariaLabel: `${scope}事件关联图`,
+      initialState: options.graphState,
+      onStateChange: options.onGraphStateChange,
+      onSelection: renderLedger
+    });
+    graphWrap.toggleClass("is-compact-graph", compact);
+    graphStatus.textContent = `显示 ${result.visibleRecords.length} / ${aggregate.records.length} 件事件`;
+    const legend = graphWrap.createDiv({ cls: "mind-trace-event-kind-legend" });
+    if (compact) {
+      legend.createSpan({ text: "方框 · 事件" });
+      legend.createSpan({ text: "连线 · 共同人物与事物" });
+      legend.createSpan({ text: "全部记录见下方事件账" });
+    } else for (const kind of EVENT_KINDS) legend.createSpan({ cls: `is-${kind}`, text: EVENT_KIND_LABELS[kind] });
+  };
+  if (!monthly) {
+    const controls = section.createDiv({ cls: "mind-trace-weekly-graph-controls", attr: { role: "group", "aria-label": "图谱显示方式" } });
+    section.insertBefore(controls, graphWrap);
+    for (const [label, compact] of [["精简关联", true], ["更多关联", false]] as const) {
+      const button = controls.createEl("button", { text: label, attr: { type: "button", "aria-pressed": String(compact) } });
+      button.addEventListener("click", () => {
+        for (const other of controls.querySelectorAll("button")) other.setAttribute("aria-pressed", String(other === button));
+        drawGraph(compact);
+      });
+    }
   }
+  drawGraph(!monthly);
 }
 function renderWeeklyMetricScale(card, metric) {
   const value = Number.parseFloat(metric?.current);
@@ -1337,118 +1396,458 @@ function renderWeeklyMetricScale(card, metric) {
     scale.createSpan({ cls: `mind-trace-weekly-metric-scale-cell${level <= filled ? " is-filled" : ""}`, attr: { "aria-hidden": "true" } });
   }
 }
-var V4_REPORT_ENUM_LABELS = {
-  started: "开始",
-  advanced: "推进",
-  blocked: "受阻",
-  completed: "完成",
-  unchanged: "无变化",
-  ongoing: "进行中",
-  planned: "计划中",
-  uncertain: "不确定",
-  appeared: "出现",
-  strengthened: "增强",
-  weakened: "减弱",
-  continued: "延续",
-  shifted: "转向",
-  ended: "结束",
-  stalled: "停滞",
-  repeated: "反复",
-  resolved: "解决",
-  goal: "目标",
-  relationship: "关系",
-  project: "项目",
-  habit: "习惯",
-  other: "其他"
-};
-function v4ReportEnumLabel(value) {
-  return V4_REPORT_ENUM_LABELS[value] ?? value;
+
+
+
+
+
+
+
+var NARRATIVE_PRESENCE_GLYPHS = { appeared: "○", continued: "→", returned: "↗", less_present: "↘", shifted: "⇢", ended: "●", uncertain: "·" };
+function narrativePresenceGlyph(presence) {
+  return NARRATIVE_PRESENCE_GLYPHS[presence] ?? "·";
 }
-function localizeV4ReportText(value) {
-  return String(value ?? "").replace(/\b(started|advanced|blocked|completed|unchanged|ongoing|planned|uncertain|appeared|strengthened|weakened|continued|shifted|ended|stalled|repeated|resolved|goal|relationship|project|habit|other)\b/g, (match) => v4ReportEnumLabel(match));
+function chapterLink(nav, label, section) {
+  const button = nav.createEl("button", { text: label, attr: { type: "button" } });
+  button.addEventListener("click", () => {
+    section.setAttribute("tabindex", "-1");
+    section.scrollIntoView({ block: "start", behavior: "auto" });
+    section.focus({ preventScroll: true });
+  });
 }
-function v4ReportDisplayText(item) {
-  if (typeof item?.subject === "string" && item.subject.length > 0) {
-    return `${item.subject}${item.status ? `｜${v4ReportEnumLabel(item.status)}` : ""}：${localizeV4ReportText(item.text)}`;
-  }
-  if (typeof item?.name === "string" && item.name.length > 0 && typeof item?.observation === "string") {
-    const qualifiers = [item.type, item.trajectory].filter((value) => typeof value === "string" && value.length > 0).map(v4ReportEnumLabel);
-    return `${[item.name, ...qualifiers].join("｜")}：${item.observation}`;
-  }
-  return localizeV4ReportText(item?.text ?? item?.observation ?? item?.name ?? "记录");
+
+function renderRecordDate(host, date, report, options, cls) {
+  const text = date.slice(0, 4) === report.periodEnd.slice(0, 4) ? date.slice(5).replace("-", "/") : date;
+  const target = options.onOpenEvidenceDate
+    ? host.createEl("button", { cls, attr: { type: "button", title: date, "aria-label": `打开 ${date} 的日记` } })
+    : host;
+  target.createEl("time", { text, attr: { datetime: date } });
+  if (target !== host) target.addEventListener("click", () => options.onOpenEvidenceDate(date));
 }
-function renderSavedV4Report(container, report, options: any = {}) {
+
+// Verify against live notes before showing a connection. A stale observation stays
+// in the original Markdown but cannot start a new inquiry in the reading view.
+function checkedPassage(host, item, report, options, subject, draw, dates, allowInquiry = true) {
+  const status = host.createEl("small", { cls: "mind-trace-period-verification", text: "正在核对日记…", attr: { role: "status" } });
+  const finish = (valid: boolean) => {
+    if (!host.contains(status) || (options.isCurrent && !options.isCurrent())) return;
+    if (!valid) {
+      status.textContent = "待核对 · 引用的日记有变化或暂时无法读取";
+      dates(host);
+      return;
+    }
+    status.remove();
+    draw();
+    const foot = host.createDiv({ cls: "mind-trace-period-foot" });
+    dates(foot);
+    const legacy = !item.evidenceRefs && (item.evidenceKeys?.length || item.evidenceIds?.length)
+      && evidenceDays(item).every(date => date >= report.periodStart && date <= report.periodEnd);
+    if (!allowInquiry || !options.onInquiry || !options.reportPath || report.periodStatus !== "complete"
+        || (!item.evidenceRefs?.length && !legacy)) return;
+    const button = foot.createEl("button", { cls: "mind-trace-period-inquiry", text: "继续看看", attr: { type: "button", "aria-haspopup": "dialog", "aria-label": `在照见中继续看看${subject ? "「" + subject + "」" : "这条观察"}` } });
+    const icon = button.createSpan({ attr: { "aria-hidden": "true" } });
+    (0, obsidian.setIcon)(icon, "arrow-up-right");
+    button.addEventListener("click", () => {
+      void options.onInquiry(inquiryFromDiscovery(item, report, options.reportPath, subject));
+    });
+  };
+  if (options.verify) void options.verify(item).then(finish, () => finish(false));
+  else finish(true);
+}
+
+function renderSavedMonthlyNarrative(container, report, options: any = {}) {
   const monthly = report.reportType === "monthly";
   container.empty();
-  container.addClass("mind-trace-view", "mind-trace-saved-weekly-report", "mind-trace-saved-weekly-report-v4");
+  container.addClass("mind-trace-surface", "mind-trace-view", "mind-trace-saved-weekly-report", "mind-trace-saved-monthly-narrative");
   if (monthly) container.addClass("mind-trace-saved-monthly-report");
-  const shell = container.createDiv({ cls: `mind-trace-journal-shell mind-trace-saved-shell mind-trace-weekly-shell mind-trace-v4-report-shell${monthly ? " mind-trace-monthly-shell" : ""}`, attr: { "aria-busy": options.busy === true ? "true" : "false" } });
+  const shell = container.createDiv({
+    cls: `mind-trace-journal-shell mind-trace-saved-shell mind-trace-weekly-shell mind-trace-narrative-report-shell mind-trace-report-dashboard${monthly ? " mind-trace-monthly-shell" : " mind-trace-weekly-report-dashboard"}`,
+    attr: { "aria-busy": options.busy === true ? "true" : "false" }
+  });
   const header = shell.createEl("header", { cls: "mind-trace-saved-header mind-trace-weekly-header" });
-  header.createDiv({ cls: "mind-trace-eyebrow", text: `心迹${monthly ? "月报" : "周报"} · 记录版 v4` });
-  header.createEl("h1", { cls: "mind-trace-journal-title", text: `${report.periodStart} — ${report.periodEnd}` });
-  header.createEl("p", { text: `${report.sourceDays} 个记录日 · ${report.sourceSessions} 篇记录 · ${weeklyGeneratedAtText(report.generatedAt)}` });
+  const eyebrow = header.createDiv({ cls: "mind-trace-eyebrow mind-trace-report-eyebrow" });
+  const eyebrowIcon = eyebrow.createSpan({ cls: "mind-trace-report-eyebrow-icon", attr: { "aria-hidden": "true" } });
+  (0, obsidian.setIcon)(eyebrowIcon, "calendar-range");
+  eyebrow.createSpan({ text: `心迹${monthly ? "月记" : "周记"} · ${report.periodStatus === "partial" ? "截至今天的预览" : "时间回看"}` });
+  const range = `${report.periodStart} — ${report.periodEnd}`;
+  const month = monthly && /^(\d{4})-(\d{2})-\d{2}$/.exec(report.periodStart);
+  const headingText = month ? `${month[1]} 年 ${Number(month[2])} 月` : range;
+  header.createEl("h1", { cls: "mind-trace-journal-title mind-trace-report-title", text: headingText });
+  const headerMeta = header.createEl("p", { cls: "mind-trace-report-header-meta" });
+  if (month) headerMeta.createSpan({ cls: "mind-trace-report-meta-item", text: range });
+  headerMeta.createSpan({ cls: "mind-trace-report-meta-item", text: `${report.sourceDays} 个记录日` });
+  if (monthly && report.weekStats?.length) headerMeta.createSpan({ cls: "mind-trace-report-meta-item", text: `覆盖 ${report.weekStats.length} 个自然周` });
+  headerMeta.createSpan({ cls: "mind-trace-report-meta-item", text: weeklyGeneratedAtText(report.generatedAt) });
   const actions = header.createDiv({ cls: "mind-trace-saved-header-actions" });
   if (options.onRegenerate !== void 0) {
-    const button = actions.createEl("button", { cls: "mind-trace-report-regenerate", text: options.busy ? "正在生成…" : "重新生成", attr: { type: "button" } });
-    button.disabled = options.busy === true;
-    button.addEventListener("click", options.onRegenerate);
+    const regenerate = actions.createEl("button", { cls: "mind-trace-export-pdf mind-trace-report-regenerate", text: options.busy ? "正在生成…" : "重新生成", attr: { type: "button" } });
+    regenerate.disabled = options.busy === true;
+    regenerate.addEventListener("click", options.onRegenerate);
   }
-  if (options.onEditSource !== void 0) actions.createEl("button", { cls: "mind-trace-edit-source", text: "编辑 Markdown", attr: { type: "button" } }).addEventListener("click", options.onEditSource);
-  if (options.onDelete !== void 0) actions.createEl("button", { cls: "mind-trace-delete-file", text: "删除", attr: { type: "button" } }).addEventListener("click", options.onDelete);
+  if (options.onEditSource !== void 0) {
+    const edit = actions.createEl("button", { cls: "mind-trace-edit-source mind-trace-report-secondary-action", text: "编辑 Markdown", attr: { type: "button" } });
+    edit.disabled = options.busy === true;
+    edit.addEventListener("click", options.onEditSource);
+  }
+  if (options.onDelete !== void 0) {
+    const deleteFile = actions.createEl("button", { cls: "mind-trace-delete-file mind-trace-report-secondary-action", text: "删除", attr: { type: "button", "aria-label": `删除这篇心迹${monthly ? "月记" : "周记"}` } });
+    deleteFile.disabled = options.deleteDisabled === true;
+    deleteFile.addEventListener("click", options.onDelete);
+  }
   if (options.busy === true) {
-    const status = shell.createDiv({ cls: "mind-trace-report-inline-status", attr: { role: "status", "aria-live": "polite" } });
-    attachLlmActivityStatus(status, options.llmActivitySource, `正在重新整理这份${monthly ? "月报" : "周报"}…`);
+    const status = readingStatus(shell, "", true);
+    attachLlmActivityStatus(status, options.llmActivitySource, `正在根据当前日记重新整理这${monthly ? "个月" : "一周"}…`);
   }
-  if (options.error) shell.createDiv({ cls: "mind-trace-report-inline-error", text: options.error, attr: { role: "alert" } });
-  const fold = shell.createEl("section", { cls: `mind-trace-editor-card mind-trace-weekly-fold${monthly ? " mind-trace-monthly-overview" : ""}` });
-  const ledger = fold.createDiv({ cls: "mind-trace-weekly-ledger" });
-  ledger.createDiv({ cls: "mind-trace-section-kicker", text: monthly ? report.periodStatus === "partial" ? "本月预览 · 截至今天" : "整月账页" : "一周账页" });
-  ledger.createEl("time", { text: `${report.periodStart.slice(5).replace("-", ".")}\n—\n${report.periodEnd.slice(5).replace("-", ".")}` });
-  const ledgerStats = ledger.createDiv({ cls: "mind-trace-weekly-ledger-stats" });
-  const stats = [["记录日", String(report.sourceDays)], ["总篇数", String(report.sourceSessions)]];
-  if (monthly) stats.push(["已生成周报", String(report.activeWeeks ?? 0)]);
-  for (const [label, value] of stats) {
-    const item = ledgerStats.createDiv();
-    item.createSpan({ text: label });
-    item.createEl("strong", { text: value });
+  if (typeof options.error === "string" && options.error.length > 0) {
+    readingProblem(shell, { title: "这份回顾暂时无法更新", inline: true, error: options.error });
   }
-  const foldBody = fold.createDiv({ cls: "mind-trace-weekly-fold-body" });
-  foldBody.createDiv({ cls: "mind-trace-diary-kicker", text: `${monthly ? "本月" : "一周"}概览 · 已归档` });
-  foldBody.createDiv({ cls: "mind-trace-card-title mind-trace-diary-title", text: monthly ? "这个月的正文" : "这一周的正文" });
-  foldBody.createDiv({ cls: "mind-trace-saved-copy mind-trace-weekly-summary", text: report.summary });
-  const overviewIndex = foldBody.createDiv({ cls: "mind-trace-weekly-overview-index", attr: { role: "list", "aria-label": monthly ? "本月回顾索引" : "本周回顾索引" } });
-  if (monthly) {
-    overviewIndex.createSpan({ text: `${report.turningPoints?.length ?? 0} 个跨周转折` });
-    overviewIndex.createSpan({ text: `${report.themeEvolution?.length ?? 0} 条主题演变` });
-    overviewIndex.createSpan({ text: `${report.activeWeeks ?? 0} 份已生成周报` });
-  } else {
-    overviewIndex.createSpan({ text: `${report.highlights?.length ?? 0} 件本周发生` });
-    overviewIndex.createSpan({ text: `${report.openLoops?.length ?? 0} 个未决事项` });
-    overviewIndex.createSpan({ text: `${report.carryForward?.length ?? 0} 项带到下周` });
+  const snapshotRecords = report.eventSnapshot?.records ?? [];
+  const liveRecordsNow = () => {
+    const source = typeof options.eventSourceProvider === "function" ? options.eventSourceProvider() : options.eventSource;
+    return source?.events?.records ?? [];
+  };
+  const resolveRef = (ref) => {
+    const index = /^E(\d+)$/.exec(String(ref));
+    if (index === null) return null;
+    const position = Number(index[1]) - 1;
+    return { live: liveRecordsNow()[position] ?? null, snapshot: snapshotRecords[position] ?? null };
+  };
+  const reviewEvidenceRecord = (id) => {
+    const prefix = "evidence:event:";
+    const evidence = options.reviewEvidenceProvider?.(id) ?? null;
+    const eventId = typeof evidence?.eventId === "string" && evidence.eventId.length > 0 ? evidence.eventId : String(id).startsWith(prefix) ? String(id).slice(prefix.length) : "";
+    return snapshotRecords.find((record) => String(record.id) === eventId) ?? liveRecordsNow().find((record) => String(record.id) === eventId) ?? null;
+  };
+  let drawerEl = null;
+  let drawerBackdrop = null;
+  let drawerOpener = null;
+  function closeDrawer() {
+    drawerEl?.remove();
+    drawerEl = null;
+    drawerBackdrop?.remove();
+    drawerBackdrop = null;
+    drawerOpener?.focus?.();
+    drawerOpener = null;
   }
-  const metricsSection = shell.createEl("section", { cls: `mind-trace-rating-comparison mind-trace-weekly-metrics${monthly ? " mind-trace-monthly-metrics" : ""}` });
-  const metricsHeading = metricsSection.createDiv({ cls: "mind-trace-rating-comparison-heading" });
-  const metricsCopy = metricsHeading.createDiv();
+  function openDrawer(item, opener = null) {
+    closeDrawer();
+    drawerOpener = opener;
+    const refs = Array.isArray(item.eventRefs) ? item.eventRefs : [];
+    const evidenceIds = Array.isArray(item.evidenceIds) ? item.evidenceIds : [];
+    const counterEvidenceIds = Array.isArray(item.counterEvidenceIds) ? item.counterEvidenceIds : [];
+    drawerBackdrop = shell.createDiv({ cls: "mind-trace-evidence-backdrop" });
+    drawerEl = drawerBackdrop.createEl("aside", { cls: "mind-trace-evidence-drawer", attr: { role: "dialog", "aria-modal": "false", "aria-label": "查看记录依据" } });
+    const head = drawerEl.createDiv({ cls: "mind-trace-evidence-head" });
+    head.createDiv({ cls: "mind-trace-evidence-kicker", text: "为什么这么写" });
+    const close = head.createEl("button", { cls: "mind-trace-evidence-close", text: "关闭", attr: { type: "button", "aria-label": "关闭依据面板" } });
+    close.addEventListener("click", closeDrawer);
+    close.focus();
+    drawerEl.createDiv({ cls: "mind-trace-evidence-copy", text: item.text ?? item.observation ?? "" });
+    const list = drawerEl.createDiv({ cls: "mind-trace-evidence-list" });
+    if (refs.length === 0 && evidenceIds.length === 0 && counterEvidenceIds.length === 0) {
+      for (const date of item.evidenceDates ?? []) {
+        const row = list.createDiv({ cls: "mind-trace-evidence-event" });
+        row.createEl("time", { text: date, attr: { datetime: date } });
+        const openDiary = row.createEl("button", { cls: "mind-trace-evidence-open", text: "打开这天的日记", attr: { type: "button" } });
+        openDiary.addEventListener("click", () => options.onOpenEvidenceDate?.(date));
+      }
+    }
+    for (const ref of refs) {
+      const resolved = resolveRef(ref);
+      const live = resolved?.live ?? null;
+      const snapshot = resolved?.snapshot ?? null;
+      const liveTrusted = live !== null && (snapshot === null || (live.date === snapshot.date && live.time === snapshot.time && live.title === snapshot.title && live.type === snapshot.type));
+      const record = liveTrusted ? live : snapshot;
+      if (record === null || record === void 0) continue;
+      const row = list.createEl("section", { cls: "mind-trace-evidence-event" });
+      const meta = row.createDiv({ cls: "mind-trace-evidence-meta" });
+      meta.createEl("time", { text: record.date, attr: { datetime: record.date } });
+      if (typeof record.time === "string" && record.time.length > 0) meta.createSpan({ text: record.time.slice(0, 5) });
+      row.createDiv({ cls: "mind-trace-evidence-title", text: `${EVENT_TYPE_LABELS[record.type] ?? "事件"}｜${record.title}` });
+      if (typeof record.summary === "string" && record.summary.length > 0) row.createDiv({ cls: "mind-trace-evidence-summary", text: record.summary });
+      const openDiary = row.createEl("button", { cls: "mind-trace-evidence-open", text: "打开日记", attr: { type: "button" } });
+      openDiary.addEventListener("click", () => {
+        if (liveTrusted && typeof live.filePath === "string" && live.filePath.length > 0) {
+          void options.onOpenEvent?.(live);
+        } else {
+          options.onOpenEvidenceDate?.(record.date);
+        }
+      });
+    }
+    const renderReviewEvidence = (id, counter = false) => {
+      const evidence = options.reviewEvidenceProvider?.(id) ?? null;
+      const record = reviewEvidenceRecord(id);
+      const row = list.createEl("section", { cls: `mind-trace-evidence-event${counter ? " is-counter" : ""}` });
+      const meta = row.createDiv({ cls: "mind-trace-evidence-meta" });
+      if (record !== null) {
+        meta.createEl("time", { text: record.date, attr: { datetime: record.date } });
+        if (typeof record.time === "string" && record.time.length > 0) meta.createSpan({ text: record.time.slice(0, 5) });
+        row.createDiv({ cls: "mind-trace-evidence-title", text: `${EVENT_TYPE_LABELS[record.type] ?? "事件"}｜${record.title}` });
+        row.createDiv({ cls: "mind-trace-evidence-summary", text: record.summary ?? "" });
+        const openDiary = row.createEl("button", { cls: "mind-trace-evidence-open", text: "打开日记", attr: { type: "button" } });
+        openDiary.addEventListener("click", () => {
+          if (typeof record.filePath === "string" && record.filePath.length > 0) void options.onOpenEvent?.(record);
+          else options.onOpenEvidenceDate?.(record.date);
+        });
+      } else if (evidence !== null) {
+        meta.createEl("time", { text: evidence.date, attr: { datetime: evidence.date } });
+        row.createDiv({ cls: "mind-trace-evidence-title", text: evidence.source === "event" ? "事件证据" : "日报自评" });
+        if (typeof evidence.excerpt === "string" && evidence.excerpt.length > 0) row.createDiv({ cls: "mind-trace-evidence-summary", text: evidence.excerpt });
+        const openDiary = row.createEl("button", { cls: "mind-trace-evidence-open", text: "打开日记", attr: { type: "button" } });
+        openDiary.addEventListener("click", () => {
+          if (typeof evidence.filePath === "string" && evidence.filePath.length > 0) {
+            void options.onOpenEvent?.({ filePath: evidence.filePath, sessionIndex: evidence.sessionIndex, date: evidence.date });
+          } else {
+            options.onOpenEvidenceDate?.(evidence.date);
+          }
+        });
+      } else {
+        const index = [...evidenceIds, ...counterEvidenceIds].indexOf(id);
+        const date = item.evidenceDates?.[Math.max(0, index)] ?? "";
+        row.createEl("time", { text: date || "来源已失效", attr: date ? { datetime: date } : {} });
+        row.createDiv({ cls: "mind-trace-evidence-empty", text: "这条 Evidence 已失效，请重新生成本周期 Review。" });
+        if (date.length > 0) {
+          const openDiary = row.createEl("button", { cls: "mind-trace-evidence-open", text: "打开这天的日记", attr: { type: "button" } });
+          openDiary.addEventListener("click", () => options.onOpenEvidenceDate?.(date));
+        }
+      }
+    };
+    if (evidenceIds.length > 0) list.createDiv({ cls: "mind-trace-evidence-support-heading", text: "支持记录" });
+    evidenceIds.forEach((id) => renderReviewEvidence(id));
+    if (counterEvidenceIds.length > 0) {
+      list.createDiv({ cls: "mind-trace-evidence-counter-heading", text: "也存在不完全一致的记录" });
+      counterEvidenceIds.forEach((id) => renderReviewEvidence(id, true));
+    }
+    if (refs.length > 0 && list.children.length === 0) {
+      list.createEl("p", { cls: "mind-trace-evidence-empty", text: "对应事件快照暂时不可用；可以在事件图谱中查看，或重新生成这份回顾。" });
+    }
+    drawerBackdrop.addEventListener("click", (event) => {
+      if (event.target === drawerBackdrop) closeDrawer();
+    });
+    drawerEl.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeDrawer();
+    });
+  }
+  const renderDateChips = (host, dates) => {
+    if (!Array.isArray(dates) || dates.length === 0) return;
+    const chips = host.createDiv({ cls: "mind-trace-narrative-dates" });
+    for (const date of dates) {
+      renderRecordDate(chips, date, report, options, "mind-trace-narrative-date");
+    }
+  };
+  const renderEvidenceToggle = (host, item) => {
+    if ((item.eventRefs?.length ?? 0) > 0 || (item.evidenceIds?.length ?? 0) > 0 || (item.counterEvidenceIds?.length ?? 0) > 0) {
+      const button = host.createEl("button", { cls: "mind-trace-narrative-evidence-toggle", text: "查看记录", attr: { type: "button", "aria-haspopup": "dialog" } });
+      button.addEventListener("click", () => openDrawer(item, button));
+    }
+  };
+  const renderReviewFeedback = (host, item, kind) => {
+    if (typeof options.onReviewFeedback !== "function") return;
+    const feedback = options.reviewFeedbackProvider?.(kind, item.id) ?? null;
+    const actions = host.createDiv({ cls: "mind-trace-review-feedback", attr: { role: "group", "aria-label": "校准这条 Review" } });
+    const status = actions.createSpan({ cls: "mind-trace-review-feedback-status", attr: { "aria-live": "polite" } });
+    const values = [["confirmed", "是的，我也感觉到了"], ["uncertain", "还不确定"], ["rejected", "不太符合我的感受"]];
+    for (const [value, label] of values) {
+      const button = actions.createEl("button", { cls: `mind-trace-review-feedback-button${feedback?.value === value ? " is-selected" : ""}`, text: label, attr: { type: "button", "aria-pressed": String(feedback?.value === value) } });
+      button.addEventListener("click", async () => {
+        for (const action of actions.querySelectorAll("button")) action.disabled = true;
+        actions.setAttribute("aria-busy", "true");
+        status.textContent = "正在保存…";
+        try {
+          await options.onReviewFeedback(kind, item.id, value);
+        } catch (error) {
+          status.textContent = `保存失败：${errorMessage(error)}`;
+          for (const action of actions.querySelectorAll("button")) action.disabled = false;
+        } finally {
+          actions.removeAttribute("aria-busy");
+        }
+      });
+    }
+  };
+  const sectionHeading = (section, title, label) => {
+    const heading = section.createDiv({ cls: "mind-trace-card-heading" });
+    heading.createEl("h2", { cls: "mind-trace-card-title", text: title });
+    if (!monthly) heading.createSpan({ text: label });
+  };
   const comparisonLabel = monthly ? report.periodStatus === "partial" ? "上月同期" : "上月" : "前一周";
-  metricsCopy.createDiv({ cls: "mind-trace-section-kicker", text: `状态对照 · ${comparisonLabel}` });
-  metricsCopy.createDiv({ cls: "mind-trace-rating-comparison-title", text: monthly ? "一个月，状态如何移动" : "这一周，状态如何移动", attr: { role: "heading", "aria-level": "2" } });
-  metricsCopy.createEl("p", { text: `${monthly ? "本月" : "本周"}值来自日记自评平均；变化量用${comparisonLabel}作对照。` });
-  const metricGrid = metricsSection.createDiv({ cls: "mind-trace-rating-comparison-grid" });
-  for (const metric of report.metrics ?? []) {
-    const card = metricGrid.createEl("section", { cls: `mind-trace-rating-comparison-card mind-trace-rating-comparison-${metric.key} mind-trace-weekly-metric-card` });
-    const cardHeading = card.createDiv({ cls: "mind-trace-rating-card-heading" });
-    cardHeading.createDiv({ cls: "mind-trace-rating-card-title", text: metric.label });
-    cardHeading.createSpan({ cls: `mind-trace-rating-difference ${weeklyMetricDeltaClass(metric)}`, text: metric.delta === "—" ? "暂无对照" : `较${comparisonLabel} ${metric.delta}` });
-    const value = card.createDiv({ cls: "mind-trace-weekly-metric-value" });
-    value.createEl("output", { text: metric.current });
-    value.createSpan({ text: metric.current === "—" ? "" : "/ 5" });
-    renderWeeklyMetricScale(card, metric);
+  const renderMetricCards = (host) => {
+    const metricGrid = host.createDiv({ cls: "mind-trace-rating-comparison-grid" });
+    for (const metric of report.metrics ?? []) {
+      const card = metricGrid.createEl("section", { cls: `mind-trace-rating-comparison-card mind-trace-rating-comparison-${metric.key} mind-trace-weekly-metric-card` });
+      const cardHeading = card.createDiv({ cls: "mind-trace-rating-card-heading" });
+      cardHeading.createDiv({ cls: "mind-trace-rating-card-title", text: metric.label });
+      cardHeading.createSpan({ cls: `mind-trace-rating-difference ${weeklyMetricDeltaClass(metric)}`, text: metric.delta === "—" ? "暂无对照" : `较${comparisonLabel} ${metric.delta}` });
+      const value = card.createDiv({ cls: "mind-trace-weekly-metric-value" });
+      value.createEl("output", { text: metric.current });
+      value.createSpan({ text: metric.current === "—" ? "" : "/ 5" });
+      renderWeeklyMetricScale(card, metric);
+    }
+  };
+  const weeklyHeatClass = (metric, score) => {
+    if (typeof score !== "number" || !Number.isFinite(score)) return "is-empty";
+    if (score >= 2.5 && score <= 3.5) return "is-neutral";
+    const positive = metric === "stress" ? score < 2.5 : score > 3.5;
+    return positive ? "is-positive" : "is-negative";
+  };
+  const fold = shell.createEl("section", { cls: "mind-trace-editor-card mind-trace-report-card mind-trace-report-hero mind-trace-weekly-fold mind-trace-narrative-fold" });
+  if (monthly) {
+    fold.createEl("p", { cls: "mind-trace-saved-copy mind-trace-weekly-summary", text: report.summary });
+  } else {
+    fold.addClass("mind-trace-week-overview");
+    const overviewTop = fold.createDiv({ cls: "mind-trace-week-overview-top" });
+    const foldBody = overviewTop.createDiv({ cls: "mind-trace-weekly-fold-body mind-trace-week-overview-summary" });
+    foldBody.createDiv({ cls: "mind-trace-diary-kicker", text: "时间回看 · 概览" });
+    foldBody.createDiv({ cls: "mind-trace-card-title mind-trace-diary-title", text: "这一周是怎样度过的" });
+    foldBody.createDiv({ cls: "mind-trace-saved-copy mind-trace-weekly-summary", text: report.summary });
+    const overviewIndex = foldBody.createDiv({ cls: "mind-trace-weekly-overview-index", attr: { role: "list", "aria-label": "本周回顾索引" } });
+    overviewIndex.createSpan({ text: `${report.moments?.length ?? 0} 个片段` });
+    overviewIndex.createSpan({ text: `${report.continuities?.length ?? 0} 件持续出现` });
+    overviewIndex.createSpan({ text: `${report.contrasts?.length ?? 0} 处变化` });
+    overviewIndex.createSpan({ text: `${report.callbacks?.length ?? 0} 件有了后续` });
+    overviewIndex.createSpan({ text: `${report.openEnds?.length ?? 0} 件还没有结束` });
+
+    const metricPanel = overviewTop.createEl("section", { cls: "mind-trace-week-overview-metrics", attr: { "aria-label": "这一周状态如何移动" } });
+    renderMetricCards(metricPanel);
+    if (Array.isArray(report.compareHighlights) && report.compareHighlights.length > 0) {
+      const comparison = metricPanel.createDiv({ cls: "mind-trace-week-overview-comparison" });
+      comparison.createDiv({ cls: "mind-trace-week-overview-comparison-title", text: "与上周相比" });
+      const highlights = comparison.createEl("ul");
+      for (const item of report.compareHighlights.slice(0, 2)) highlights.createEl("li", { text: item.text });
+    }
+
+    const daily = fold.createEl("section", { cls: "mind-trace-week-daily-state" });
+    const dailyHeading = daily.createDiv({ cls: "mind-trace-week-daily-state-heading" });
+    dailyHeading.createDiv({ cls: "mind-trace-card-title", text: "每日状态一览" });
+    dailyHeading.createSpan({ text: "心情 · 精力 · 压力" });
+    const viewport = daily.createDiv({ cls: "mind-trace-week-daily-state-viewport" });
+    const matrix = viewport.createDiv({ cls: "mind-trace-week-daily-state-matrix", attr: { role: "table", "aria-label": "每日心情、精力和压力状态" } });
+    const weekdays = ["日", "一", "二", "三", "四", "五", "六"];
+    const canOpenEvidenceDate = typeof options.onOpenEvidenceDate === "function";
+    const days = Array.isArray(report.dailyTrend) ? report.dailyTrend : [];
+    const headerRow = matrix.createDiv({ cls: "mind-trace-week-daily-state-row is-header", attr: { role: "row" } });
+    headerRow.createDiv({ cls: "mind-trace-week-daily-state-corner", attr: { role: "columnheader", "aria-label": "状态属性" } });
+    for (const day of days) {
+      const parsedDate = parseLocalDate(day.date);
+      if (parsedDate === null) continue;
+      const dateLabel = `${String(parsedDate.getMonth() + 1).padStart(2, "0")}/${String(parsedDate.getDate()).padStart(2, "0")}`;
+      const ariaLabel = `周${weekdays[parsedDate.getDay()]} ${dateLabel}`;
+      const header = headerRow.createDiv({ cls: "mind-trace-week-daily-state-date", attr: { role: "columnheader" } });
+      const dateControl = canOpenEvidenceDate ? header.createEl("button", { attr: { type: "button", "aria-label": `打开${ariaLabel}的日记`, title: day.date } }) : header.createDiv({ attr: { title: day.date } });
+      dateControl.createSpan({ text: `周${weekdays[parsedDate.getDay()]}` });
+      dateControl.createEl("time", { text: dateLabel, attr: { datetime: day.date } });
+      if (canOpenEvidenceDate) dateControl.addEventListener("click", () => options.onOpenEvidenceDate(day.date));
+    }
+    for (const [key, label, icon] of [["mood", "心情", "heart"], ["energy", "精力", "zap"], ["stress", "压力", "activity"]]) {
+      const row = matrix.createDiv({ cls: `mind-trace-week-daily-state-row is-${key}`, attr: { role: "row" } });
+      const rowHeader = row.createDiv({ cls: "mind-trace-week-daily-state-label", attr: { role: "rowheader" } });
+      const rowIcon = rowHeader.createSpan({ attr: { "aria-hidden": "true" } });
+      (0, obsidian.setIcon)(rowIcon, icon);
+      rowHeader.createSpan({ text: label });
+      for (const day of days) {
+        if (parseLocalDate(day.date) === null) continue;
+        const score = day[key];
+        const hasValue = typeof score === "number" && Number.isFinite(score);
+        row.createDiv({ cls: `mind-trace-week-daily-state-cell ${weeklyHeatClass(key, score)}`, text: hasValue ? score.toFixed(1) : "—", attr: { role: "cell", "aria-label": `${day.date} ${label}${hasValue ? ` ${score.toFixed(1)} / 5` : "无数据"}` } });
+      }
+    }
+  }
+  const insightGrid = shell.createDiv({ cls: "mind-trace-report-insight-grid" });
+  if (monthly) {
+    const metricsSection = insightGrid.createEl("section", { cls: "mind-trace-editor-card mind-trace-report-card mind-trace-rating-comparison mind-trace-weekly-metrics mind-trace-narrative-metrics" });
+    const metricsHeading = metricsSection.createDiv({ cls: "mind-trace-rating-comparison-heading" });
+    const metricsCopy = metricsHeading.createDiv();
+    metricsCopy.createDiv({ cls: "mind-trace-section-kicker", text: `状态节奏 · ${comparisonLabel}` });
+    metricsCopy.createDiv({ cls: "mind-trace-rating-comparison-title", text: "一个月，状态如何移动", attr: { role: "heading", "aria-level": "2" } });
+    metricsCopy.createEl("p", { text: `数值来自日记自评的本地统计，不由模型估算；变化量用${comparisonLabel}作对照。` });
+    renderMetricCards(metricsSection);
+  }
+  if (monthly) {
+    const compare = insightGrid.createEl("section", { cls: "mind-trace-editor-card mind-trace-report-card mind-trace-review-comparison" });
+    sectionHeading(compare, "与上月相比", "本地比较 · 只展示轻量变化");
+    const rows = compare.createDiv({ cls: "mind-trace-review-comparison-rows", attr: { role: "list" } });
+    for (const metric of report.metrics ?? []) {
+      const delta = metric.delta === "—" ? null : Number.parseFloat(metric.delta);
+      const direction = delta === null || !Number.isFinite(delta) || Math.abs(delta) < 0.05 ? "接近" : delta > 0 ? "上升" : "下降";
+      const row = rows.createDiv({ cls: "mind-trace-review-comparison-row", attr: { role: "listitem" } });
+      row.createSpan({ text: metric.label });
+      row.createEl("strong", { text: direction });
+      row.createSpan({ text: metric.delta === "—" ? "记录不足" : metric.delta });
+    }
+    if (Array.isArray(report.compareHighlights) && report.compareHighlights.length > 0) {
+      const highlights = compare.createEl("ul", { cls: "mind-trace-review-comparison-highlights" });
+      for (const item of report.compareHighlights.slice(0, 2)) highlights.createEl("li", { text: item.text });
+    }
+  }
+  if (report.topicPulse !== null && report.topicPulse !== void 0) {
+    const pulse = report.topicPulse;
+    const trendLabels = { new: "本期新出现", rising: "展开增多", steady: "持续出现", cooling: "展开减少", returning: "再次出现" };
+    const trendLabel = trendLabels[pulse.trend] ?? "持续出现";
+    if (monthly) {
+      const section = insightGrid.createEl("section", { cls: "mind-trace-editor-card mind-trace-report-card mind-trace-topic-pulse" });
+      sectionHeading(section, pulse.title, "话题脉搏 · 本期多次展开");
+      section.createDiv({ cls: "mind-trace-saved-copy", text: pulse.summary });
+      section.createDiv({ cls: "mind-trace-narrative-dates", text: `${trendLabel} · 本期 ${pulse.currentMentionDays} 天 · 上期 ${pulse.previousMentionDays} 天` });
+      if (Array.isArray(pulse.keyPoints) && pulse.keyPoints.length > 0) {
+        const list = section.createEl("ul");
+        for (const point of pulse.keyPoints.slice(0, 3)) {
+          const item = list.createEl("li");
+          item.createSpan({ text: point.text });
+          renderEvidenceToggle(item, point);
+        }
+      }
+      const suggestion = section.createDiv();
+      suggestion.createEl("strong", { text: "可以轻量试试" });
+      suggestion.createDiv({ cls: "mind-trace-saved-copy", text: pulse.suggestion.text });
+      renderEvidenceToggle(suggestion, pulse.suggestion);
+    } else {
+      const section = insightGrid.createEl("section", { cls: "mind-trace-editor-card mind-trace-report-card mind-trace-topic-pulse mind-trace-topic-pulse-feature" });
+      const overview = section.createDiv({ cls: "mind-trace-topic-pulse-overview" });
+      const badges = overview.createDiv({ cls: "mind-trace-topic-pulse-badges" });
+      const pulseBadge = badges.createDiv({ cls: "mind-trace-topic-pulse-badge is-primary" });
+      const pulseBadgeIcon = pulseBadge.createSpan({ attr: { "aria-hidden": "true" } });
+      (0, obsidian.setIcon)(pulseBadgeIcon, "audio-waveform");
+      pulseBadge.createSpan({ text: "话题脉搏" });
+      badges.createDiv({ cls: "mind-trace-topic-pulse-badge", text: trendLabel });
+      overview.createEl("h2", { cls: "mind-trace-topic-pulse-title", text: pulse.title });
+      overview.createSpan({ cls: "mind-trace-topic-pulse-accent", attr: { "aria-hidden": "true" } });
+      overview.createDiv({ cls: "mind-trace-saved-copy mind-trace-topic-pulse-summary", text: pulse.summary });
+      const stats = overview.createDiv({ cls: "mind-trace-topic-pulse-stats", attr: { role: "list", "aria-label": "话题出现统计" } });
+      for (const [icon, label] of [["audio-waveform", trendLabel], ["calendar-days", `本期 ${pulse.currentMentionDays} 天`], ["calendar-range", `上期 ${pulse.previousMentionDays} 天`]]) {
+        const stat = stats.createDiv({ cls: "mind-trace-topic-pulse-stat", attr: { role: "listitem" } });
+        const statIcon = stat.createSpan({ attr: { "aria-hidden": "true" } });
+        (0, obsidian.setIcon)(statIcon, icon);
+        stat.createSpan({ text: label });
+      }
+
+      const detail = section.createDiv({ cls: "mind-trace-topic-pulse-detail" });
+      if (Array.isArray(pulse.keyPoints) && pulse.keyPoints.length > 0) {
+        const evidenceHeading = detail.createDiv({ cls: "mind-trace-topic-pulse-evidence-heading" });
+        evidenceHeading.createSpan({ cls: "mind-trace-topic-pulse-heading-dot", attr: { "aria-hidden": "true" } });
+        evidenceHeading.createEl("h3", { text: "证据脉搏" });
+        evidenceHeading.createSpan({ text: "（典型片段）" });
+        const list = detail.createDiv({ cls: "mind-trace-topic-pulse-evidence-list", attr: { role: "list" } });
+        for (const point of pulse.keyPoints.slice(0, 3)) {
+          const item = list.createDiv({ cls: "mind-trace-topic-pulse-evidence-item", attr: { role: "listitem" } });
+          item.createSpan({ cls: "mind-trace-topic-pulse-evidence-dot", attr: { "aria-hidden": "true" } });
+          item.createDiv({ cls: "mind-trace-saved-copy mind-trace-topic-pulse-evidence-copy", text: point.text });
+          const actions = item.createDiv({ cls: "mind-trace-topic-pulse-evidence-actions" });
+          renderEvidenceToggle(actions, point);
+        }
+      }
+
+      const suggestion = detail.createDiv({ cls: "mind-trace-topic-pulse-suggestion" });
+      const suggestionIcon = suggestion.createSpan({ cls: "mind-trace-topic-pulse-suggestion-icon", attr: { "aria-hidden": "true" } });
+      (0, obsidian.setIcon)(suggestionIcon, "rocket");
+      const suggestionCopy = suggestion.createDiv({ cls: "mind-trace-topic-pulse-suggestion-copy" });
+      suggestionCopy.createEl("strong", { text: "可以轻量试试" });
+      suggestionCopy.createDiv({ cls: "mind-trace-saved-copy", text: pulse.suggestion.text });
+      const suggestionActions = suggestion.createDiv({ cls: "mind-trace-topic-pulse-suggestion-actions" });
+      renderEvidenceToggle(suggestionActions, pulse.suggestion);
+    }
   }
   if (monthly && Array.isArray(report.weekStats)) {
-    const rhythm = shell.createEl("section", { cls: "mind-trace-editor-card mind-trace-monthly-rhythm" });
-    const rhythmHeading = rhythm.createDiv({ cls: "mind-trace-card-heading" });
-    rhythmHeading.createDiv({ cls: "mind-trace-card-title", text: "月内节奏" });
-    rhythmHeading.createSpan({ text: "自然周轴" });
+    const rhythm = insightGrid.createEl("section", { cls: "mind-trace-editor-card mind-trace-report-card mind-trace-monthly-rhythm mind-trace-narrative-monthly-rhythm" });
+    sectionHeading(rhythm, "月内节奏", "自然周轴 · 本地统计");
     const axis = rhythm.createDiv({ cls: "mind-trace-monthly-rhythm-axis", attr: { role: "list", "aria-label": "月度节律轴" } });
     for (const week of report.weekStats) {
       const item = axis.createDiv({ cls: "mind-trace-monthly-rhythm-week", attr: { role: "listitem" } });
@@ -1459,318 +1858,698 @@ function renderSavedV4Report(container, report, options: any = {}) {
         const bar = bars.createDiv({ cls: `mind-trace-monthly-rhythm-bar is-${key}`, attr: { title: `${label} ${score === null ? "无数据" : Number(score).toFixed(1)}` } });
         bar.setCssProps({ "--mind-trace-rhythm-value": score === null ? "0" : String(score) });
       }
-      item.createDiv({ cls: "mind-trace-monthly-rhythm-meta", text: `${week.days} 天 · ${week.sessions} 篇` });
-    }
-    if (Array.isArray(report.rhythm) && report.rhythm.length > 0) {
-      const observations = rhythm.createDiv({ cls: "mind-trace-v4-rhythm-observations" });
-      renderWeeklyEvidenceRows(observations, report.rhythm.map((item) => ({ ...item, text: v4ReportDisplayText(item) })), "节奏", options.onOpenEvidenceDate ?? null);
+      item.createDiv({ cls: "mind-trace-monthly-rhythm-meta", text: `${week.days} 天日记` });
     }
   }
-  const eventHost = shell.createDiv({ cls: "mind-trace-v4-event-host" });
-  try {
-    renderWeeklyEventCenter(eventHost, report, { ...options, reportType: monthly ? "monthly" : "weekly", scope: monthly ? "本月" : "本周", eventLimit: monthly ? options.monthlyGraphEventLimit ?? 100 : options.weeklyGraphEventLimit ?? 20 });
-  } catch (error) {
-    eventHost.empty();
-    const fallback = eventHost.createEl("section", { cls: "mind-trace-event-section mind-trace-weekly-event-center" });
-    options.onEventCenter?.(fallback);
-    fallback.createDiv({ cls: "mind-trace-event-empty-title", text: `${monthly ? "本月" : "本周"}事件图谱暂时无法显示` });
-    fallback.createEl("p", { text: `报告正文和统计仍可阅读。图谱错误：${errorMessage(error)}` });
+  if (insightGrid.childElementCount === 0) insightGrid.remove();
+  const story = shell.createEl("section", { cls: "mind-trace-report-story" });
+  if (monthly) {
+    const stats = shell.createEl("details", { cls: "mind-trace-period-details" });
+    stats.createEl("summary", { text: "本月状态与节奏" });
+    stats.append(insightGrid);
+  } else {
+    story.addClass("mind-trace-week-story-grid");
   }
-  const sections = monthly ? [["跨周转折", "跨自然周确认", report.turningPoints, "转折"], ["主题如何演变", "只记录跨周变化", report.themeEvolution, "主题"], ["持续推进与停滞", "事项状态轨迹", report.threads, "轨迹"], ["带入下月的未决事项", "明确延续", report.carryForward, "延续"]] : [["本周发生", "明确发生的重点", report.highlights, "发生"], ["进展与状态", "开始、推进与受阻", report.progress, "进展"], ["尚未结束", "仍在进行或待确认", report.openLoops, "未决"], ["本周反复出现", "只描述出现方式", report.themes, "主题"], ["明确带到下周", "来自已表达的意向", report.carryForward, "延续"]];
-  for (let index = 0; index < sections.length; index += 2) {
-    const group = sections.slice(index, index + 2);
-    const analysisGrid = shell.createDiv({ cls: `mind-trace-weekly-analysis-grid mind-trace-v4-analysis-grid${group.length === 1 ? " is-single" : ""}` });
-    for (const [title, label, items, mark] of group) {
-      const section = analysisGrid.createEl("section", { cls: "mind-trace-editor-card mind-trace-weekly-analysis-card" });
-      const cardHeading = section.createDiv({ cls: "mind-trace-card-heading" });
-      cardHeading.createDiv({ cls: "mind-trace-card-title", text: title });
-      cardHeading.createSpan({ text: label });
-      if (!Array.isArray(items) || items.length === 0) {
-        section.createDiv({ cls: "mind-trace-saved-copy mind-trace-v4-report-empty", text: "暂无足够记录。" });
-      } else {
-        renderWeeklyEvidenceRows(section, items.map((item) => ({ ...item, text: v4ReportDisplayText(item) })), mark, options.onOpenEvidenceDate ?? null);
+  if (monthly && Array.isArray(report.arc) && report.arc.length > 0) {
+    const arcSection = story.createEl("section", { cls: "mind-trace-editor-card mind-trace-report-card mind-trace-narrative-arc" });
+    sectionHeading(arcSection, report.contentDesign === 2 ? "几件事，走到了这里" : "这个月是怎样展开的", report.contentDesign === 2 ? "起点、经过与月末已知状态" : "月初 → 月中 → 月末");
+    const timeline = arcSection.createDiv({ cls: "mind-trace-narrative-arc-timeline" });
+    report.arc.forEach((segment, index) => {
+      const node = timeline.createDiv({ cls: "mind-trace-narrative-arc-node" });
+      const rail = node.createDiv({ cls: "mind-trace-narrative-arc-rail", attr: { "aria-hidden": "true" } });
+      rail.createSpan({ cls: "mind-trace-narrative-arc-dot" });
+      const body = node.createDiv({ cls: "mind-trace-narrative-arc-body" });
+      body.createDiv({ cls: "mind-trace-narrative-arc-label", text: segment.label });
+      if (segment.prior) {
+        const prior = body.createEl("aside", { cls: "mind-trace-period-prior", attr: { "aria-label": "此前的记录" } });
+        checkedPassage(prior, segment, report, options, segment.label, () => {
+          prior.createEl("p", { text: segment.prior.text });
+        }, host => renderDateChips(host, [segment.prior.date]), false);
+      }
+      body.createDiv({ cls: "mind-trace-saved-copy", text: segment.observation });
+      const foot = body.createDiv({ cls: "mind-trace-narrative-item-foot" });
+      renderDateChips(foot, segment.evidenceDates);
+      renderEvidenceToggle(foot, segment);
+    });
+    if (report.arc.length > 1) timeline.classList.add("is-multi");
+  }
+  if (Array.isArray(report.moments) && report.moments.length > 0) {
+    const section = story.createEl("section", { cls: "mind-trace-editor-card mind-trace-report-card mind-trace-narrative-moments" });
+    sectionHeading(section, report.contentDesign === 2 ? "想留住的片段" : monthly ? "值得记住的几个片段" : "这一周的几个片段", "值得重新看到");
+    const list = section.createDiv({ cls: "mind-trace-narrative-moments-list" });
+    for (const item of report.moments) {
+      const row = list.createDiv({ cls: "mind-trace-narrative-moment-row" });
+      const copy = row.createDiv({ cls: "mind-trace-narrative-moment-copy" });
+      copy.createDiv({ cls: "mind-trace-saved-copy", text: stripWeeklyInlineMarkdown(item.text) });
+      if (typeof item.quote === "string" && item.quote.length > 0) copy.createDiv({ cls: "mind-trace-narrative-quote", text: `“${item.quote}”` });
+      const foot = row.createDiv({ cls: "mind-trace-narrative-item-foot" });
+      renderDateChips(foot, item.evidenceDates);
+      renderEvidenceToggle(foot, item);
+    }
+  }
+  if (Array.isArray(report.continuities) && report.continuities.length > 0) {
+    const section = story.createEl("section", { cls: "mind-trace-editor-card mind-trace-report-card mind-trace-narrative-continuities" });
+    sectionHeading(section, monthly ? "持续存在于生活里的东西" : "最近持续出现", "只描述出现方式");
+    const list = section.createDiv({ cls: "mind-trace-narrative-continuity-list" });
+    for (const item of report.continuities) {
+      const row = list.createDiv({ cls: "mind-trace-narrative-continuity-row" });
+      row.createSpan({ cls: "mind-trace-narrative-presence-glyph", text: narrativePresenceGlyph(item.presence), attr: { title: REVIEW_PRESENCE_LABELS[item.presence] ?? item.presence, "aria-hidden": "true" } });
+      const copy = row.createDiv({ cls: "mind-trace-narrative-continuity-copy" });
+      const head = copy.createDiv({ cls: "mind-trace-narrative-continuity-head" });
+      head.createEl("strong", { text: `${REVIEW_CONTINUITY_KIND_LABELS[item.kind] ?? "其他"}｜${item.name}` });
+      head.createSpan({ cls: "mind-trace-narrative-presence-label", text: REVIEW_PRESENCE_LABELS[item.presence] ?? item.presence });
+      copy.createDiv({ cls: "mind-trace-saved-copy", text: item.observation });
+      const foot = copy.createDiv({ cls: "mind-trace-narrative-item-foot" });
+      renderDateChips(foot, item.evidenceDates);
+      renderEvidenceToggle(foot, item);
+    }
+  }
+  const shifts = monthly ? report.shifts : report.contrasts;
+  if (Array.isArray(shifts) && shifts.length > 0) {
+    const section = story.createEl("section", { cls: "mind-trace-editor-card mind-trace-report-card mind-trace-narrative-contrasts" });
+    sectionHeading(section, monthly ? "这个月发生的转向" : "这一周发生的几个变化", "只对照时间差异");
+    const list = section.createDiv({ cls: "mind-trace-narrative-contrast-list" });
+    for (const item of shifts) {
+      const row = list.createDiv({ cls: "mind-trace-narrative-contrast-row" });
+      const copy = row.createDiv({ cls: "mind-trace-narrative-contrast-copy" });
+      copy.createEl("strong", { cls: "mind-trace-narrative-contrast-subject", text: item.subject });
+      copy.createDiv({ cls: "mind-trace-saved-copy", text: item.observation });
+      const pair = copy.createDiv({ cls: "mind-trace-narrative-contrast-pair" });
+      const before = pair.createDiv({ cls: "mind-trace-narrative-contrast-before" });
+      before.createSpan({ text: "之前" });
+      before.createDiv({ cls: "mind-trace-saved-copy", text: item.before || "—" });
+      const after = pair.createDiv({ cls: "mind-trace-narrative-contrast-after" });
+      after.createSpan({ text: "后来" });
+      after.createDiv({ cls: "mind-trace-saved-copy", text: item.now || "—" });
+      const foot = copy.createDiv({ cls: "mind-trace-narrative-item-foot" });
+      renderDateChips(foot, item.evidenceDates);
+      renderEvidenceToggle(foot, item);
+    }
+  }
+  const reviewChanges = Array.isArray(report.lightChanges) ? report.lightChanges : [];
+  if (reviewChanges.length > 0) {
+    const section = story.createEl("section", { cls: "mind-trace-editor-card mind-trace-report-card mind-trace-review-light-changes" });
+    sectionHeading(section, monthly ? "本月的新变化" : "本周的新变化", "轻量、可回看的变化");
+    const list = section.createDiv({ cls: "mind-trace-review-item-list" });
+    for (const item of reviewChanges) {
+      const row = list.createDiv({ cls: "mind-trace-review-item-row" });
+      row.createDiv({ cls: "mind-trace-saved-copy", text: stripWeeklyInlineMarkdown(item.text) ?? item.statement ?? "" });
+      const foot = row.createDiv({ cls: "mind-trace-narrative-item-foot" });
+      renderDateChips(foot, item.evidenceDates);
+      renderEvidenceToggle(foot, item);
+      renderReviewFeedback(foot, item, "light-change");
+    }
+  }
+  const reviewObservations = Array.isArray(report.observations) ? report.observations : [];
+  if (reviewObservations.length > 0) {
+    const section = story.createEl("section", { cls: "mind-trace-editor-card mind-trace-report-card mind-trace-review-observations" });
+    sectionHeading(section, monthly ? "本月值得留意的观察" : "值得留意的观察", "仍可由你校准");
+    const list = section.createDiv({ cls: "mind-trace-review-item-list" });
+    for (const item of reviewObservations) {
+      const row = list.createDiv({ cls: "mind-trace-review-item-row" });
+      row.createDiv({ cls: "mind-trace-saved-copy", text: stripWeeklyInlineMarkdown(item.text) ?? item.statement ?? "" });
+      const foot = row.createDiv({ cls: "mind-trace-narrative-item-foot" });
+      renderDateChips(foot, item.evidenceDates);
+      renderEvidenceToggle(foot, item);
+      renderReviewFeedback(foot, item, "observation");
+    }
+  }
+  if (Array.isArray(report.callbacks) && report.callbacks.length > 0) {
+    const section = story.createEl("section", { cls: "mind-trace-editor-card mind-trace-report-card mind-trace-narrative-callbacks" });
+    sectionHeading(section, "有了后续", "过去的事情，本期有了下文");
+    const list = section.createDiv({ cls: "mind-trace-narrative-callback-list" });
+    for (const item of report.callbacks) {
+      const row = list.createDiv({ cls: "mind-trace-narrative-callback-row" });
+      const copy = row.createDiv({ cls: "mind-trace-narrative-callback-copy" });
+      copy.createDiv({ cls: "mind-trace-saved-copy", text: stripWeeklyInlineMarkdown(item.text) });
+      const pair = copy.createDiv({ cls: "mind-trace-narrative-callback-pair" });
+      const previous = pair.createDiv({ cls: "mind-trace-narrative-callback-previous" });
+      previous.createSpan({ text: "上次" });
+      renderDateChips(previous, item.previousEvidenceDates ?? []);
+      const current = pair.createDiv({ cls: "mind-trace-narrative-callback-current" });
+      current.createSpan({ text: "这次" });
+      renderDateChips(current, item.currentEvidenceDates ?? []);
+      renderEvidenceToggle(current, item);
+    }
+  }
+  if (Array.isArray(report.openEnds) && report.openEnds.length > 0) {
+    const section = story.createEl("section", { cls: "mind-trace-editor-card mind-trace-report-card mind-trace-narrative-openends" });
+    sectionHeading(section, monthly ? (report.contentDesign === 2 ? "进入下个月" : "还留到现在的事情") : "还没有结束", "只保留用户明确表达过的");
+    const list = section.createDiv({ cls: "mind-trace-narrative-openend-list" });
+    for (const item of report.openEnds) {
+      const row = list.createDiv({ cls: "mind-trace-narrative-openend-row" });
+      row.createSpan({ cls: "mind-trace-narrative-openend-status", text: REVIEW_OPEN_END_STATUS_LABELS[item.status] ?? "待确认" });
+      const copy = row.createDiv({ cls: "mind-trace-narrative-openend-copy" });
+      copy.createDiv({ cls: "mind-trace-saved-copy", text: stripWeeklyInlineMarkdown(item.text) });
+      const foot = copy.createDiv({ cls: "mind-trace-narrative-item-foot" });
+      renderDateChips(foot, item.evidenceDates);
+      renderEvidenceToggle(foot, item);
+    }
+  }
+  if (monthly && report.noticings?.length) {
+    const section = story.createEl("section", { cls: "mind-trace-editor-card mind-trace-report-card mind-trace-month-noticings" });
+    sectionHeading(section, report.contentDesign === 2 ? "现在回头看" : "这个月渐渐看见的事", "跨周核对，保留例外和不确定");
+    for (const item of report.noticings) {
+      const row = section.createEl("aside", { cls: "mind-trace-narrative-item mind-trace-period-observation" });
+      checkedPassage(row, item, report, options, "", () => {
+        row.createEl("p", { text: item.text });
+        if (item.explanation) row.createEl("p", { text: `可能的解释：${item.explanation}` });
+        if (item.alternative) row.createEl("p", { text: `其他解释与例外：${item.alternative}` });
+        if (item.uncertainty) row.createEl("p", { text: `仍不确定：${item.uncertainty}` });
+      }, host => renderDateChips(host, evidenceDays(item)));
+    }
+  }
+  if (monthly) {
+    const contents = shell.createEl("details", { cls: "mind-trace-period-contents" });
+    contents.createEl("summary", { text: "本月目录" });
+    const nav = contents.createEl("nav", { attr: { "aria-label": "月记阅读目录" } });
+    shell.insertBefore(contents, story);
+    const chapters = [
+      [".mind-trace-narrative-arc", "月内发展"], [".mind-trace-narrative-continuities", "持续的事情"],
+      [".mind-trace-narrative-contrasts", "发生的转向"], [".mind-trace-narrative-callbacks", "有了后续"],
+      [".mind-trace-narrative-openends", "仍未结束"], [".mind-trace-narrative-moments", "生活片段"],
+      [".mind-trace-month-noticings", "渐渐看见"], [".mind-trace-review-light-changes", "其他变化"], [".mind-trace-review-observations", "值得留意"]
+    ];
+    if (report.contentDesign === 2) {
+      chapters.splice(0, chapters.length, ...monthSections.map(({ selector, title }) => [selector, title]));
+    }
+    for (const [selector, label] of chapters) {
+      const section = story.querySelector(selector);
+      if (!section) continue;
+      story.append(section);
+      chapterLink(nav, label, section);
+    }
+    if (nav.childElementCount < 2) contents.remove();
+    const sources = story.createEl("details", { cls: "mind-trace-review-extras" });
+    sources.createEl("summary", { text: "回到这份月记引用的日记" });
+    const items = [report.arc, report.moments, report.continuities, report.shifts, report.callbacks, report.openEnds, report.lightChanges, report.observations, report.noticings].flatMap((items) => items ?? []);
+    const dates = [...new Set(items.flatMap((item) => [...(item.evidenceDates ?? []), ...(item.previousEvidenceDates ?? []), ...(item.currentEvidenceDates ?? []), ...(item.prior?.date ? [item.prior.date] : [])]))].sort();
+    sources.createEl("p", { text: "每个日期都可以回到原日记；这里列出正文引用的日期，不代表全部记录。" });
+    renderDateChips(sources, dates);
+    if (!dates.length) sources.remove();
+  }
+  const eventDetails = shell.createEl("details", { cls: "mind-trace-period-details" });
+  eventDetails.createEl("summary", { text: monthly ? "本月事件图谱与记录" : "本周事件图谱与记录" });
+  eventDetails.addEventListener("toggle", () => {
+    if (eventDetails.open) options.onAppendixOpen?.();
+  });
+  const eventHost = eventDetails.createDiv({ cls: "mind-trace-narrative-event-host mind-trace-report-event-host" });
+  renderWeeklyEventCenter(eventHost, report, { ...options, reportType: monthly ? "monthly" : "weekly", scope: monthly ? "本月" : "本周", eventLimit: monthly ? options.monthlyGraphEventLimit ?? 100 : options.weeklyGraphEventLimit ?? 20 });
+  if (report.truncated) shell.createEl("p", { cls: "mind-trace-weekly-truncated", text: `${monthly ? "本月" : "本周"}日记较长，AI 整理使用了截取后的事实摘录。` });
+}
+
+function renderSavedWeeklyNarrative(container, report, options: any = {}) {
+  container.empty();
+  container.addClass("mind-trace-surface", "mind-trace-view", "mind-trace-saved-weekly-report", "mind-trace-saved-weekly-report-v7");
+  const appendIcon = (host, name, cls = "mind-trace-weekly-story-icon") => {
+    const icon = host.createSpan({ cls, attr: { "aria-hidden": "true" } });
+    (0, obsidian.setIcon)(icon, name);
+    return icon;
+  };
+  const actionButton = (host, label, icon, cls = "") => {
+    const button = host.createEl("button", { cls, attr: { type: "button" } });
+    appendIcon(button, icon);
+    button.createSpan({ text: label });
+    return button;
+  };
+  const subheading = (host, label, icon) => {
+    const heading = host.createDiv({ cls: "mind-trace-weekly-story-subsection-title" });
+    appendIcon(heading, icon);
+    heading.createSpan({ text: label });
+    return heading;
+  };
+  const appendStateTracks = (host, metricDefinitions) => {
+    const days = Array.isArray(report.dailyTrend) ? report.dailyTrend : [];
+    const definitions = metricDefinitions.filter((metric) => typeof metric?.key === "string");
+    if (definitions.length === 0) return;
+    const width = 720;
+    const height = 52;
+    const insetX = 7;
+    const insetY = 6;
+    const denominator = Math.max(days.length - 1, 1);
+    const document = host.ownerDocument;
+    const header = host.createDiv({ cls: "mind-trace-weekly-story-state-header" });
+    const heading = header.createDiv({ cls: "mind-trace-weekly-story-state-heading" });
+    appendIcon(heading, "chart-spline", "mind-trace-weekly-story-meta-icon");
+    heading.createSpan({ text: "本周状态" });
+    header.createEl("small", { text: days.length > 0 ? "每日评分 · 1–5" : "本周暂无每日评分" });
+    const body = host.createDiv({ cls: "mind-trace-weekly-story-state-body" });
+    for (const metric of definitions) {
+      const row = body.createDiv({
+        cls: `mind-trace-weekly-story-state-row is-${metric.key}`,
+        attr: { "aria-label": `${metric.label}平均 ${metric.current}/5，${metric.delta === "—" ? "暂无上周对照" : `较上周 ${metric.delta}`}` }
+      });
+      const identity = row.createDiv({ cls: "mind-trace-weekly-story-state-identity" });
+      appendIcon(identity, metricIcons[metric.key] ?? "activity", "mind-trace-weekly-story-state-icon");
+      identity.createSpan({ text: metric.label });
+      const summary = row.createDiv({ cls: "mind-trace-weekly-story-state-summary" });
+      const value = summary.createDiv({ cls: "mind-trace-weekly-story-state-value" });
+      value.createEl("strong", { text: metric.current });
+      value.createSpan({ text: "/ 5" });
+      summary.createEl("small", {
+        cls: "mind-trace-weekly-story-state-delta",
+        text: metric.delta === "—" ? "暂无对照" : `较上周 ${metric.delta}`
+      });
+      const plot = row.createDiv({ cls: "mind-trace-weekly-story-state-plot" });
+      if (days.length === 0) {
+        plot.createSpan({ cls: "mind-trace-weekly-story-state-empty", text: "暂无每日记录" });
+        continue;
+      }
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.classList.add("mind-trace-weekly-story-state-sparkline");
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      svg.setAttribute("preserveAspectRatio", "none");
+      svg.setAttribute("role", "img");
+      const samples = days.map((day, index) => ({ date: day?.date, index, value: day?.[metric.key] }));
+      const validSamples = samples.filter((sample): sample is { date: string; index: number; value: number } =>
+        typeof sample.date === "string" && typeof sample.value === "number" && Number.isFinite(sample.value));
+      svg.setAttribute("aria-label", `${metric.label}每日评分：${validSamples.map((sample) => `${sample.date.slice(5).replace("-", "/")} ${sample.value}`).join("，") || "暂无"}`);
+      for (const level of [1, 3, 5]) {
+        const normalized = (level - 1) / 4;
+        const y = height - insetY - normalized * (height - insetY * 2);
+        const guide = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        guide.classList.add("mind-trace-weekly-story-state-guide");
+        guide.setAttribute("x1", String(insetX));
+        guide.setAttribute("x2", String(width - insetX));
+        guide.setAttribute("y1", y.toFixed(1));
+        guide.setAttribute("y2", y.toFixed(1));
+        guide.setAttribute("vector-effect", "non-scaling-stroke");
+        svg.appendChild(guide);
+      }
+      const coordinates = validSamples.map((sample) => {
+        const x = insetX + (sample.index / denominator) * (width - insetX * 2);
+        const normalized = (Math.min(Math.max(sample.value, 1), 5) - 1) / 4;
+        const y = height - insetY - normalized * (height - insetY * 2);
+        return { ...sample, x, y };
+      });
+      let segment: typeof coordinates = [];
+      const appendSegment = () => {
+        if (segment.length > 1) {
+          const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+          line.classList.add("mind-trace-weekly-story-state-line");
+          line.setAttribute("points", segment.map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" "));
+          line.setAttribute("vector-effect", "non-scaling-stroke");
+          svg.appendChild(line);
+        }
+        segment = [];
+      };
+      for (const sample of samples) {
+        const coordinate = coordinates.find((item) => item.index === sample.index);
+        if (coordinate === void 0) appendSegment();
+        else segment.push(coordinate);
+      }
+      appendSegment();
+      const latestIndex = coordinates.at(-1)?.index ?? -1;
+      for (const sample of coordinates) {
+        const point = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        point.classList.add("mind-trace-weekly-story-state-point");
+        if (sample.index === latestIndex) point.classList.add("is-latest");
+        point.setAttribute("cx", sample.x.toFixed(1));
+        point.setAttribute("cy", sample.y.toFixed(1));
+        point.setAttribute("r", "3");
+        point.setAttribute("vector-effect", "non-scaling-stroke");
+        const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+        title.textContent = `${sample.date.slice(5).replace("-", "/")} · ${metric.label} ${sample.value}`;
+        point.appendChild(title);
+        svg.appendChild(point);
+      }
+      plot.appendChild(svg);
+    }
+    if (days.length === 0) return;
+    const dateRow = body.createDiv({ cls: "mind-trace-weekly-story-state-date-row" });
+    const dayList = dateRow.createDiv({ cls: "mind-trace-weekly-story-state-day-list", attr: { "aria-label": "每日状态对应日期" } });
+    for (const day of days.filter((candidate) => typeof candidate?.date === "string")) {
+      const dateLabel = day.date.slice(5).replace("-", "/");
+      const item = options.onOpenEvidenceDate
+        ? dayList.createEl("button", {
+          cls: "mind-trace-weekly-story-state-day",
+          attr: { type: "button", title: `打开 ${day.date} 的日记`, "aria-label": `打开 ${day.date} 的日记` }
+        })
+        : dayList.createSpan({ cls: "mind-trace-weekly-story-state-day", attr: { title: day.date } });
+      item.createSpan({ cls: "mind-trace-weekly-story-state-day-tick", attr: { "aria-hidden": "true" } });
+      const stamp = item.createSpan();
+      stamp.createSpan({ cls: "mt-review-day-month", text: dateLabel.slice(0, 3) });
+      stamp.createSpan({ text: dateLabel.slice(3) });
+      if (options.onOpenEvidenceDate) item.addEventListener("click", () => options.onOpenEvidenceDate(day.date));
+    }
+  };
+  const shell = container.createEl("article", { cls: `mind-trace-weekly-story-folio${options.animate ? " is-entering" : ""}`, attr: { "aria-busy": options.busy === true ? "true" : "false" } });
+  const header = shell.createEl("header", { cls: "mind-trace-weekly-story-header" });
+  const headerTop = header.createDiv({ cls: "mind-trace-weekly-story-header-top" });
+  const titleBlock = headerTop.createDiv({ cls: "mind-trace-weekly-story-title-block" });
+  const kicker = titleBlock.createDiv({ cls: "mind-trace-weekly-story-kicker" });
+  appendIcon(kicker, "notebook-tabs");
+  kicker.createSpan({ text: report.periodStatus === "partial" ? "心迹周记 · 截至今天的预览" : "心迹周记" });
+  titleBlock.createEl("h1", { text: report.headline });
+  const period = titleBlock.createDiv({ cls: "mind-trace-weekly-story-period", attr: { "aria-label": "报告范围" } });
+  for (const [icon, text] of [
+    ["calendar-days", `${report.periodStart} — ${report.periodEnd}`],
+    ["file-text", `${report.sourceDays} 天日记`]
+  ]) {
+    const item = period.createSpan({ cls: "mind-trace-weekly-story-period-item" });
+    appendIcon(item, icon, "mind-trace-weekly-story-meta-icon");
+    item.createSpan({ text });
+  }
+  const actions = headerTop.createDiv({ cls: "mind-trace-weekly-story-header-actions" });
+  if (options.onRegenerate !== void 0) {
+    const button = actionButton(actions, options.busy ? "正在生成…" : "重新生成", "refresh-cw");
+    button.disabled = options.busy === true;
+    button.addEventListener("click", options.onRegenerate);
+  }
+  if (options.onEditSource !== void 0) actionButton(actions, "编辑 Markdown", "square-pen").addEventListener("click", options.onEditSource);
+  if (options.onDelete !== void 0) {
+    const button = actionButton(actions, "删除", "trash-2");
+    button.disabled = options.deleteDisabled === true;
+    button.addEventListener("click", options.onDelete);
+  }
+  headerTop.prepend(period);
+  headerTop.append(actions);
+  header.append(titleBlock);
+  header.createEl("p", { cls: "mind-trace-weekly-story-summary", text: report.summary });
+  if (report.contentDesign !== 2 && report.metrics?.length) {
+    const overview = header.createDiv({ cls: "mind-trace-weekly-overview-state", attr: { "aria-label": "本周自评均值" } });
+    const icons = { mood: "heart", energy: "zap", stress: "circle-alert" };
+    for (const metric of report.metrics) {
+      const item = overview.createDiv({ cls: `mind-trace-weekly-overview-state-item is-${metric.key}` });
+      appendIcon(item, icons[metric.key] ?? "activity");
+      item.createSpan({ text: `${metric.label}均值` });
+      item.createEl("strong", { text: metric.current });
+      if (metric.delta && metric.delta !== "—") item.createEl("small", { text: `较上周 ${metric.delta}` });
+    }
+  }
+  if (options.busy === true) attachLlmActivityStatus(readingStatus(shell, "", true), options.llmActivitySource, "正在重新整理这一周…");
+  if (typeof options.error === "string" && options.error.length > 0) readingProblem(shell, { title: "这份回顾暂时无法更新", inline: true, error: options.error });
+
+  const evidence = (host, item) => {
+    const dates = evidenceDays(item);
+    if (dates.length === 0) return;
+    const row = host.createDiv({ cls: "mind-trace-weekly-story-evidence" });
+    for (const date of dates) renderRecordDate(row, date, report, options, "mind-trace-weekly-story-date-link");
+  };
+  const metricIcons = { mood: "heart", energy: "zap", stress: "circle-alert" };
+  const metrics = shell.createEl("section", { cls: "mind-trace-weekly-story-metrics", attr: { "aria-label": "本周状态总览" } });
+  appendStateTracks(metrics, report.metrics ?? []);
+  const chapters = report.contentDesign === 2 ? readingChapters(report) : report.chapters;
+  const contents = shell.createEl("details", { cls: "mind-trace-period-contents" });
+  contents.createEl("summary", { text: "本周目录" });
+  const nav = contents.createEl("nav", { attr: { "aria-label": "周记阅读目录" } });
+  const story = shell.createDiv({ cls: "mind-trace-weekly-story-story" });
+  for (const [index, chapter] of chapters.entries()) {
+    const section = story.createEl("section", {
+      cls: `mind-trace-weekly-story-chapter is-${chapter.role}`,
+      attr: { tabindex: "-1", "aria-label": chapter.title }
+    });
+    chapterLink(nav, chapter.title, section);
+    const heading = section.createDiv({ cls: "mind-trace-weekly-story-chapter-heading" });
+    const titleRow = heading.createDiv({ cls: "mind-trace-weekly-theme-title" });
+    const prefix = report.contentDesign === 2 ? String(index + 1).padStart(2, "0") : index === 0 ? "本周主线" : `支线 ${index}`;
+    titleRow.createSpan({ text: prefix });
+    titleRow.createEl("h2", { text: chapter.title });
+    heading.createEl("p", { text: chapter.synopsis });
+    const overview = section.createDiv({ cls: "mind-trace-weekly-story-chapter-overview" });
+    if (report.contentDesign === 2) overview.addClass("mind-trace-weekly-living-overview");
+    const chronology = overview.createEl("section", { cls: "mind-trace-weekly-story-chronology" });
+    if (report.contentDesign !== 2) subheading(chronology, "这一周的经过", "git-commit-horizontal");
+    const sequence = chronology.createDiv({ cls: "mind-trace-weekly-story-sequence" });
+    for (const event of chapter.eventSequence) {
+      const row = sequence.createEl("article", { cls: "mind-trace-weekly-story-sequence-event" });
+      renderRecordDate(row, event.date, report, options, "mind-trace-weekly-story-date-link");
+      const copy = row.createDiv();
+      copy.createEl("p", { text: event.text });
+      if (event.quote) copy.createEl("blockquote", { text: `“${event.quote}”` });
+      evidence(copy, { ...event, evidenceDates: (event.evidenceDates ?? []).filter((date) => date !== event.date) });
+    }
+    const development = overview.createEl("section", { cls: "mind-trace-weekly-story-development" });
+    if (report.contentDesign !== 2) subheading(development, "这件事走到了哪里", "route");
+    if (report.contentDesign !== 2) {
+      const trajectory = development.createDiv({ cls: "mind-trace-weekly-story-trajectory", attr: { role: "list", "aria-label": `${chapter.title}的时间变化` } });
+      for (const [key, label] of [["previous", "接着此前"], ["during", "本周展开"], ["current", "当前落点"]]) {
+        if (!chapter.trajectory[key]) continue;
+        const stage = trajectory.createDiv({ cls: `mind-trace-weekly-story-stage is-${key}`, attr: { role: "listitem" } });
+        stage.createSpan({ text: label });
+        stage.createEl("p", { text: chapter.trajectory[key].text });
+        evidence(stage, chapter.trajectory[key]);
+      }
+    } else {
+      development.remove();
+      if (chapter.context) {
+        const context = chronology.createEl("details", { cls: "mind-trace-period-context" });
+        context.createEl("summary", { text: "此前的背景" });
+        context.createEl("p", { text: chapter.context.text });
+        evidence(context, chapter.context);
+      }
+    }
+    if (chapter.topicInsight) {
+      const item = chapter.topicInsight;
+      const insight = (report.contentDesign === 2 ? chronology : development).createEl("aside", { cls: "mind-trace-weekly-story-topic-insight mind-trace-period-observation", attr: { "aria-label": `${chapter.title}的观察` } });
+      checkedPassage(insight, item, report, options, chapter.title, () => {
+        const insightHeading = insight.createDiv({ cls: "mind-trace-weekly-story-topic-insight-heading" });
+        const insightTitle = insightHeading.createSpan();
+        appendIcon(insightTitle, "scan-eye", "mind-trace-weekly-story-meta-icon");
+        insightTitle.createSpan({ text: report.contentDesign === 2 ? "一点观察" : "主题解读" });
+        insightHeading.createEl("small", { text: `基于 ${evidenceDays(item).length} 个记录日` });
+        insight.createEl("p", { cls: "mind-trace-weekly-story-topic-insight-observation", text: item.observation });
+        if (item.question) {
+          const question = insight.createDiv({ cls: "mind-trace-weekly-story-topic-insight-question" });
+          question.createSpan({ text: "还没看清" });
+          question.createEl("p", { text: item.question });
+        }
+      }, host => evidence(host, item));
+    }
+    if (report.contentDesign !== 2 && chapter.meaningfulChange !== null && chapter.meaningfulChange !== void 0) {
+      const change = development.createDiv({ cls: "mind-trace-weekly-story-change" });
+      change.createSpan({ text: "这一周发生的变化" });
+      change.createEl("p", { text: chapter.meaningfulChange.text });
+      evidence(change, chapter.meaningfulChange);
+      if (chapter.attribution !== null && chapter.attribution !== void 0) {
+        const confidenceLabels = { low: "低", medium: "中", high: "较高" };
+        const attribution = overview.createEl("section", { cls: `mind-trace-weekly-story-attribution is-${chapter.attribution.confidence}`, attr: { "aria-label": `${chapter.title}的可能归因` } });
+        const attributionHeading = attribution.createDiv({ cls: "mind-trace-weekly-story-attribution-heading" });
+        appendIcon(attributionHeading, "activity");
+        const attributionHeadingCopy = attributionHeading.createDiv();
+        attributionHeadingCopy.createEl("h3", { text: "这个变化可能与什么有关？" });
+        attributionHeadingCopy.createEl("p", { text: "基于本周记录，以下是可能的原因分析。日期可以打开对应的原始记录。" });
+        const attributionGrid = attribution.createDiv({ cls: "mind-trace-weekly-story-attribution-grid" });
+        const judgment = attributionGrid.createDiv({ cls: "mind-trace-weekly-story-attribution-judgment" });
+        const judgmentHeading = judgment.createDiv({ cls: "mind-trace-weekly-story-attribution-card-heading" });
+        appendIcon(judgmentHeading, "lightbulb");
+        judgmentHeading.createEl("strong", { text: "当前判断" });
+        judgmentHeading.createSpan({ cls: "mind-trace-weekly-story-attribution-badge", text: "主要原因" });
+        judgment.createEl("p", { text: chapter.attribution.judgment });
+        evidence(judgment, chapter.attribution);
+        const reasoning = attributionGrid.createEl("details", { cls: "mind-trace-weekly-story-attribution-reasoning" });
+        reasoning.createEl("summary", { text: "为什么这样理解" });
+        const evidenceGroup = (label, values, cls) => {
+          if (!Array.isArray(values) || values.length === 0) return;
+          const group = reasoning.createDiv({ cls: `mind-trace-weekly-story-attribution-group ${cls}` });
+          const groupHeading = group.createDiv({ cls: "mind-trace-weekly-story-attribution-card-heading" });
+          appendIcon(groupHeading, cls === "is-support" ? "circle-check" : cls === "is-counter" ? "circle-x" : "circle-help");
+          groupHeading.createEl("h4", { text: label });
+          groupHeading.createSpan({ cls: "mind-trace-weekly-story-attribution-count", text: String(values.length) });
+          for (const value of values) {
+            const row = group.createDiv({ cls: "mind-trace-weekly-story-attribution-evidence" });
+            row.createEl("p", { text: value.text });
+            evidence(row, value);
+          }
+        };
+        evidenceGroup("支持依据", chapter.attribution.evidence, "is-support");
+        evidenceGroup("反向证据", chapter.attribution.counterEvidence, "is-counter");
+        evidenceGroup("其他可能解释", chapter.attribution.alternatives, "is-alternative");
+        const meta = attributionGrid.createDiv({ cls: "mind-trace-weekly-story-attribution-meta" });
+        appendIcon(meta, "chart-no-axes-column-increasing");
+        meta.createSpan({ text: `判断强度：${confidenceLabels[chapter.attribution.confidence] ?? "低"}` });
+        if (chapter.attribution.limitation) meta.createEl("p", { text: chapter.attribution.limitation });
+        if (chapter.attribution.id && typeof options.onNarrativeFeedback === "function") {
+          const selected = options.narrativeFeedbackProvider?.("attribution", chapter.attribution.id)?.value ?? null;
+          const feedback = attribution.createDiv({ cls: "mind-trace-weekly-story-feedback mind-trace-weekly-story-attribution-feedback", attr: { role: "group", "aria-label": "校准这条归因判断" } });
+          feedback.createSpan({ cls: "mind-trace-weekly-story-feedback-label", text: "这个解释符合你的感受吗？" });
+          for (const [value, label] of [["confirmed", "认同"], ["uncertain", "不确定"], ["rejected", "不认同"]]) {
+            const button = feedback.createEl("button", { text: label, cls: selected === value ? "is-selected" : "", attr: { type: "button", "aria-pressed": String(selected === value) } });
+            button.addEventListener("click", async () => { await options.onNarrativeFeedback?.("attribution", chapter.attribution.id, value); });
+          }
+        }
+        if (chapter.attribution.validation) {
+        const validation = attribution.createDiv({ cls: "mind-trace-weekly-story-validation" });
+        const validationHeading = validation.createDiv({ cls: "mind-trace-weekly-story-validation-heading" });
+        appendIcon(validationHeading, "flask-conical");
+        const validationHeadingCopy = validationHeading.createDiv();
+        validationHeadingCopy.createSpan({ text: "下周怎么验证" });
+        validationHeadingCopy.createEl("h4", { text: chapter.attribution.validation.title });
+        const validationGrid = validation.createDiv({ cls: "mind-trace-weekly-story-validation-grid" });
+        for (const [icon, label, text] of [
+          ["target", "行动", chapter.attribution.validation.action],
+          ["eye", "观察", chapter.attribution.validation.signal],
+          ["file-check-2", "下周检查点", chapter.attribution.validation.checkIn]
+        ]) {
+          const item = validationGrid.createDiv({ cls: "mind-trace-weekly-story-validation-item" });
+          appendIcon(item, icon);
+          const copy = item.createDiv();
+          copy.createEl("strong", { text: label });
+          copy.createEl("p", { text });
+        }
+        const guidance = report.experimentLoop?.guidance;
+        if (guidance?.source === "attribution" && guidance.id === chapter.attribution.validation.id) {
+          const decision = options.narrativeFeedbackProvider?.("experiment", guidance.id) ?? "pending";
+          const controls = validation.createDiv({ cls: "mind-trace-weekly-story-experiment-actions" });
+          for (const [value, label] of [["adopted", "带到下周"], ["rejected", "不适合"]]) {
+            const button = controls.createEl("button", { text: label, cls: decision === value ? "is-selected" : "", attr: { type: "button", "aria-pressed": String(decision === value) } });
+            button.addEventListener("click", async () => { await options.onNarrativeFeedback?.("experiment", guidance.id, value); });
+          }
+        }
+        }
+      }
+    }
+    if (chapter.callback) {
+      const item = chapter.callback;
+      const selected = options.narrativeFeedbackProvider?.("callback", item.id)?.value ?? null;
+      const callback = section.createEl("aside", { cls: "mind-trace-weekly-story-callback mind-trace-period-observation" });
+      checkedPassage(callback, item, report, options, chapter.title, () => {
+        callback.createSpan({ text: selected === "rejected" ? "已标记为不相关" : callbackTitle(item) });
+        callback.createEl("p", { text: item.text });
+        if (options.onNarrativeFeedback) {
+          const controls = callback.createEl("details", { cls: "mind-trace-period-context" });
+          controls.createEl("summary", { text: "这两件事有关吗？" });
+          const feedback = controls.createDiv({ cls: "mind-trace-weekly-story-feedback", attr: { role: "group", "aria-label": "校准这条关联" } });
+          for (const [value, label] of [["confirmed", "确实相关"], ["uncertain", "先保留"], ["rejected", "不相关"]]) {
+            const button = feedback.createEl("button", { text: label, cls: selected === value ? "is-selected" : "", attr: { type: "button", "aria-pressed": String(selected === value) } });
+            button.addEventListener("click", async () => {
+              try { await options.onNarrativeFeedback("callback", item.id, value); }
+              catch (error) { feedback.createEl("p", { text: errorMessage(error), attr: { role: "alert" } }); }
+            });
+          }
+        }
+      }, host => evidence(host, item), selected !== "rejected");
+    }
+  }
+
+  const handoff = shell.createEl("section", { cls: "mind-trace-weekly-story-handoff" });
+  handoff.hidden = report.contentDesign === 2 ? !report.timeHandoff.carryForward.length : !Object.values(report.timeHandoff).some((items) => Array.isArray(items) && items.length > 0);
+  if (!handoff.hidden && report.contentDesign !== 2) chapterLink(nav, "时间交接", handoff);
+  const handoffHeading = handoff.createDiv({ cls: "mind-trace-weekly-story-section-heading" });
+  if (report.contentDesign !== 2) handoffHeading.createSpan({ text: "时间交接" });
+  handoffHeading.createEl("h2", { text: report.contentDesign === 2 ? "带到下周" : "过去、现在，以及带到下周的事" });
+  if (report.contentDesign !== 2) handoffHeading.createEl("p", { text: "哪些逐渐淡出，哪些仍在发生，哪些需要带到下周继续。" });
+  const handoffIcons = { fading: "clock-fading", continuing: "activity", carryForward: "arrow-right", resolved: "circle-check", closed: "archive", unconfirmed: "circle-help" };
+  for (const [key, title] of [["resolved", "有了结果"], ["continuing", "仍在发生"], ["carryForward", "带到下周"], ["closed", "已经放下／告一段落"], ["fading", "渐出视野"], ["unconfirmed", "尚无后续记录"]]) {
+    if (report.contentDesign === 2 && key !== "carryForward") continue;
+    if (!(report.timeHandoff[key]?.length > 0)) continue;
+    const column = handoff.createDiv({ cls: `mind-trace-weekly-story-handoff-column is-${key}` });
+    if (report.contentDesign !== 2) {
+      const columnTitle = column.createEl("h3");
+      appendIcon(columnTitle, handoffIcons[key] ?? "circle");
+      columnTitle.createSpan({ text: title });
+    } else column.addClass("is-continuous");
+    const values = report.timeHandoff[key] ?? [];
+    for (const value of values) {
+      const row = column.createDiv({ cls: "mind-trace-weekly-story-handoff-item" });
+      row.createEl("p", { text: value.text });
+      evidence(row, value);
+    }
+  }
+
+  if (report.contentDesign === 2 && handoff.hidden) handoff.remove();
+  else if (report.contentDesign === 2) handoff.addClass("is-continuous");
+
+  const guidance = report.experimentLoop.guidance;
+  const standaloneGuidance = guidance?.source === "attribution" ? null : guidance;
+  if (report.experimentLoop.previous !== null || standaloneGuidance !== null) {
+    const closing = shell.createEl("section", { cls: "mind-trace-weekly-story-closing" });
+    if (report.experimentLoop.previous !== null) {
+      const previous = closing.createDiv({ cls: "mind-trace-weekly-story-previous-experiment" });
+      previous.createSpan({ text: "上次带走的尝试" });
+      previous.createEl("p", { text: report.experimentLoop.previous.observation });
+      evidence(previous, report.experimentLoop.previous);
+    }
+    if (standaloneGuidance !== null) {
+      closing.createSpan({ cls: "mind-trace-weekly-story-kicker", text: standaloneGuidance.mode === "experiment" ? "下周小实验" : standaloneGuidance.mode === "suggestions" ? "下周可以试试" : "留给下周的问题" });
+      closing.createEl("h2", { text: standaloneGuidance.title });
+      if (standaloneGuidance.why) closing.createEl("p", { cls: "mind-trace-weekly-story-guidance-why", text: standaloneGuidance.why });
+      if (standaloneGuidance.items?.length > 0) {
+        const list = closing.createEl("ul");
+        for (const value of standaloneGuidance.items) list.createEl("li", { text: value });
+      } else if (standaloneGuidance.action) closing.createEl("p", { cls: "mind-trace-weekly-story-guidance-action", text: standaloneGuidance.action });
+      if (standaloneGuidance.signal) closing.createEl("p", { cls: "mind-trace-weekly-story-guidance-meta", text: `观察：${standaloneGuidance.signal}` });
+      if (standaloneGuidance.checkIn) closing.createEl("p", { cls: "mind-trace-weekly-story-guidance-meta", text: `回看：${standaloneGuidance.checkIn}` });
+      evidence(closing, standaloneGuidance);
+      if (standaloneGuidance.mode === "experiment") {
+        const decision = options.narrativeFeedbackProvider?.("experiment", standaloneGuidance.id) ?? "pending";
+        const controls = closing.createDiv({ cls: "mind-trace-weekly-story-experiment-actions" });
+        for (const [value, label] of [["adopted", "带到下周"], ["rejected", "不适合"]]) {
+          const button = controls.createEl("button", { text: label, cls: decision === value ? "is-selected" : "", attr: { type: "button", "aria-pressed": String(decision === value) } });
+          button.addEventListener("click", async () => { await options.onNarrativeFeedback?.("experiment", standaloneGuidance.id, value); });
+        }
       }
     }
   }
-  if (report.truncated) shell.createEl("p", { cls: "mind-trace-weekly-truncated", text: `${monthly ? "本月" : "本周"}日记较长，AI 整理使用了截取后的事实摘录。` });
-}
-function renderSavedWeeklyReport(container, report, options: any = {}) {
-  if (report.reportVersion === 4) return renderSavedV4Report(container, report, options);
-  container.empty();
-  container.addClass("mind-trace-view", "mind-trace-saved-weekly-report");
-  const shell = container.createDiv({
-    cls: `mind-trace-journal-shell mind-trace-saved-shell mind-trace-weekly-shell${options.animate ? " is-entering" : ""}`,
-    attr: { "aria-busy": options.busy === true ? "true" : "false" }
-  });
-  const header = shell.createEl("header", { cls: "mind-trace-saved-header mind-trace-weekly-header" });
-  header.createDiv({ cls: "mind-trace-eyebrow", text: "心迹周报 \xB7 已生成" });
-  header.createEl("h1", { cls: "mind-trace-journal-title", text: `${report.periodStart} — ${report.periodEnd}` });
-  header.createEl("p", { text: `${report.sourceDays} 个记录日 \xB7 ${report.sourceSessions} 篇记录 \xB7 ${weeklyGeneratedAtText(report.generatedAt)}` });
-  const actions = header.createDiv({ cls: "mind-trace-saved-header-actions" });
-  if (options.onRegenerate !== void 0) {
-    const regenerate = actions.createEl("button", {
-      cls: "mind-trace-export-pdf mind-trace-report-regenerate",
-      text: options.busy ? "正在生成…" : "重新生成",
-      attr: { type: "button" }
-    });
-    regenerate.disabled = options.busy === true;
-    regenerate.addEventListener("click", options.onRegenerate);
-  }
-  if (options.onEditSource !== void 0) {
-    const edit = actions.createEl("button", { cls: "mind-trace-edit-source", text: "编辑 Markdown", attr: { type: "button" } });
-    edit.disabled = options.busy === true;
-    edit.addEventListener("click", options.onEditSource);
-  }
-  if (options.onDelete !== void 0) {
-    const deleteFile = actions.createEl("button", { cls: "mind-trace-delete-file", text: "删除", attr: { type: "button", "aria-label": "删除这篇心迹周报" } });
-    deleteFile.disabled = options.deleteDisabled === true;
-    deleteFile.addEventListener("click", options.onDelete);
-  }
-  if (options.busy === true) {
-    const status = shell.createDiv({ cls: "mind-trace-report-inline-status", attr: { role: "status", "aria-live": "polite", "aria-atomic": "true" } });
-    attachLlmActivityStatus(status, options.llmActivitySource, "正在根据当前日记重新整理这一周…");
-  }
-  if (typeof options.error === "string" && options.error.length > 0) {
-    shell.createDiv({ cls: "mind-trace-report-inline-error", text: options.error, attr: { role: "alert" } });
-  }
-  const fold = shell.createEl("section", { cls: "mind-trace-editor-card mind-trace-weekly-fold" });
-  const ledger = fold.createDiv({ cls: "mind-trace-weekly-ledger" });
-  ledger.createDiv({ cls: "mind-trace-section-kicker", text: "一周账页" });
-  ledger.createEl("time", { text: `${report.periodStart.slice(5).replace("-", ".")}\n—\n${report.periodEnd.slice(5).replace("-", ".")}` });
-  const ledgerStats = ledger.createDiv({ cls: "mind-trace-weekly-ledger-stats" });
-  for (const [label, value] of [["记录日", String(report.sourceDays)], ["总篇数", String(report.sourceSessions)]]) {
-    const item = ledgerStats.createDiv();
-    item.createSpan({ text: label });
-    item.createEl("strong", { text: value });
-  }
-  const foldBody = fold.createDiv({ cls: "mind-trace-weekly-fold-body" });
-  foldBody.createDiv({ cls: "mind-trace-diary-kicker", text: "一周概览 \xB7 已归档" });
-  foldBody.createDiv({ cls: "mind-trace-card-title mind-trace-diary-title", text: "这一周的正文" });
-  foldBody.createDiv({ cls: "mind-trace-saved-copy mind-trace-weekly-summary", text: report.summary });
-  const weeklyIndex = foldBody.createDiv({ cls: "mind-trace-weekly-overview-index", attr: { role: "list", "aria-label": "本周回顾索引" } });
-  weeklyIndex.createSpan({ text: `${Array.isArray(report.changes) ? report.changes.length : 0} 条变化` });
-  weeklyIndex.createSpan({ text: `${Array.isArray(report.themes) ? report.themes.length : 0} 个主题` });
-  const metricsSection = shell.createEl("section", { cls: "mind-trace-rating-comparison mind-trace-weekly-metrics" });
-  const metricsHeading = metricsSection.createDiv({ cls: "mind-trace-rating-comparison-heading" });
-  const metricsCopy = metricsHeading.createDiv();
-  metricsCopy.createDiv({ cls: "mind-trace-section-kicker", text: "状态对照 \xB7 前一周" });
-  metricsCopy.createDiv({ cls: "mind-trace-rating-comparison-title", text: "这一周，状态如何移动", attr: { role: "heading", "aria-level": "2" } });
-  metricsCopy.createEl("p", { text: "本周值来自日记自评平均；变化量用前一完整周作对照。" });
-  const metricGrid = metricsSection.createDiv({ cls: "mind-trace-rating-comparison-grid" });
-  for (const metric of report.metrics) {
-    const card = metricGrid.createEl("section", { cls: `mind-trace-rating-comparison-card mind-trace-rating-comparison-${metric.key} mind-trace-weekly-metric-card` });
-    const cardHeading = card.createDiv({ cls: "mind-trace-rating-card-heading" });
-    cardHeading.createDiv({ cls: "mind-trace-rating-card-title", text: metric.label });
-    cardHeading.createSpan({ cls: `mind-trace-rating-difference ${weeklyMetricDeltaClass(metric)}`, text: metric.delta === "—" ? "暂无对照" : `较上周 ${metric.delta}` });
-    const value = card.createDiv({ cls: "mind-trace-weekly-metric-value" });
-    value.createEl("output", { text: metric.current });
-    value.createSpan({ text: metric.current === "—" ? "" : "/ 5" });
-    renderWeeklyMetricScale(card, metric);
-  }
-  renderWeeklyEventCenter(shell, report, options);
-  const analysisGrid = shell.createDiv({ cls: "mind-trace-weekly-analysis-grid" });
-  for (const [title, label, items, mark] of [["发生的变化", "从这一周看见", report.changes, "变化"], ["可能的原因", "保留推测的边界", report.possibleCauses, "线索"]]) {
-    const card = analysisGrid.createEl("section", { cls: "mind-trace-editor-card mind-trace-weekly-analysis-card" });
-    const cardHeading = card.createDiv({ cls: "mind-trace-card-heading" });
-    cardHeading.createDiv({ cls: "mind-trace-card-title", text: title });
-    cardHeading.createSpan({ text: label });
-    renderWeeklyEvidenceRows(card, items, mark, options.onOpenEvidenceDate ?? null);
-  }
-  const emotion = shell.createEl("section", { cls: "mind-trace-editor-card mind-trace-weekly-emotion-card" });
-  const emotionHeading = emotion.createDiv({ cls: "mind-trace-card-heading" });
-  emotionHeading.createDiv({ cls: "mind-trace-card-title", text: "AI 对这一周的情绪假设" });
-  emotionHeading.createSpan({ text: "双重读法" });
-  emotion.createEl("p", { cls: "mind-trace-weekly-emotion-note", text: "这是根据文字线索的假设性解读，不是心理或医学诊断。" });
-  const emotionGrid = emotion.createDiv({ cls: "mind-trace-weekly-emotion-grid" });
-  const primary = emotionGrid.createDiv({ cls: "mind-trace-weekly-emotion-primary" });
-  primary.createSpan({ text: "主要假设" });
-  primary.createDiv({ cls: "mind-trace-saved-copy", text: report.emotion.hypothesis });
-  const alternative = emotionGrid.createDiv({ cls: "mind-trace-weekly-emotion-alternative" });
-  alternative.createSpan({ text: "另一种可能" });
-  alternative.createDiv({ cls: "mind-trace-saved-copy", text: report.emotion.alternative });
-  const clues = emotion.createDiv({ cls: "mind-trace-weekly-clues" });
-  clues.createSpan({ text: "文字线索" });
-  const clueList = clues.createEl("ul");
-  for (const clue of report.emotion.clues) {
-    clueList.createEl("li", { text: clue });
-  }
-  const themesSection = shell.createEl("section", { cls: "mind-trace-facets-section mind-trace-weekly-themes" });
-  const themesHeading = themesSection.createDiv({ cls: "mind-trace-card-heading" });
-  themesHeading.createDiv({ cls: "mind-trace-card-title", text: "反复出现的主题" });
-  themesHeading.createSpan({ text: "一周切片" });
-  const themesGrid = themesSection.createDiv({ cls: "mind-trace-facets-grid" });
-  for (const theme of report.themes) {
-    const card = themesGrid.createDiv({ cls: "mind-trace-facet-card" });
-    const themeHeader = card.createDiv({ cls: "mind-trace-facet-header" });
-    themeHeader.createSpan({ cls: "mind-trace-facet-kind", text: "周内主题" });
-    card.createDiv({ cls: "mind-trace-facet-category", text: theme.name });
-    card.createDiv({ cls: "mind-trace-facet-divider", attr: { "aria-hidden": "true" } });
-    card.createDiv({ cls: "mind-trace-saved-copy mind-trace-facet-summary", text: theme.observation });
-  }
-  const closing = shell.createDiv({ cls: "mind-trace-reflection-grid mind-trace-weekly-closing" });
-  const actionSection = closing.createEl("section", { cls: "mind-trace-editor-card mind-trace-action-card" });
-  const actionHeading = actionSection.createDiv({ cls: "mind-trace-card-heading" });
-  actionHeading.createDiv({ cls: "mind-trace-card-title", text: "下周最小的一步" });
-  actionHeading.createSpan({ text: "只做这一小步" });
-  const actionBody = actionSection.createDiv({ cls: "mind-trace-action-body" });
-  actionBody.createDiv({ cls: "mind-trace-saved-copy mind-trace-weekly-action", text: report.nextStep.action });
-  actionBody.createEl("p", { cls: "mind-trace-weekly-action-reason", text: report.nextStep.reason });
-  const questionSection = closing.createEl("section", { cls: "mind-trace-editor-card mind-trace-question-card" });
-  const questionHeading = questionSection.createDiv({ cls: "mind-trace-card-heading" });
-  questionHeading.createDiv({ cls: "mind-trace-card-title", text: "留给自己的问题" });
-  questionHeading.createSpan({ text: "不急着回答" });
-  const questionBody = questionSection.createDiv({ cls: "mind-trace-question-body" });
-  questionBody.createSpan({ cls: "mind-trace-question-mark", text: "？", attr: { "aria-hidden": "true" } });
-  questionBody.createDiv({ cls: "mind-trace-saved-copy mind-trace-compact-editor", text: report.selfQuestion });
-  if (report.truncated) {
-    shell.createEl("p", { cls: "mind-trace-weekly-truncated", text: "本周日记较长，AI 分析使用了截取后的摘录。" });
-  }
-}
-function renderSavedMonthlyReport(container, report, options: any = {}) {
-  if (report.reportVersion === 4) return renderSavedV4Report(container, report, options);
-  container.empty();
-  container.addClass("mind-trace-view", "mind-trace-saved-monthly-report", "mind-trace-saved-weekly-report");
-  const shell = container.createDiv({
-    cls: `mind-trace-journal-shell mind-trace-saved-shell mind-trace-weekly-shell mind-trace-monthly-shell${options.animate ? " is-entering" : ""}`,
-    attr: { "aria-busy": options.busy === true ? "true" : "false" }
-  });
-  const header = shell.createEl("header", { cls: "mind-trace-saved-header mind-trace-weekly-header mind-trace-monthly-header" });
-  header.createDiv({ cls: "mind-trace-eyebrow", text: `心迹月报 · ${report.periodStatus === "partial" ? "截至今天" : "已生成"}` });
-  header.createEl("h1", { cls: "mind-trace-journal-title", text: `${report.periodStart} — ${report.periodEnd}` });
-  header.createEl("p", { text: `${report.sourceDays} 个记录日 · ${report.sourceSessions} 篇记录 · ${report.activeWeeks} 份已生成周报 · ${weeklyGeneratedAtText(report.generatedAt)}` });
-  const actions = header.createDiv({ cls: "mind-trace-saved-header-actions" });
-  if (options.onRegenerate !== void 0) {
-    const regenerate = actions.createEl("button", { cls: "mind-trace-export-pdf mind-trace-report-regenerate", text: options.busy ? "正在生成…" : "重新生成", attr: { type: "button" } });
-    regenerate.disabled = options.busy === true;
-    regenerate.addEventListener("click", options.onRegenerate);
-  }
-  if (options.onEditSource !== void 0) {
-    const edit = actions.createEl("button", { cls: "mind-trace-edit-source", text: "编辑 Markdown", attr: { type: "button" } });
-    edit.disabled = options.busy === true;
-    edit.addEventListener("click", options.onEditSource);
-  }
-  if (options.onDelete !== void 0) {
-    const deleteFile = actions.createEl("button", { cls: "mind-trace-delete-file", text: "删除", attr: { type: "button", "aria-label": "删除这篇心迹月报" } });
-    deleteFile.disabled = options.deleteDisabled === true;
-    deleteFile.addEventListener("click", options.onDelete);
-  }
-  if (options.busy === true) {
-    const status = shell.createDiv({ cls: "mind-trace-report-inline-status", attr: { role: "status", "aria-live": "polite", "aria-atomic": "true" } });
-    attachLlmActivityStatus(status, options.llmActivitySource, "正在根据当前日记重新整理这个月…");
-  }
-  if (typeof options.error === "string" && options.error.length > 0) {
-    shell.createDiv({ cls: "mind-trace-report-inline-error", text: options.error, attr: { role: "alert" } });
-  }
-  const fold = shell.createEl("section", { cls: "mind-trace-editor-card mind-trace-weekly-fold mind-trace-monthly-overview" });
-  const ledger = fold.createDiv({ cls: "mind-trace-weekly-ledger" });
-  ledger.createDiv({ cls: "mind-trace-section-kicker", text: report.periodStatus === "partial" ? "本月预览 · 截至今天" : "整月账页" });
-  ledger.createEl("time", { text: `${report.periodStart.slice(5).replace("-", ".")}\n—\n${report.periodEnd.slice(5).replace("-", ".")}` });
-  const ledgerStats = ledger.createDiv({ cls: "mind-trace-weekly-ledger-stats" });
-  for (const [label, value] of [["记录日", String(report.sourceDays)], ["总篇数", String(report.sourceSessions)], ["已生成周报", String(report.activeWeeks)]]) {
-    const item = ledgerStats.createDiv();
-    item.createSpan({ text: label });
-    item.createEl("strong", { text: value });
-  }
-  const foldBody = fold.createDiv({ cls: "mind-trace-weekly-fold-body" });
-  foldBody.createDiv({ cls: "mind-trace-diary-kicker", text: "本月概览 · 已归档" });
-  foldBody.createDiv({ cls: "mind-trace-card-title mind-trace-diary-title", text: "这个月的正文" });
-  foldBody.createDiv({ cls: "mind-trace-saved-copy mind-trace-weekly-summary", text: report.summary });
-  const monthlyIndex = foldBody.createDiv({ cls: "mind-trace-weekly-overview-index", attr: { role: "list", "aria-label": "本月回顾索引" } });
-  monthlyIndex.createSpan({ text: `${Array.isArray(report.changes) ? report.changes.length : 0} 条变化` });
-  monthlyIndex.createSpan({ text: `${Array.isArray(report.themes) ? report.themes.length : 0} 个主题` });
-  monthlyIndex.createSpan({ text: `${Number(report.activeWeeks) || 0} 份已生成周报` });
-  const metricsSection = shell.createEl("section", { cls: "mind-trace-rating-comparison mind-trace-weekly-metrics mind-trace-monthly-metrics" });
-  const metricsHeading = metricsSection.createDiv({ cls: "mind-trace-rating-comparison-heading" });
-  const metricsCopy = metricsHeading.createDiv();
-  metricsCopy.createDiv({ cls: "mind-trace-section-kicker", text: `状态对照 · ${report.periodStatus === "partial" ? "上月同期" : "上月"}` });
-  metricsCopy.createDiv({ cls: "mind-trace-rating-comparison-title", text: "一个月，状态如何移动", attr: { role: "heading", "aria-level": "2" } });
-  metricsCopy.createEl("p", { text: `本月值来自日记自评平均；变化量用${report.periodStatus === "partial" ? "上月同期" : "上月"}作对照。` });
-  const metricGrid = metricsSection.createDiv({ cls: "mind-trace-rating-comparison-grid" });
-  for (const metric of report.metrics) {
-    const card = metricGrid.createEl("section", { cls: `mind-trace-rating-comparison-card mind-trace-rating-comparison-${metric.key} mind-trace-weekly-metric-card` });
-    const cardHeading = card.createDiv({ cls: "mind-trace-rating-card-heading" });
-    cardHeading.createDiv({ cls: "mind-trace-rating-card-title", text: metric.label });
-    cardHeading.createSpan({ cls: `mind-trace-rating-difference ${weeklyMetricDeltaClass(metric)}`, text: metric.delta === "—" ? "暂无对照" : `较${report.periodStatus === "partial" ? "上月同期" : "上月"} ${metric.delta}` });
-    const value = card.createDiv({ cls: "mind-trace-weekly-metric-value" });
-    value.createEl("output", { text: metric.current });
-    value.createSpan({ text: metric.current === "—" ? "" : "/ 5" });
-    renderWeeklyMetricScale(card, metric);
-  }
-  const rhythm = shell.createEl("section", { cls: "mind-trace-editor-card mind-trace-monthly-rhythm" });
-  const rhythmHeading = rhythm.createDiv({ cls: "mind-trace-card-heading" });
-  rhythmHeading.createDiv({ cls: "mind-trace-card-title", text: "月内节奏" });
-  rhythmHeading.createSpan({ text: "自然周轴" });
-  const axis = rhythm.createDiv({ cls: "mind-trace-monthly-rhythm-axis", attr: { role: "list", "aria-label": "月度节律轴" } });
-  for (const week of report.weekStats ?? []) {
-    const item = axis.createDiv({ cls: "mind-trace-monthly-rhythm-week", attr: { role: "listitem" } });
-    item.createDiv({ cls: "mind-trace-monthly-rhythm-label", text: `${week.startLabel ?? week.start?.slice(5) ?? ""}–${week.endLabel ?? week.end?.slice(5) ?? ""}` });
-    const bars = item.createDiv({ cls: "mind-trace-monthly-rhythm-bars" });
-    for (const [key, label] of [["mood", "心"], ["energy", "精"], ["stress", "压"]]) {
-      const value = week[key];
-      const bar = bars.createDiv({ cls: `mind-trace-monthly-rhythm-bar is-${key}`, attr: { title: `${label} ${value === null ? "无数据" : value.toFixed(1)}` } });
-      bar.setCssProps({ "--mind-trace-rhythm-value": value === null ? "0" : String(value) });
+
+    if (report.sideNotes.length > 0) {
+      const notesHost = shell.createEl("section", { cls: "mind-trace-weekly-story-appendix mind-trace-period-notes", attr: { "aria-label": "本周侧记" } });
+      chapterLink(nav, "本周侧记", notesHost);
+      if (report.contentDesign === 2) shell.insertBefore(notesHost, handoff.parentElement ? handoff : shell.querySelector(".mind-trace-weekly-story-closing"));
+      const notes = notesHost.createEl("section");
+      notes.createEl("h2", { text: "本周侧记" });
+      for (const note of report.sideNotes) {
+        const row = notes.createDiv({ cls: "mind-trace-weekly-story-side-note" });
+        renderRecordDate(row, note.date, report, options, "mind-trace-weekly-story-date-link");
+        const copy = row.createDiv({ cls: "mind-trace-weekly-story-side-note-copy" });
+        copy.createEl("p", { text: note.text });
+        if (note.quote) copy.createEl("blockquote", { text: `“${note.quote}”` });
+        evidence(copy, { evidenceDates: evidenceDays(note).filter(date => date !== note.date) });
+      }
     }
-    item.createDiv({ cls: "mind-trace-monthly-rhythm-meta", text: `${week.days} 天 · ${week.sessions} 篇` });
+
+  if (!handoff.hidden && report.contentDesign === 2) chapterLink(nav, "带到下周", handoff);
+  if (nav.childElementCount < 2) contents.remove();
+  const stats = shell.createEl("details", { cls: "mind-trace-period-details" });
+  stats.createEl("summary", { text: "本周状态 · 心情、精力与压力" });
+  stats.append(metrics);
+  if (report.contentDesign === 2) {
+    const groups = handoffGroups(report.timeHandoff);
+    if (groups.length) {
+      const details = shell.createEl("details", { cls: "mind-trace-period-details" });
+      details.createEl("summary", { text: "时间交接" });
+      for (const { label, items } of groups) {
+        details.createEl("h3", { text: label });
+        for (const item of items) {
+          const row = details.createDiv({ cls: "mind-trace-weekly-story-handoff-item" });
+          row.createEl("p", { text: item.text });
+          evidence(row, item);
+        }
+      }
+    }
   }
-  renderWeeklyEventCenter(shell, report, { ...options, reportType: "monthly", scope: "本月", eventLimit: options.monthlyGraphEventLimit ?? 100 });
-  const analysisGrid = shell.createDiv({ cls: "mind-trace-weekly-analysis-grid mind-trace-monthly-analysis-grid" });
-  for (const [title, label, items, mark] of [["发生的变化", "从这个月看见", report.changes, "变化"], ["可能的原因", "保留推测的边界", report.possibleCauses, "线索"]]) {
-    const card = analysisGrid.createEl("section", { cls: "mind-trace-editor-card mind-trace-weekly-analysis-card" });
-    const cardHeading = card.createDiv({ cls: "mind-trace-card-heading" });
-    cardHeading.createDiv({ cls: "mind-trace-card-title", text: title });
-    cardHeading.createSpan({ text: label });
-    renderWeeklyEvidenceRows(card, items, mark, options.onOpenEvidenceDate ?? null);
+
+  if (report.preferencesSnapshot?.showAppendix) {
+    const appendix = shell.createEl("section", { cls: "mind-trace-weekly-story-appendix", attr: { "aria-label": "本周侧记与来源" } });
+    const sources = appendix.createEl("details", { cls: "mind-trace-weekly-story-sources" });
+    const appendixSummary = sources.createEl("summary");
+    appendIcon(appendixSummary, "archive");
+    const sourceLabel = appendixSummary.createDiv({ cls: "mind-trace-weekly-story-sources-label" });
+    sourceLabel.createSpan({ text: "事件图谱与完整证据" });
+    sourceLabel.createEl("small", { text: `${report.coverage.sourceDays} 个记录日 · 查看事件关联与原始记录` });
+    const disclosure = appendixSummary.createSpan({ cls: "mind-trace-weekly-story-sources-disclosure", attr: { "aria-hidden": "true" } });
+    appendIcon(disclosure, "chevron-down");
+    const eventHost = sources.createDiv({ cls: "mind-trace-weekly-story-event-host" });
+    renderWeeklyEventCenter(eventHost, report, { ...options, reportType: "weekly", scope: "本周", eventLimit: options.weeklyEventLimit ?? 20 });
+    sources.addEventListener("toggle", () => {
+      if (sources.open) options.onAppendixOpen?.();
+    });
+    const narrativeCoverage = Number.isFinite(report.coverage.availableEventCount) && report.coverage.availableEventCount > 0
+      ? `正文与侧记引用 ${report.coverage.narrativeEventCount} / ${report.coverage.availableEventCount} 条结构化事件；`
+      : "";
+    sources.createEl("p", { cls: "mind-trace-weekly-story-coverage", text: `数据覆盖 ${report.coverage.sourceDays} 天日记；${narrativeCoverage}周末落点固定为 ${report.coverage.lastRecordDate}。` });
   }
-  const emotion = shell.createEl("section", { cls: "mind-trace-editor-card mind-trace-weekly-emotion-card" });
-  const emotionHeading = emotion.createDiv({ cls: "mind-trace-card-heading" });
-  emotionHeading.createDiv({ cls: "mind-trace-card-title", text: "AI 对这个月的情绪假设" });
-  emotionHeading.createSpan({ text: "双重读法" });
-  emotion.createEl("p", { cls: "mind-trace-weekly-emotion-note", text: "这是根据文字线索的假设性解读，不是心理或医学诊断。" });
-  const emotionGrid = emotion.createDiv({ cls: "mind-trace-weekly-emotion-grid" });
-  const primary = emotionGrid.createDiv({ cls: "mind-trace-weekly-emotion-primary" });
-  primary.createSpan({ text: "主要假设" });
-  primary.createDiv({ cls: "mind-trace-saved-copy", text: report.emotion.hypothesis });
-  const alternative = emotionGrid.createDiv({ cls: "mind-trace-weekly-emotion-alternative" });
-  alternative.createSpan({ text: "另一种可能" });
-  alternative.createDiv({ cls: "mind-trace-saved-copy", text: report.emotion.alternative });
-  const clues = emotion.createDiv({ cls: "mind-trace-weekly-clues" });
-  clues.createSpan({ text: "文字线索" });
-  const clueList = clues.createEl("ul");
-  for (const clue of report.emotion.clues) clueList.createEl("li", { text: clue });
-  const themesSection = shell.createEl("section", { cls: "mind-trace-facets-section mind-trace-weekly-themes" });
-  const themesHeading = themesSection.createDiv({ cls: "mind-trace-card-heading" });
-  themesHeading.createDiv({ cls: "mind-trace-card-title", text: "反复出现的主题" });
-  themesHeading.createSpan({ text: "月内切片" });
-  const themesGrid = themesSection.createDiv({ cls: "mind-trace-facets-grid" });
-  for (const theme of report.themes) {
-    const card = themesGrid.createDiv({ cls: "mind-trace-facet-card" });
-    const themeHeader = card.createDiv({ cls: "mind-trace-facet-header" });
-    themeHeader.createSpan({ cls: "mind-trace-facet-kind", text: "月内主题" });
-    card.createDiv({ cls: "mind-trace-facet-category", text: theme.name });
-    card.createDiv({ cls: "mind-trace-facet-divider", attr: { "aria-hidden": "true" } });
-    card.createDiv({ cls: "mind-trace-saved-copy mind-trace-facet-summary", text: theme.observation });
-  }
-  const closing = shell.createDiv({ cls: "mind-trace-reflection-grid mind-trace-weekly-closing" });
-  const actionSection = closing.createEl("section", { cls: "mind-trace-editor-card mind-trace-action-card" });
-  const actionHeading = actionSection.createDiv({ cls: "mind-trace-card-heading" });
-  actionHeading.createDiv({ cls: "mind-trace-card-title", text: "下月最小的一步" });
-  actionHeading.createSpan({ text: "只做这一小步" });
-  const actionBody = actionSection.createDiv({ cls: "mind-trace-action-body" });
-  actionBody.createDiv({ cls: "mind-trace-saved-copy mind-trace-weekly-action", text: report.nextStep.action });
-  actionBody.createEl("p", { cls: "mind-trace-weekly-action-reason", text: report.nextStep.reason });
-  const questionSection = closing.createEl("section", { cls: "mind-trace-editor-card mind-trace-question-card" });
-  const questionHeading = questionSection.createDiv({ cls: "mind-trace-card-heading" });
-  questionHeading.createDiv({ cls: "mind-trace-card-title", text: "留给自己的问题" });
-  questionHeading.createSpan({ text: "不急着回答" });
-  const questionBody = questionSection.createDiv({ cls: "mind-trace-question-body" });
-  questionBody.createSpan({ cls: "mind-trace-question-mark", text: "？", attr: { "aria-hidden": "true" } });
-  questionBody.createDiv({ cls: "mind-trace-saved-copy mind-trace-compact-editor", text: report.selfQuestion });
-  if (report.truncated) shell.createEl("p", { cls: "mind-trace-weekly-truncated", text: "本月日记较长，AI 分析使用了截取后的摘录。" });
+  if (report.truncated) shell.createEl("p", { cls: "mind-trace-weekly-truncated", text: "本周日记较长，AI 整理使用了截取后的事实摘录。" });
+}
+
+function renderSavedWeeklyReport(container, report, options: any = {}) {
+  return renderSavedWeeklyNarrative(container, report, options);
 }
 var SavedWeeklyReportView = class extends obsidian.TextFileView {
   declare plugin: any;
   constructor(leaf, plugin) {
     super(leaf);
+    watchPaneToolbar(this);
     this.plugin = plugin;
   }
   get ownerWindow() {
@@ -1795,7 +2574,7 @@ var SavedWeeklyReportView = class extends obsidian.TextFileView {
     return WEEKLY_REPORT_VIEW_TYPE;
   }
   getDisplayText() {
-    return this.file?.basename ?? "心迹周报";
+    return this.file?.basename ?? "心迹周记";
   }
   getIcon() {
     return "chart-no-axes-combined";
@@ -1809,8 +2588,10 @@ var SavedWeeklyReportView = class extends obsidian.TextFileView {
       this.clear();
       this.eventSource = null;
       this.eventSourceKey = "";
+      this.backfillBusy = false;
       this.eventError = "";
       this.eventLoadToken += 1;
+      this.eventLoading = false;
       this.backfillMessage = "";
     }
     this.render(!clear);
@@ -1818,10 +2599,17 @@ var SavedWeeklyReportView = class extends obsidian.TextFileView {
   clear() {
     this.contentEl.empty();
   }
+  markDeliveryRead(explicitOpen = false) {
+    const report = this.currentReport;
+    if (!report || !this.file || !this.plugin.isPrivacyUnlocked() || (!explicitOpen && this.app.workspace.getActiveViewOfType(SavedWeeklyReportView) !== this)) return;
+    void this.plugin.reportDelivery?.markRead(report.reportType === "monthly" ? "monthly" : "weekly", report.periodStart, this.file.path, report.generatedAt).catch(() => {});
+  }
   render(preserveContext = false) {
+    this.currentReport = null;
+    this.eventCenterEl = null;
     const context = preserveContext ? captureMindTraceContext(this.contentEl) : null;
     this.contentEl.empty();
-    this.contentEl.addClass("mind-trace-view", "mind-trace-saved-file-view", "mind-trace-report-file-view");
+    this.contentEl.addClass("mind-trace-surface", "mind-trace-view", "mind-trace-saved-file-view", "mind-trace-report-file-view");
     if (renderPrivacyGate(this.contentEl, this.plugin)) {
       return;
     }
@@ -1830,26 +2618,35 @@ var SavedWeeklyReportView = class extends obsidian.TextFileView {
       const frontmatter = parseFrontmatter(this.data, "心迹报告");
       const report = parseSavedReport(this.data, frontmatter);
       this.currentReport = report;
+
       const periodKey = `${report.reportType ?? "weekly"}--${report.periodStart}--${report.periodEnd}`;
       if (this.eventSourceKey !== periodKey) {
         this.eventSourceKey = periodKey;
+        this.backfillBusy = false;
+        this.backfillMessage = "";
         this.eventSource = null;
         this.eventError = "";
         this.graphState = { activeEvent: null, activeEntity: null, scale: 1, x: 0, y: 0 };
         this.ledgerOpen = false;
         this.graphExpanded = false;
       }
+      const reportMtime = this.file?.stat.mtime;
       const renderOptions = {
+        onInquiry: item => openReportInquiry(this.plugin, { ...item, reportMtime }),
         animate: !this.hasRendered,
         busy: this.busy,
         error: this.inlineError,
+        isCurrent: () => this.currentReport === report && this.plugin.isPrivacyUnlocked() && this.contentEl.contains(rendered),
+        verify: item => report.reportType === "monthly" && (item.prior || item.evidenceRefs)
+          ? verifyMonthSource(this.app, item) : verifyDiscovery(this.app, item),
+        eventSourceProvider: () => this.eventSource,
         ...this.eventRenderOptions(report),
-        onRegenerate: () => this.beginReportRegeneration(report),
+        onRegenerate: () => this.plugin.openReportRegeneration(this.file?.path),
         onEditSource: () => {
           void this.openMarkdownSource();
         },
         onDelete: () => {
-          confirmMindTraceFileDeletion(this, report.reportType === "monthly" ? "月报" : "周报");
+          confirmMindTraceFileDeletion(this, report.reportType === "monthly" ? "月记" : "周记");
         },
         deleteDisabled: this.busy || this.backfillBusy,
         onOpenEvidenceDate: (date) => {
@@ -1860,6 +2657,27 @@ var SavedWeeklyReportView = class extends obsidian.TextFileView {
         },
         onBackfillEvents: () => {
           void this.beginEventBackfill(report);
+        },
+        reportPath: this.file?.path ?? "",
+        echoFeedback: (this.plugin.echoFeedback ?? []).filter((entry) => entry.reportPath === (this.file?.path ?? "")),
+        onEchoFeedback: (key, feedback) => {
+          this.plugin.recordEchoFeedback(this.file?.path ?? "", key, feedback);
+          this.render(true);
+        },
+        onAdoptSuggestion: (key, text) => {
+          this.plugin.adoptSuggestion(this.file?.path ?? "", key, text);
+          this.render(true);
+        },
+        reviewFeedbackProvider: (kind, id) => this.plugin.reviewFeedbackFor(kind, id),
+        reviewEvidenceProvider: (id) => this.plugin.reviewEvidenceFor(id),
+        onReviewFeedback: async (kind, id, value) => {
+          await this.plugin.recordReviewFeedback(kind, id, value);
+          this.render(true);
+        },
+        narrativeFeedbackProvider: (kind, id) => this.plugin.narrativeFeedbackFor(kind, id),
+        onNarrativeFeedback: async (kind, id, value) => {
+          await this.plugin.recordNarrativeFeedback(kind, id, value);
+          this.render(true);
         }
       };
       if (report.reportType === "monthly") {
@@ -1867,7 +2685,23 @@ var SavedWeeklyReportView = class extends obsidian.TextFileView {
       } else {
         renderSavedWeeklyReport(rendered, report, renderOptions);
       }
+      appendPeriodScores(rendered, report);
+      const story = rendered.querySelector<HTMLElement>(".mind-trace-report-story, .mind-trace-weekly-story-story");
+      if (story) {
+        const slot = story.createDiv({ cls: "mt-thread-slot" });
+        void mountPeriodConnection(this, slot, report.periodStart, report.periodEnd, { monthly: report.reportType === "monthly", report });
+      }
+      const personalNotes = personalReportNotes(this.data);
+      if (personalNotes) {
+        const notes = rendered.createDiv({ cls: "mind-trace-personal-report-notes" });
+        notes.createEl("h2", { text: "我的补记" });
+        notes.createEl("p", { text: personalNotes.replace(/^## 我的补记\s*\n/, "") });
+      }
+      installReaderBar(rendered, this.plugin, rendered.querySelector(".mind-trace-saved-header-actions, .mind-trace-weekly-story-header-actions"), {
+        kind: report.reportType === "monthly" ? "月记" : "周记", partial: report.periodStatus === "partial"
+      });
       this.hasRendered = true;
+      this.markDeliveryRead();
       if (!this.eventLoading && this.eventSource === null && this.eventError.length === 0) {
         void this.loadEventSource(report);
       }
@@ -1897,6 +2731,9 @@ var SavedWeeklyReportView = class extends obsidian.TextFileView {
       ledgerOpen: this.ledgerOpen,
       graphExpanded: this.graphExpanded,
       existingSection,
+      onRetryEvents: () => {
+        if (report === this.currentReport && !this.backfillBusy && this.plugin.isPrivacyUnlocked()) return this.loadEventSource(report, true);
+      },
       onEventCenter: (section) => {
         this.eventCenterEl = section;
       },
@@ -1912,6 +2749,9 @@ var SavedWeeklyReportView = class extends obsidian.TextFileView {
           this.ownerWindow.requestAnimationFrame(() => this.refreshEventCenter(report));
         }
       },
+      onAppendixOpen: () => {
+        this.ownerWindow.requestAnimationFrame(() => this.refreshEventCenter(report));
+      },
       onOpenEvent: (record) => {
         void this.plugin.openJournalSession(record.filePath, record.sessionIndex);
       },
@@ -1924,22 +2764,9 @@ var SavedWeeklyReportView = class extends obsidian.TextFileView {
     };
   }
   refreshEventCenter(report = this.currentReport) {
-    if (report === null || this.eventCenterEl === null || !this.eventCenterEl.isConnected || this.eventCenterEl.parentElement === null) {
-      this.render(true);
-      return;
-    }
+    if (report === null || this.eventCenterEl === null || !this.eventCenterEl.isConnected || this.eventCenterEl.parentElement === null) return;
     const context = captureMindTraceContext(this.contentEl);
-    try {
-      renderWeeklyEventCenter(this.eventCenterEl.parentElement, report, this.eventRenderOptions(report, this.eventCenterEl));
-    } catch (error) {
-      const host = this.eventCenterEl.parentElement;
-      this.eventCenterEl = null;
-      host.empty();
-      const fallback = host.createEl("section", { cls: "mind-trace-event-section mind-trace-weekly-event-center" });
-      this.eventCenterEl = fallback;
-      fallback.createDiv({ cls: "mind-trace-event-empty-title", text: "事件图谱暂时无法显示" });
-      fallback.createEl("p", { text: `报告正文和统计不受影响。图谱错误：${errorMessage(error)}` });
-    }
+    renderWeeklyEventCenter(this.eventCenterEl.parentElement, report, this.eventRenderOptions(report, this.eventCenterEl));
     restoreMindTraceContext(this.contentEl, context);
   }
   async loadEventSource(report, force = false) {
@@ -1976,8 +2803,9 @@ var SavedWeeklyReportView = class extends obsidian.TextFileView {
     this.eventLoading = false;
     this.eventSource = null;
     this.eventError = "";
-    if (!this.backfillBusy && !this.busy) {
-      this.refreshEventCenter();
+    if (!this.backfillBusy && !this.busy && this.currentReport) {
+      // Recheck cross-period links as well as this period’s event ledger.
+      this.render(true);
     }
   }
   clearEventState() {
@@ -1988,61 +2816,77 @@ var SavedWeeklyReportView = class extends obsidian.TextFileView {
     this.backfillBusy = false;
     this.backfillMessage = "";
   }
+  // The same report can be rendered again while an operation is running.
+  // Identify the destination by file and period, never by the active tab.
+  private graphTask() {
+    const file = this.file;
+    const key = this.eventSourceKey;
+    const current = () => file && this.file === file && this.currentReport && key === this.eventSourceKey &&
+      this.plugin.isPrivacyUnlocked() && !this.plugin.unloading;
+    const finish = (source?: any) => {
+      if (!current()) return;
+      if (source) {
+        this.eventSource = source;
+        this.eventError = "";
+      }
+      this.backfillBusy = false;
+      this.backfillMessage = "";
+      this.refreshEventCenter();
+    };
+    return {
+      current,
+      options: {
+        generationTarget: () => current() ? this.eventCenterEl?.querySelector(".mt-task-slot") : null,
+        onSuccess: finish,
+        onError: async () => {
+          if (!current()) return;
+          finish();
+          await this.loadEventSource(this.currentReport, true);
+        },
+        onCancel: () => finish(),
+        onViewResult: async () => {
+          if (!file || !this.plugin.isPrivacyUnlocked()) return;
+          if (!current() || this.leaf.view !== this) { await this.plugin.openWeeklyReportFile(file.path); return; }
+          await this.app.workspace.revealLeaf(this.leaf);
+          if (current()) this.eventCenterEl?.scrollIntoView({ block: "start" });
+        }
+      }
+    };
+  }
   async beginEventBackfill(report) {
-    const candidates = this.eventSource?.eventCalibrationSessions ?? [];
+    const candidates = this.eventSource?.eventMissingSessions ?? this.eventSource?.eventCalibrationSessions ?? [];
     if (candidates.length === 0 || this.backfillBusy || this.eventSource === null) {
       return;
     }
     const providerLabel = PROVIDER_LABELS[this.plugin.settings.activeProvider] ?? this.plugin.settings.activeProvider;
     const monthly = report.reportType === "monthly";
     const scope = monthly ? "本月" : "本周";
+    const task = this.graphTask();
     openMindTraceOperation(this.app, this.plugin, {
-      eyebrow: `心迹${monthly ? "月报" : "周报"} · 图谱整理`,
-      title: `校准${scope}图谱事件？`,
-      description: `将把 ${candidates.length} 篇记录的日记正文、切片和已有事件发送给 ${providerLabel}，统一进展、体验/方向线索、实体与关系；不会发送原始问答。`,
+      ...task.options,
+      runningHeading: `正在补全${scope}事件`, errorTitle: "事件补全未完成",
+      eyebrow: `心迹${monthly ? "月记" : "周记"} · 事件补全`,
+      title: `补全${scope}图谱事件？`,
+      description: `将只把 ${candidates.length} 篇缺少事件记录的日记正文和切片发送给 ${providerLabel}；已有事件不会重新抽取或改写。`,
       confirmLabel: "开始整理",
-      stages: [`收集${scope}事件`, "校准图谱事件", "逐篇写回日记", "重新读取事件", "生成并更新图谱"],
+      stages: [`收集${scope}事件`, "补全缺失事件", "逐篇写回日记", "重新读取事件", "生成并更新图谱"],
       run: async (update, { signal }) => {
+        if (!task.current()) throw new Error("当前回顾已切换，请打开原回顾后再试。");
         this.backfillBusy = true;
-        this.backfillMessage = `正在后台用${monthly ? "自然周片段" : "整周上下文"}整理 ${candidates.length} 篇记录。`;
-        this.refreshEventCenter(report);
+        this.backfillMessage = `正在后台用${monthly ? "自然周片段" : "分批上下文"}补全 ${candidates.length} 篇缺少事件的记录。`;
+        this.refreshEventCenter();
         update({ stage: 1, total: 5, title: `收集${scope}事件`, detail: "正在读取最新日记，避免覆盖任务期间发生的修改。" });
         const period = { type: monthly ? "monthly" : "weekly", start: report.periodStart, end: report.periodEnd, status: report.periodStatus ?? "complete" };
         const repository = monthly ? this.plugin.monthlyReportRepository : this.plugin.weeklyReportRepository;
         const latestSource = await repository.collect(period);
         const calibrated = monthly ? await this.plugin.calibrateMonthlyEvents(latestSource, update, void 0, signal) : await this.plugin.calibrateWeeklyEvents(latestSource, update, void 0, signal);
         update({ stage: 5, total: 5, title: "生成并更新图谱", detail: "正在构建新的图谱布局并恢复当前浏览位置。" });
-        this.eventSource = calibrated;
-        this.eventError = "";
         return calibrated;
       },
-      onSuccess: async () => {
-        this.backfillBusy = false;
-        this.backfillMessage = "";
-        this.refreshEventCenter(report);
-        await new Promise((resolve) => this.ownerWindow.requestAnimationFrame(() => this.ownerWindow.requestAnimationFrame(resolve)));
-      },
-      onError: async () => {
-        this.backfillBusy = false;
-        this.backfillMessage = "";
-        try {
-          const period = { type: monthly ? "monthly" : "weekly", start: report.periodStart, end: report.periodEnd, status: report.periodStatus ?? "complete" };
-          this.eventSource = await (monthly ? this.plugin.monthlyReportRepository : this.plugin.weeklyReportRepository).collect(period);
-          this.eventError = "";
-        } catch (error) {
-          this.eventError = errorMessage(error);
-        }
-        this.refreshEventCenter(report);
-      },
-      onCancel: () => {
-        this.backfillBusy = false;
-        this.backfillMessage = "";
-        this.refreshEventCenter(report);
-      },
-      successTitle: `${scope}图谱已经整理完成`,
-      successDetail: `已校准 ${candidates.length} 篇记录，并根据写回后的事件重新生成图谱。`,
+      successTitle: `${scope}缺失事件已经补全`,
+      successDetail: `已补全 ${candidates.length} 篇记录，并根据写回后的事件重新生成图谱。`,
       successLabel: "查看图谱",
-      backgroundSuccess: `${scope}图谱整理完成`
+      backgroundSuccess: `${scope}缺失事件补全完成`
     });
   }
   async beginInvalidEventRegeneration(report) {
@@ -2053,47 +2897,26 @@ var SavedWeeklyReportView = class extends obsidian.TextFileView {
     const providerLabel = PROVIDER_LABELS[this.plugin.settings.activeProvider] ?? this.plugin.settings.activeProvider;
     const monthly = report.reportType === "monthly";
     const scope = monthly ? "本月" : "本周";
+    const task = this.graphTask();
     openMindTraceOperation(this.app, this.plugin, {
-      eyebrow: `心迹${monthly ? "月报" : "周报"} · 事件修复`,
+      ...task.options,
+      runningHeading: `正在修复${scope}事件`, errorTitle: "事件修复未完成",
+      eyebrow: `心迹${monthly ? "月记" : "周记"} · 事件修复`,
       title: `批量重新生成 ${candidates.length} 篇事件？`,
       description: `将把结构不匹配记录的日记正文与切片发送给 ${providerLabel}${monthly ? "，并按自然周分组抽取" : ""}；已有效的事件只用于统一命名和控制每周数量，不会被改写，也不会发送原始问答。`,
       confirmLabel: "批量重新生成",
       stages: [`收集${scope}异常记录`, monthly ? "按自然周重新抽取" : "重新抽取事件", "校验并逐篇写回", "重新汇总图谱"],
       run: async (update, { signal }) => {
+        if (!task.current()) throw new Error("当前回顾已切换，请打开原回顾后再试。");
         this.backfillBusy = true;
         this.backfillMessage = `正在批量重新生成 ${candidates.length} 篇结构不匹配的事件。`;
-        this.refreshEventCenter(report);
+        this.refreshEventCenter();
         update({ stage: 1, total: 4, title: `收集${scope}异常记录`, detail: "正在读取最新日记，避免覆盖任务期间发生的修改。" });
         const period = { type: monthly ? "monthly" : "weekly", start: report.periodStart, end: report.periodEnd, status: report.periodStatus ?? "complete" };
         const repository = monthly ? this.plugin.monthlyReportRepository : this.plugin.weeklyReportRepository;
         const latestSource = await repository.collect(period);
         const regenerated = await this.plugin.regenerateInvalidEvents(latestSource, update, void 0, signal);
-        this.eventSource = regenerated;
-        this.eventError = "";
         return regenerated;
-      },
-      onSuccess: async () => {
-        this.backfillBusy = false;
-        this.backfillMessage = "";
-        this.refreshEventCenter(report);
-        await new Promise((resolve) => this.ownerWindow.requestAnimationFrame(() => this.ownerWindow.requestAnimationFrame(resolve)));
-      },
-      onError: async () => {
-        this.backfillBusy = false;
-        this.backfillMessage = "";
-        try {
-          const period = { type: monthly ? "monthly" : "weekly", start: report.periodStart, end: report.periodEnd, status: report.periodStatus ?? "complete" };
-          this.eventSource = await (monthly ? this.plugin.monthlyReportRepository : this.plugin.weeklyReportRepository).collect(period);
-          this.eventError = "";
-        } catch (error) {
-          this.eventError = errorMessage(error);
-        }
-        this.refreshEventCenter(report);
-      },
-      onCancel: () => {
-        this.backfillBusy = false;
-        this.backfillMessage = "";
-        this.refreshEventCenter(report);
       },
       successTitle: `${scope}不匹配事件已经重新生成`,
       successDetail: `已重新生成 ${candidates.length} 篇记录，并根据写回后的事件更新图谱。`,
@@ -2101,70 +2924,14 @@ var SavedWeeklyReportView = class extends obsidian.TextFileView {
       backgroundSuccess: `${scope}事件批量重新生成完成`
     });
   }
-  beginReportRegeneration(report) {
-    const monthly = report.reportType === "monthly";
-    const period = { type: monthly ? "monthly" : "weekly", start: report.periodStart, end: report.periodEnd, status: report.periodStatus ?? "complete" };
-    openMindTraceOperation(this.app, this.plugin, {
-      eyebrow: `心迹${monthly ? "月报" : "周报"} · 长任务`,
-      title: `重新整理这份${monthly ? "月报" : "周报"}？`,
-      description: `将重新整理${monthly ? "本月" : "本周"}图谱事件、写回未人工确认的日记事件，并替换现有${monthly ? "月报" : "周报"} Markdown。`,
-      confirmLabel: "重新整理",
-      warning: true,
-      stages: [`读取${monthly ? "本月" : "本周"}记录`, "整理图谱事件", "模型校准事件", "逐篇写回日记", `生成${monthly ? "月报" : "周报"}内容`, `保存${monthly ? "月报" : "周报"}`, "构建图谱数据", `更新${monthly ? "月报" : "周报"}与图谱`],
-      run: async (update, { signal }) => {
-        this.busy = true;
-        this.render(true);
-        const result = monthly ? await this.plugin.generateMonthlyReport(period, true, false, update, signal) : await this.plugin.generateWeeklyReport(period, true, false, update, signal);
-        update({ stage: 8, total: 8, title: `更新${monthly ? "月报" : "周报"}与图谱`, detail: `正在载入新${monthly ? "月报" : "周报"}并恢复当前浏览位置。` });
-        this.data = await this.app.vault.cachedRead(result.file);
-        this.eventSource = result.source;
-        return result;
-      },
-      onSuccess: async () => {
-        this.busy = false;
-        this.inlineError = "";
-        this.render(true);
-        await new Promise((resolve) => this.ownerWindow.requestAnimationFrame(() => this.ownerWindow.requestAnimationFrame(resolve)));
-      },
-      onError: async () => {
-        this.busy = false;
-        try {
-          this.eventSource = await (monthly ? this.plugin.monthlyReportRepository : this.plugin.weeklyReportRepository).collect(period);
-          this.eventError = "";
-        } catch (error) {
-          this.eventError = errorMessage(error);
-        }
-        this.render(true);
-      },
-      onCancel: () => {
-        this.busy = false;
-        this.render(true);
-      },
-      successTitle: `${monthly ? "月报" : "周报"}和图谱已经重新整理`,
-      successDetail: `事件已按${monthly ? "自然周片段" : "整周"}上下文校准，${monthly ? "月报" : "周报"}与图谱均已更新。`,
-      successLabel: `查看新${monthly ? "月报" : "周报"}`,
-      backgroundSuccess: `${monthly ? "月报" : "周报"}和图谱重新整理完成`
-    });
-  }
   renderError(container, message) {
-    const state = container.createDiv({
-      cls: "mind-trace-empty-state mind-trace-saved-error"
-    });
-    state.createDiv({
-      cls: "mind-trace-empty-mark",
-      text: "无法恢复布局"
-    });
-    state.createDiv({ cls: "mind-trace-empty-title", text: message });
-    state.createEl("p", {
-      text: "原始 Markdown 没有被修改，可以切换到源码继续查看和修复。"
-    });
-    const button = state.createEl("button", {
-      text: "编辑原始 Markdown",
-      attr: { type: "button" }
-    });
-    button.addEventListener("click", () => {
-      void this.openMarkdownSource();
-    });
+    container.empty();
+    const file = this.file;
+    fileProblem(container, "这份回顾", message, () => this.openMarkdownSource(), [{
+      text: "从日记重新生成", icon: "refresh-cw", run: () => {
+        if (file && file === this.file && this.plugin.isPrivacyUnlocked()) this.plugin.openReportRegeneration(file.path);
+      }
+    }]);
   }
   async openMarkdownSource() {
     if (this.file === null || !this.plugin.isPrivacyUnlocked()) {
@@ -2173,3 +2940,5 @@ var SavedWeeklyReportView = class extends obsidian.TextFileView {
     await this.plugin.openProtectedMarkdownSource(this.leaf, this.file);
   }
 };
+
+function renderSavedMonthlyReport(container, report, options: any = {}) { return renderSavedMonthlyNarrative(container, report, options); }

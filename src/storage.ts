@@ -1,8 +1,17 @@
+import { AmbiguousJournal, JournalNeedsCheck, filenameDate, journalMetadata } from "./journal-days";
+import { checkJournalEditor, prepareFileVersion } from "./file-versions";
+import { reviseParagraph } from "./paragraph-edit";
+import { asLiteralTranscript, literalTranscriptTitle, supplementTitle, transcriptTitle, writeOriginal } from "./original-journal";
+import { cleanJournalTitle, highlightText, type ReadingChange } from "./journal-reading";
+import { storedHighlights } from "./reading-highlights";
+import { followupMarkdown } from "./journal-followups";
 // src/storage.ts
 import * as obsidian from "obsidian";
-import { EVENT_KIND_LABELS, EVENT_RELATION_LABELS, EVENT_SCHEMA_VERSION, EVENT_STATUS_LABELS, EVENT_TRACE_KIND_LABELS, EVENT_TYPE_LABELS, JOURNAL_SCHEMA_VERSION, validateEvents } from "./conversation";
+import { EVENT_KIND_LABELS, EVENT_RELATION_LABELS, EVENT_SCHEMA_VERSION, EVENT_STATUS_LABELS, EVENT_TRACE_KIND_LABELS, EVENT_TYPE_LABELS, JOURNAL_SCHEMA_VERSION, normalizeDiaryText, validateEvents } from "./conversation";
 import { addLocalDays, localDateString, localTimeString, parseLocalDate } from "./date-utils";
 import { errorMessage } from "./journal-view";
+import { llmCollectionFrontmatterLines, mergeLlmGenerationMetadata, normalizeLlmGenerationMetadata } from "./llm-metadata";
+import { resolveJournalFolder } from "./paths";
 import { parseEventSectionMeta, parseFrontmatter, parseSavedJournal } from "./saved-journal";
 
 export { JournalRepository, eventMarkdownText, inlineMarkdown, parseEventMarkdownText, regeneratedSessionValue, yamlString };
@@ -13,12 +22,13 @@ function frontmatterText(frontmatter) {
   return [
     "---",
     "mind-trace: true",
-    `mind-trace-version: ${frontmatter["mind-trace-version"] ?? 3}`,
+    `mind-trace-version: ${JOURNAL_SCHEMA_VERSION}`,
     `date: ${frontmatter.date}`,
     `mood: [${frontmatter.mood.join(", ")}]`,
     `energy: [${frontmatter.energy.join(", ")}]`,
     `stress: [${frontmatter.stress.join(", ")}]`,
     `themes: [${frontmatter.themes.map(yamlString).join(", ")}]`,
+    ...llmCollectionFrontmatterLines(frontmatter.generations ?? []),
     "---"
   ].join("\n");
 }
@@ -43,7 +53,7 @@ function ratingDifferenceText2(selfScore, aiScore) {
 }
 function ratingComparisonLines(draft) {
   const assessment = draft.aiAssessment;
-  if (assessment === void 0) {
+  if (!assessment) {
     return [];
   }
   const rows = [
@@ -52,6 +62,7 @@ function ratingComparisonLines(draft) {
     ["stress", "压力"]
   ].map(([key, label]) => {
     const selfScore = draft.ratings[key];
+    if (selfScore == null || !assessment[key]) return "";
     const aiScore = assessment[key].score;
     return `| ${label} | ${selfScore}/5 | ${aiScore}/5 | ${ratingDifferenceText2(selfScore, aiScore)} |`;
   });
@@ -60,17 +71,17 @@ function ratingComparisonLines(draft) {
     ["energy", "精力"],
     ["stress", "压力"]
   ].map(
-    ([key, label]) => `> - **${label}**：${inlineMarkdown(assessment[key].reason)}`
+    ([key, label]) => !assessment[key] ? "" : `> - **${label}**：${inlineMarkdown(assessment[key].reason)}`
   );
   return [
     "### 状态对照",
     "",
     "| 维度 | 我的感受 | AI 观察 | 差异 |",
     "| --- | ---: | ---: | --- |",
-    ...rows,
+    ...rows.filter(Boolean),
     "",
     "> [!note]- AI 判断依据",
-    ...reasons,
+    ...reasons.filter(Boolean),
     ""
   ];
 }
@@ -109,29 +120,36 @@ function eventMarkdownBody(events) {
   }).join("\n").trimEnd();
 }
 function eventMarkdownSection(events, options: any = {}) {
+  const generation = normalizeLlmGenerationMetadata(options.generation);
   const meta = {
     schema: EVENT_SCHEMA_VERSION,
     source: ["daily", "weekly", "manual"].includes(options.source) ? options.source : "daily",
-    reviewed: options.reviewed === true
+    reviewed: options.reviewed === true,
+    ...(generation === null ? {} : { llmProvider: generation.provider, llmModel: generation.model })
   };
   return `### 今日事件\n\n<!-- mind-trace-events: ${JSON.stringify(meta)} -->\n\n${eventMarkdownBody(events)}`;
 }
 function renderJournalSection(date, draft, entry, options: any = {}) {
+  const literal = entry.original === true;
+  const encode = literal ? writeOriginal : (value: string) => value;
   const insights = entry.insights.map((insight) => `- ${insight}`).join("\n");
   const facets = entry.facets.map(
     (facet) => `- **${facet.category.replace(/\n/g, " ")}**：${facet.summary.replace(/\n/g, " ")}`
   ).join("\n");
   const themes = entry.themes.map((theme) => `- ${theme}`).join("\n");
   const transcript = draft.answers.flatMap((answer) => [
-    `> **${answer.question}**`,
-    ...answer.answer.split("\n").map(quoteCalloutLine),
+    `> **${encode(answer.question.replace(/\r?\n/g, " "))}**`,
+    ...encode(answer.answer).split("\n").map(quoteCalloutLine),
     ">"
   ]).join("\n");
-  const transcriptBlock = typeof options.transcriptMarkdown === "string" && options.transcriptMarkdown.trim().length > 0 ? options.transcriptMarkdown.replace(/\r?\n+$/, "") : ["> [!info]- 原始问答", transcript].join("\n");
+  const marker = literal ? literalTranscriptTitle : transcriptTitle;
+  const transcriptBlock = typeof options.transcriptMarkdown === "string" && options.transcriptMarkdown.trim().length > 0 ? options.transcriptMarkdown.replace(/\r?\n+$/, "") : [marker, transcript].join("\n");
+  const generation = normalizeLlmGenerationMetadata(options.generation ?? draft.generation);
   const sessionMeta = {
     schema: JOURNAL_SCHEMA_VERSION,
     generatedAt: options.generatedAt ?? (/* @__PURE__ */ new Date()).toISOString(),
-    source: options.source === "regenerated" ? "regenerated" : "conversation"
+    source: literal ? "original" : options.source === "regenerated" ? "regenerated" : "conversation",
+    ...(generation === null ? {} : { llmProvider: generation.provider, llmModel: generation.model })
   };
   return [
     `## ${options.time ?? localTimeString(date)}`,
@@ -139,27 +157,18 @@ function renderJournalSection(date, draft, entry, options: any = {}) {
     "",
     "### 日记",
     "",
-    entry.diary,
+    literal ? writeOriginal(entry.diary) : normalizeDiaryText(entry.diary),
     "",
-    eventMarkdownSection(entry.events),
+    eventMarkdownSection(entry.events, { generation }),
     "",
     "### 今日切片",
     "",
     facets,
     "",
     ...ratingComparisonLines(draft),
-    "### 本次轻反思",
-    "",
-    insights,
-    "",
-    "### 明日微行动",
-    "",
-    entry.microAction,
-    "",
-    "### 留给自己的问题",
-    "",
-    entry.selfQuestion,
-    "",
+    ...(insights.trim().length > 0 ? ["### 今日回声", "", insights, ""] : []),
+    ...(followupMarkdown(entry.microAction) ? ["### 明日微行动", "", followupMarkdown(entry.microAction), ""] : []),
+    ...(followupMarkdown(entry.selfQuestion) ? ["### 留给自己的问题", "", followupMarkdown(entry.selfQuestion), ""] : []),
     "### 今日主题",
     "",
     themes,
@@ -169,80 +178,76 @@ function renderJournalSection(date, draft, entry, options: any = {}) {
 }
 function renderNewJournal(date, draft, entry) {
   const dateString = localDateString(date);
+  const title = cleanJournalTitle(entry.journalTitle);
   const frontmatter = {
     "mind-trace": true,
     "mind-trace-version": JOURNAL_SCHEMA_VERSION,
     date: dateString,
-    mood: [draft.ratings.mood],
-    energy: [draft.ratings.energy],
-    stress: [draft.ratings.stress],
-    themes: [...new Set(entry.themes)]
+    mood: draft.ratings?.mood == null ? [] : [draft.ratings.mood],
+    energy: draft.ratings?.energy == null ? [] : [draft.ratings.energy],
+    stress: draft.ratings?.stress == null ? [] : [draft.ratings.stress],
+    themes: [...new Set(entry.themes)],
+    generations: [draft.generation]
   };
   return [
     frontmatterText(frontmatter),
     "",
-    `# ${dateString} 心迹`,
+    title ? `# ${eventMarkdownText(title)}` : `# ${dateString} 心迹`,
     "",
     renderJournalSection(date, draft, entry),
     ""
   ].join("\n");
 }
+// A Markdown heading is outside the generated session. Keep it through
+// event corrections, supplements and regeneration, including hand-written titles.
+export function journalHeading(content: string) {
+  const start = obsidian.getFrontMatterInfo(content).contentStart;
+  const session = content.search(/^## \d{2}:\d{2}\s*$/m);
+  const match = /^# [^\r\n]*/m.exec(content.slice(start, session));
+  return match ? { text: parseEventMarkdownText(match[0].slice(2)), start: start + match.index, length: match[0].length } : null;
+}
+
+function editReading(content: string, change: ReadingChange) {
+  if ("paragraph" in change) {
+    if (change.undoFrom !== undefined) {
+      if (editReading(change.undoFrom, { paragraph: change.paragraph }) !== content) throw new Error("日记已有其他修改，未撤销。");
+      return change.undoFrom;
+    }
+    const old = parseSavedJournal(content, parseFrontmatter(content));
+    const session = old.sessions[0];
+    const result = reviseParagraph(content, session, change.paragraph);
+    if (session.diary === result.diary) return content;
+    const updated = session.highlights?.length ? editReading(result.content, { highlights: result.highlights }) : result.content;
+    const parsed = parseSavedJournal(updated, parseFrontmatter(updated));
+    const next = parsed.sessions[0];
+    if (next.diary !== result.diary || parsed.date !== old.date || next.time !== session.time ||
+      next.transcriptError !== session.transcriptError || next.transcriptAnswers.length !== result.answers.length ||
+      next.transcriptAnswers.some((a,i) => a.answer !== result.answers[i] || a.question !== session.transcriptAnswers[i].question) ||
+      JSON.stringify(next.events) !== JSON.stringify(session.events)) throw new Error("修改后无法完整读回日记，原文件已保留。");
+    return updated;
+  }
+  if ("title" in change) {
+    const title = cleanJournalTitle(change.title);
+    if (!title || title.length > 60) throw new Error("请写一个 60 字以内的标题");
+    const heading = journalHeading(content);
+    const line = "# " + eventMarkdownText(title);
+    if (heading) return content.slice(0, heading.start) + line + content.slice(heading.start + heading.length);
+    const index = content.search(/^## \d{2}:\d{2}\s*$/m);
+    if (index < 0) throw new Error("日记结构已改变，未添加标题");
+    return content.slice(0, index) + line + (content.includes("\r\n") ? "\r\n\r\n" : "\n\n") + content.slice(index);
+  }
+  // Annotations live with their session. Never inject markup into the
+  // diary, quotes, event evidence or model context.
+  return content.replace(/<!--\s*mind-trace-session:\s*(\{[^\n]+\})\s*-->/, (_, raw) => {
+    const meta = JSON.parse(raw);
+    if (change.highlights.length) meta.highlights = change.highlights;
+    else delete meta.highlights;
+    const json = JSON.stringify(meta).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/#/g, "\\u0023");
+    return `<!-- mind-trace-session: ${json} -->`;
+  });
+}
 function isMindTraceFrontmatter(frontmatter, date = undefined) {
   return frontmatter?.["mind-trace"] === true && (date === void 0 || frontmatter.date === date);
-}
-function numberArray(value, key) {
-  if (!Array.isArray(value) || value.some(
-    (item) => typeof item !== "number" || !Number.isInteger(item) || item < 1 || item > 5
-  )) {
-    throw new Error(`日记属性 ${key} 已损坏`);
-  }
-  return value.filter((item) => typeof item === "number");
-}
-function stringArray(value, key) {
-  if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
-    throw new Error(`日记属性 ${key} 已损坏`);
-  }
-  return value.filter((item) => typeof item === "string");
-}
-function updateJournalFrontmatter(frontmatterValue, ratings, themes) {
-  if (typeof frontmatterValue !== "object" || frontmatterValue === null || Array.isArray(frontmatterValue)) {
-    throw new Error("日记属性已损坏");
-  }
-  const frontmatter = frontmatterValue;
-  frontmatter["mind-trace-version"] = JOURNAL_SCHEMA_VERSION;
-  frontmatter.mood = [...numberArray(frontmatter.mood, "mood"), ratings.mood];
-  frontmatter.energy = [
-    ...numberArray(frontmatter.energy, "energy"),
-    ratings.energy
-  ];
-  frontmatter.stress = [
-    ...numberArray(frontmatter.stress, "stress"),
-    ratings.stress
-  ];
-  frontmatter.themes = [
-    .../* @__PURE__ */ new Set([...stringArray(frontmatter.themes, "themes"), ...themes])
-  ];
-}
-function appendJournalSessionContent(content, date, draft, entry) {
-  const info = (0, obsidian.getFrontMatterInfo)(content);
-  if (!info.exists) {
-    throw new Error("日记属性已损坏");
-  }
-  const parsed = (0, obsidian.parseYaml)(info.frontmatter);
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed) || parsed["mind-trace"] !== true) {
-    throw new Error("日记属性已损坏");
-  }
-  updateJournalFrontmatter(parsed, draft.ratings, entry.themes);
-  const yaml = (0, obsidian.stringifyYaml)(parsed);
-  const withFrontmatter = `${content.slice(0, info.from)}${yaml}${content.slice(info.to)}`.trimEnd();
-  const updated = `${withFrontmatter}\n\n---\n\n${renderJournalSection(date, draft, entry)}\n`;
-  const updatedInfo = (0, obsidian.getFrontMatterInfo)(updated);
-  const updatedFrontmatter = updatedInfo.exists ? (0, obsidian.parseYaml)(updatedInfo.frontmatter) : null;
-  if (typeof updatedFrontmatter !== "object" || updatedFrontmatter === null || Array.isArray(updatedFrontmatter)) {
-    throw new Error("日记属性更新失败");
-  }
-  parseSavedJournal(updated, updatedFrontmatter);
-  return updated;
 }
 function chooseJournalPath(folder, date, exists) {
   const preferred = `${folder}/${date}.md`;
@@ -295,12 +300,13 @@ function extractSections(content) {
 }
 function insertSessionEventSection(content, sessionIndex, events, options: any = {}) {
   const headings = [...content.matchAll(/^## \d{2}:\d{2}\s*$/gm)];
-  const heading = headings[sessionIndex];
+  if (headings.length !== 1 || sessionIndex !== 0) throw new Error("日记必须只有一篇正文");
+  const heading = headings[0];
   if (heading === void 0) {
     throw new Error("待补全的日记会话已经不存在");
   }
   const blockStart = heading.index + heading[0].length;
-  const blockEnd = headings[sessionIndex + 1]?.index ?? content.length;
+  const blockEnd = content.length;
   const block = content.slice(blockStart, blockEnd);
   if (block.includes("### 今日事件")) {
     throw new Error("事件章节已经存在");
@@ -317,12 +323,13 @@ function insertSessionEventSection(content, sessionIndex, events, options: any =
 function replaceSessionEventSection(content, sessionIndex, events, options: any = {}) {
   const validated = validateEvents(events);
   const headings = [...content.matchAll(/^## \d{2}:\d{2}\s*$/gm)];
-  const heading = headings[sessionIndex];
+  if (headings.length !== 1 || sessionIndex !== 0) throw new Error("日记必须只有一篇正文");
+  const heading = headings[0];
   if (heading === void 0) {
     throw new Error("要修改的日记会话已经不存在");
   }
   const blockStart = heading.index + heading[0].length;
-  const blockEnd = headings[sessionIndex + 1]?.index ?? content.length;
+  const blockEnd = content.length;
   const block = content.slice(blockStart, blockEnd);
   const eventHeading = /^### 今日事件\s*$/m.exec(block);
   if (eventHeading === null) {
@@ -338,12 +345,13 @@ function replaceSessionEventSection(content, sessionIndex, events, options: any 
   const updatedBlock = `${block.slice(0, eventHeading.index)}${replacement}${block.slice(nextHeading.index)}`;
   return `${content.slice(0, blockStart)}${updatedBlock}${content.slice(blockEnd)}`;
 }
-function regeneratedSessionValue(source, entry, assessment) {
+function regeneratedSessionValue(source, entry, assessment, generation = null) {
   return {
     ...source,
     version: JOURNAL_SCHEMA_VERSION,
     source: "regenerated",
     generatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    generation: normalizeLlmGenerationMetadata(generation ?? source.generation),
     diary: entry.diary,
     events: entry.events,
     eventState: "ready",
@@ -351,11 +359,8 @@ function regeneratedSessionValue(source, entry, assessment) {
     eventSource: "daily",
     eventReviewed: false,
     facets: entry.facets,
-    ratings: {
-      mood: { selfScore: source.ratings.mood.selfScore, aiScore: assessment.mood.score, reason: assessment.mood.reason },
-      energy: { selfScore: source.ratings.energy.selfScore, aiScore: assessment.energy.score, reason: assessment.energy.reason },
-      stress: { selfScore: source.ratings.stress.selfScore, aiScore: assessment.stress.score, reason: assessment.stress.reason }
-    },
+    ratings: Object.fromEntries(Object.entries<any>(source.ratings).map(([key, value]) =>
+      [key, assessment?.[key] ? { selfScore: value.selfScore, aiScore: assessment[key].score, reason: assessment[key].reason } : value])),
     insights: entry.insights,
     microAction: entry.microAction,
     selfQuestion: entry.selfQuestion,
@@ -377,10 +382,11 @@ function regeneratedSessionMarkdown(documentDate, replacement) {
     time: replacement.source.time,
     source: "regenerated",
     generatedAt: replacement.generatedAt,
+    generation: replacement.generation,
     transcriptMarkdown: replacement.source.transcriptMarkdown
   });
 }
-function updateJournalHeaderText(content, themes) {
+function updateJournalHeaderText(content, themes, generations = []) {
   const info = (0, obsidian.getFrontMatterInfo)(content);
   if (!info.exists) {
     throw new Error("日记属性已损坏");
@@ -391,6 +397,11 @@ function updateJournalHeaderText(content, themes) {
   }
   parsed["mind-trace-version"] = JOURNAL_SCHEMA_VERSION;
   parsed.themes = [...new Set(themes)];
+  const merged = mergeLlmGenerationMetadata(generations);
+  parsed["llm-providers"] = merged.providers;
+  parsed["llm-models"] = merged.models;
+  if (parsed["llm-providers"].length === 0) delete parsed["llm-providers"];
+  if (parsed["llm-models"].length === 0) delete parsed["llm-models"];
   const yaml = (0, obsidian.stringifyYaml)(parsed);
   const updated = `${content.slice(0, info.from)}${yaml}${content.slice(info.to)}`;
   const updatedInfo = (0, obsidian.getFrontMatterInfo)(updated);
@@ -402,17 +413,18 @@ function updateJournalHeaderText(content, themes) {
 }
 function replaceJournalSessionsContent(content, document2, replacements) {
   const headings = [...content.matchAll(/^## \d{2}:\d{2}\s*$/gm)];
-  let updated = content;
-  for (const replacement of [...replacements].sort((left, right) => right.sessionIndex - left.sessionIndex)) {
-    const heading = headings[replacement.sessionIndex];
-    if (heading === void 0) throw new Error("要更新的日记会话已经不存在");
-    const start = heading.index;
-    const end = headings[replacement.sessionIndex + 1]?.index ?? content.length;
-    const separator = replacement.sessionIndex + 1 < headings.length ? "\n\n---\n\n" : "\n";
-    updated = `${updated.slice(0, start)}${regeneratedSessionMarkdown(document2.date, replacement)}${separator}${updated.slice(end)}`;
-  }
+  if (headings.length !== 1 || replacements.length !== 1 || replacements[0].sessionIndex !== 0) throw new Error("只能更新当天的一篇日记");
+  let updated = `${content.slice(0, headings[0].index)}${regeneratedSessionMarkdown(document2.date, replacements[0])}\n`;
   const parsed = parseSavedJournal(updated, parseFrontmatter(updated));
-  return updateJournalHeaderText(updated, parsed.sessions.flatMap((session) => session.themes));
+  const previous = document2.sessions[0];
+  const anchored = storedHighlights(previous.highlights, highlightText(previous));
+  const highlights = storedHighlights(anchored, highlightText(parsed.sessions[0]));
+  if (highlights.length) updated = editReading(updated, { highlights });
+  return updateJournalHeaderText(
+    updated,
+    parsed.sessions.flatMap((session) => session.themes),
+    parsed.sessions.flatMap((session) => [session.generation, session.eventGeneration])
+  );
 }
 var JournalRepository = class {
   declare app: any;
@@ -422,43 +434,61 @@ var JournalRepository = class {
     this.assertOperational = assertOperational;
   }
   saving = false;
-  async save(draft, entry, settings, date = /* @__PURE__ */ new Date()) {
+  savedDates = new Map<string, { path: string; mtime: number }>();
+  async updateReading(file: obsidian.TFile, expected: string, change: ReadingChange, guard: () => void = () => {}) {
+    if (!(file instanceof obsidian.TFile)) throw new Error("日记已移动或删除");
+    const path = file.path;
+    const mtime = file.stat.mtime;
+    const updated = editReading(expected, "highlights" in change ? {
+      highlights: storedHighlights(change.highlights, highlightText(parseSavedJournal(expected, parseFrontmatter(expected)).sessions[0]))
+    } : change);
+    if (updated === expected) return expected;
+    parseSavedJournal(updated, parseFrontmatter(updated));
+    const check = () => {
+      this.assertOperational();
+      guard();
+      if (file.path !== path || this.app.vault.getAbstractFileByPath(path) !== file) throw new Error("日记已移动或删除");
+      checkJournalEditor(this.app, file, expected);
+    };
+    check();
+    const original = await prepareFileVersion(this.app, file, mtime, check);
+    await this.app.vault.process(file, (current) => {
+      check();
+      if (current !== original || current !== expected || file.path !== path || file.stat.mtime !== mtime ||
+        this.app.vault.getAbstractFileByPath(path) !== file) throw new Error("日记已在其他位置更新，未覆盖。请重新打开后再试。");
+      return updated;
+    });
+    return updated;
+  }
+  async save(draft, entry, settings, date = /* @__PURE__ */ new Date(), check = () => {}) {
     if (this.saving) {
       throw new Error("日记正在保存，请稍候");
     }
     this.saving = true;
     try {
-      const folder = (0, obsidian.normalizePath)(settings.journalFolder.trim());
-      if (folder.length === 0 || folder === "/") {
-        throw new Error("日记目录不能为空");
-      }
+      const folder = resolveJournalFolder(settings);
       await this.ensureFolder(folder);
       const dateString = localDateString(date);
-      const existing = this.findDateFile(folder, dateString);
-      if (existing !== null) {
-        const filePath = existing.path;
-        const expectedMtime = existing.stat.mtime;
-        this.assertOperational();
-        await this.app.vault.process(existing, (content) => {
-          this.assertOperational();
-          const current = this.app.vault.getAbstractFileByPath(filePath);
-          if (!(current instanceof obsidian.TFile) || current.stat.mtime !== expectedMtime) {
-            throw new Error("日记在保存期间发生了修改，未追加新记录");
-          }
-          return appendJournalSessionContent(content, date, draft, entry);
-        });
-        return existing;
-      }
+      const existing = await this.findDateFileFresh(folder, dateString);
+      if (existing !== null) throw new Error(`${dateString} 已有日记，请打开原篇修改；当前草稿已保留`);
       const path = chooseJournalPath(
         folder,
         dateString,
         (candidate) => this.app.vault.getAbstractFileByPath(candidate) !== null
       );
       this.assertOperational();
-      return await this.app.vault.create(
-        path,
-        renderNewJournal(date, draft, entry)
-      );
+      const content = renderNewJournal(date, draft, entry);
+      if (entry.original) {
+        const session = parseSavedJournal(content, parseFrontmatter(content)).sessions[0];
+        if (session.transcriptError || session.diary !== entry.diary || session.transcriptAnswers.length !== draft.answers.length ||
+          session.transcriptAnswers.some((item, i) => item.answer !== draft.answers[i].answer.trim())) {
+          throw new Error("没有完整读回原文，未写入日记。请检查文字格式");
+        }
+      }
+      check();
+      const file = await this.app.vault.create(path, content);
+      this.savedDates.set(`${folder}|${dateString}`, { path: file.path, mtime: file.stat.mtime });
+      return file;
     } finally {
       this.saving = false;
     }
@@ -489,6 +519,65 @@ ${sections}`);
     }
     return excerpts.join("\n\n");
   }
+  async supplementDiary(file, answers, expectedMtime, day?: string) {
+    if (!(file instanceof obsidian.TFile)) throw new Error("日记文件不存在");
+    let updated = "";
+    this.assertOperational();
+    const original = await prepareFileVersion(this.app, file, expectedMtime, this.assertOperational);
+    await this.app.vault.process(file, (content) => {
+      if (content !== original) throw new Error("日记内容已改变，未覆盖");
+      checkJournalEditor(this.app, file, original);
+      this.assertOperational();
+      if (this.app.vault.getAbstractFileByPath(file.path) !== file || file.stat.mtime !== expectedMtime) throw new Error("日记在补充期间发生了修改，请重新打开后再保存");
+      const crlf = content.includes("\r\n");
+      if (crlf) content = content.replace(/\r\n/g,"\n");
+      const parsed = parseSavedJournal(content, parseFrontmatter(content));
+      if (day && parsed.date !== day) throw new Error("日记的日期已变化，未写入补充");
+      const headings = [...content.matchAll(/^## \d{2}:\d{2}\s*$/gm)];
+      const last = headings[0];
+      if (!last || !parsed.sessions.length) throw new Error("无法找到日记正文，未写入补充");
+      const block = content.slice(last.index);
+      const bodyStart = block.indexOf("### 日记");
+      const nextSection = bodyStart < 0 ? -1 : block.indexOf("\n### ", bodyStart + 7);
+      if (bodyStart < 0 || nextSection < 0) throw new Error("日记正文结构无法识别，未写入补充");
+      const session = parsed.sessions[0];
+      const literal = session.source === "original";
+      const words = answers.map(item => String(item.answer).trim()).join("\n\n");
+      const copy = writeOriginal(words);
+      const supplement = literal ? copy : supplementTitle + "\n\n" + copy.split("\n").map(quoteCalloutLine).join("\n");
+      const position = last.index + nextSection;
+      updated = `${content.slice(0, position).trimEnd()}\n\n${supplement}\n${content.slice(position)}`;
+      // Preserve the original raw answers and append the user's additional answers for future regeneration.
+      if (session.transcriptMarkdown) {
+        const previous = session.transcriptMarkdown;
+        if (!previous.startsWith(literalTranscriptTitle) && (copy !== words || answers.some(a => writeOriginal(String(a.question)) !== a.question))) {
+          const index = updated.lastIndexOf(previous);
+          if (index < 0) throw new Error("无法核对原始问答，未写入补充");
+          updated = updated.slice(0, index) + asLiteralTranscript(previous) + updated.slice(index + previous.length);
+        }
+        const extra = answers.flatMap((answer) => [
+          `> **${writeOriginal(String(answer.question).replace(/\n/g, " "))}**`,
+          ...writeOriginal(String(answer.answer)).split("\n").map(quoteCalloutLine),
+          ">"
+        ]).join("\n");
+        updated = `${updated.trimEnd()}\n>\n${extra}\n`;
+      }
+      const next = parseSavedJournal(updated, parseFrontmatter(updated)).sessions[0];
+      if (next.diary !== [session.diary, words].filter(Boolean).join("\n\n")) {
+        throw new Error("未能完整追加正文，原日记保持不变");
+      }
+      if (session.transcriptMarkdown && !session.transcriptError &&
+        (next.transcriptError || next.transcriptAnswers.length !== session.transcriptAnswers.length + answers.length ||
+          session.transcriptAnswers.some((item, i) => next.transcriptAnswers[i].answer !== item.answer ||
+            next.transcriptAnswers[i].question !== item.question) ||
+          answers.some((item, i) => next.transcriptAnswers[session.transcriptAnswers.length + i].answer !== item.answer.trim()))) {
+        throw new Error("未能完整追加原话，原日记保持不变");
+      }
+      if (crlf) updated = updated.replace(/\n/g,"\r\n");
+      return updated;
+    });
+    return updated;
+  }
   async updateSessionEvents(file, sessionIndex, events, expectedMtime) {
     if (!(file instanceof obsidian.TFile)) {
       throw new Error("日记文件已经移动或删除");
@@ -499,7 +588,9 @@ ${sections}`);
     const filePath = file.path;
     let updated = "";
     this.assertOperational();
+    const original = await prepareFileVersion(this.app, file, expectedMtime, this.assertOperational);
     await this.app.vault.process(file, (content) => {
+      if (content !== original) throw new Error("日记内容已改变，未覆盖");
       this.assertOperational();
       const current = this.app.vault.getAbstractFileByPath(filePath);
       if (!(current instanceof obsidian.TFile) || current.stat.mtime !== expectedMtime) {
@@ -517,7 +608,9 @@ ${sections}`);
     const filePath = file.path;
     let updated = "";
     this.assertOperational();
+    const original = await prepareFileVersion(this.app, file, expectedMtime, this.assertOperational);
     await this.app.vault.process(file, (content) => {
+      if (content !== original) throw new Error("日记内容已改变，未覆盖");
       this.assertOperational();
       const current = this.app.vault.getAbstractFileByPath(filePath);
       if (!(current instanceof obsidian.TFile) || current.stat.mtime !== expectedMtime) {
@@ -569,17 +662,24 @@ ${sections}`);
           throw new Error("日记在提取后发生了修改，已跳过以避免覆盖");
         }
         this.assertOperational();
+        const original = await prepareFileVersion(this.app, file, expectedMtime, this.assertOperational);
         await this.app.vault.process(file, (currentContent) => {
+          if (currentContent !== original) throw new Error("日记内容已改变，未覆盖");
           this.assertOperational();
           const current = this.app.vault.getAbstractFileByPath(filePath);
           if (!(current instanceof obsidian.TFile) || current.stat.mtime !== expectedMtime) {
             throw new Error("日记在读取期间发生了修改，已跳过以避免覆盖");
           }
-          let updated = currentContent;
-          for (const result of [...fileResults].sort((left, right) => right.source.sessionIndex - left.source.sessionIndex)) {
-            updated = result.source.eventState === "missing" ? insertSessionEventSection(updated, result.source.sessionIndex, result.events, { source: "weekly", reviewed: false }) : replaceSessionEventSection(updated, result.source.sessionIndex, result.events, { source: "weekly", reviewed: false });
-          }
-          return updated;
+          if (fileResults.length !== 1 || fileResults[0].source.sessionIndex !== 0) throw new Error("每天只能更新一篇日记的事件");
+          const result = fileResults[0];
+          const options = { source: "weekly", reviewed: false, generation: result.generation };
+          const updated = result.source.eventState === "missing" ? insertSessionEventSection(currentContent, 0, result.events, options) : replaceSessionEventSection(currentContent, 0, result.events, options);
+          const document2 = parseSavedJournal(updated, parseFrontmatter(updated));
+          return updateJournalHeaderText(
+            updated,
+            document2.sessions.flatMap((session) => session.themes),
+            document2.sessions.flatMap((session) => [session.generation, session.eventGeneration])
+          );
         });
         succeeded.push(...fileResults.map((result) => ({ date: result.source.date, time: result.source.time, filePath })));
       } catch (error) {
@@ -591,17 +691,62 @@ ${sections}`);
     }
     return { succeeded, failed };
   }
-  findDateFile(folder, date) {
+  // A reader can display a diary moved outside the configured folder. A note
+  // started there must never silently land in a second diary or a new draft.
+  async quickEntryFile(folder: string, day: string, readerPath?: string) {
+    if (!readerPath) return this.findDateFileFresh(folder, day);
+    const file = this.app.vault.getAbstractFileByPath(readerPath);
+    if (file instanceof obsidian.TFile) {
+      const metadata = parseFrontmatter(await this.app.vault.read(file));
+      if (journalMetadata(metadata, day)) return file;
+    }
+    throw new Error("原日记的日期或位置已变化，请重新打开日记");
+  }
+  async findDateFilesFresh(folder: string, date: string, exclude?: obsidian.TFile) {
+    const matches: obsidian.TFile[] = [];
+    // Only read possible matches and unindexed files in the journal folder.
+    // This also catches a fresh sync conflict while metadata is catching up.
     for (const file of this.app.vault.getMarkdownFiles()) {
-      if (!file.path.startsWith(`${folder}/`)) {
+      const cached = this.app.metadataCache.getFileCache(file)?.frontmatter;
+      if (file === exclude || cached?.["mind-trace-backup"] || file.path.includes("/历史版本/")) continue;
+      if (!journalMetadata(cached, date) && !(file.path.startsWith(folder + "/") &&
+        (!cached || cached.date === date || !cached.date || filenameDate(file.path) === date))) continue;
+      const content = await this.app.vault.read(file);
+      let metadata;
+      try { metadata = parseFrontmatter(content); }
+      catch {
+        if (journalMetadata(cached, date) || (filenameDate(file.path) === date &&
+          /mind-trace-session:|^mind-trace: *true/m.test(content))) throw new JournalNeedsCheck(date);
         continue;
       }
-      const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
-      if (isMindTraceFrontmatter(frontmatter, date)) {
-        return file;
-      }
+      if (journalMetadata(metadata, date)) matches.push(file);
+      else if (filenameDate(file.path) === date && !parseLocalDate(metadata.date) && /<!--\s*mind-trace-session:/.test(content))
+        throw new JournalNeedsCheck(date);
     }
-    return null;
+    return matches;
+  }
+  async findDateFileFresh(folder, date) {
+    const files = await this.findDateFilesFresh(folder,date);
+    if (files.length > 1) throw new AmbiguousJournal(date);
+    return files[0] ?? null;
+  }
+  findDateFiles(folder: string, date: string) {
+    const matches = new Set<obsidian.TFile>();
+    const saved = this.savedDates.get(`${folder}|${date}`);
+    if (saved) {
+      const file = this.app.vault.getAbstractFileByPath(saved.path);
+      if (file instanceof obsidian.TFile && file.stat.mtime === saved.mtime) matches.add(file);
+      else this.savedDates.delete(`${folder}|${date}`);
+    }
+    for (const file of this.app.vault.getMarkdownFiles()) {
+      const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
+      if (journalMetadata(frontmatter, date)) matches.add(file);
+    }
+    return [...matches];
+  }
+  findDateFile(folder, date) {
+    const files = this.findDateFiles(folder,date);
+    return files.length === 1 ? files[0] : null;
   }
   async ensureFolder(folder) {
     const parts = folder.split("/");

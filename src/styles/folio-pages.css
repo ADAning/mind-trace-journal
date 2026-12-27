@@ -1,0 +1,477 @@
+/* Dated sources should read like passages, with a route back to the original. */
+.mind-trace-view .mt-native-pane .mt-rev-cover .mt-rev-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(26px, 5cqw, 62px);
+  margin-block: 19px 22px;
+}
+.mind-trace-view .mt-native-pane .mt-rev-pair button {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  justify-content: start;
+  gap: 10px;
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+  background: none;
+  font: var(--mt-reading)/1.85 var(--font-text);
+  color: var(--text-normal);
+  cursor: pointer;
+}
+.mind-trace-view .mt-rev-pair button time {
+  font: var(--font-ui-small)/1.5 var(--font-interface);
+  color: var(--text-accent);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+}
+.mind-trace-view .mt-rev-pair time::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: var(--mt-rule);
+}
+.mind-trace-view .mt-rev-pair time span { display: flex; }
+.mind-trace-view .mt-rev-pair time svg { width: 1em; height: 1em; }
+.mind-trace-view .mt-rev-pair button:hover > span {
+  text-decoration: underline;
+  text-underline-offset: .25em;
+  text-decoration-color: var(--interactive-accent);
+}
+.mind-trace-view .mt-rev-aside .mt-rev-score {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding-top: 13px;
+  color: var(--text-muted);
+  font: var(--font-ui-small)/1.5 var(--font-interface);
+}
+.mind-trace-view .mt-rev-score > strong {
+  color: var(--text-normal);
+  font: var(--font-semibold) var(--mt-display)/1.2 var(--font-interface);
+  font-variant-numeric: tabular-nums;
+}
+.mind-trace-view .mt-rev-score > small { margin-inline-start: auto; }
+.mind-trace-view .mt-rev-aside .mt-rev-chart .mt-rev-plot { margin: 12px 0 7px; }
+@container mt-review (max-width: 600px) {
+  .mind-trace-view .mt-native-pane .mt-rev-cover .mt-rev-pair { grid-template-columns: 1fr; gap: 16px; }
+  .mind-trace-view .mt-native-pane .mt-rev-pair button { gap: 6px; }
+}
+
+/* Establish a recognisable opening even if no pair is ready yet. */
+.mind-trace-view .mt-native-pane :is(.mt-seeing-intro,.mt-empty-intro) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 31%;
+  gap: 28px;
+  align-items: center;
+}
+.mind-trace-view .mt-native-pane .mt-seeing-intro { margin: 0 0 30px; }
+.mind-trace-view .mt-native-pane :is(.mt-seeing-intro,.mt-empty-intro) :is(h1,h2) {
+  font: var(--font-semibold) var(--mt-display)/1.5 var(--font-text);
+  text-wrap: balance;
+  letter-spacing: normal;
+  color: var(--text-normal);
+  margin: 0 0 10px;
+}
+.mind-trace-view .mt-native-pane .mt-seeing-intro .mind-trace-seeing-actions {
+  margin-top: 14px;
+  gap: 6px 22px;
+}
+.mind-trace-view .mt-native-pane .mind-trace-seeing .mt-seeing-intro button.mind-trace-seeing-action {
+  inline-size: fit-content;
+  min-height: 34px;
+  padding: 4px 0;
+  gap: 7px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.mind-trace-view .mt-native-pane .mind-trace-seeing .mt-seeing-intro button.mt-seeing-invite {
+  color: var(--text-accent);
+  font: var(--font-medium) var(--font-ui-medium)/1.6 var(--font-interface);
+}
+.mind-trace-view .mt-native-pane .mt-seeing-intro .mind-trace-seeing-action > span:first-child { display: inline-flex; }
+.mind-trace-view .mt-native-pane .mt-seeing-intro .mind-trace-seeing-action:hover > span:last-child {
+  text-decoration: underline;
+  text-underline-offset: .27em;
+}
+.mind-trace-view :is(.mt-seeing-landscape,.mt-empty-landscape) { min-width: 0; width: 100%; aspect-ratio: 2.12; pointer-events: none; }
+.mind-trace-view .mt-native-pane .mt-seeing-resume {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  border-top: 1px solid var(--mt-rule);
+  padding-top: 22px;
+}
+.mind-trace-view .mt-seeing-resume > strong {
+  font: var(--font-medium) var(--font-ui-medium)/1.6 var(--font-interface);
+  color: var(--text-muted);
+}
+.mind-trace-view .mt-native-pane .mt-seeing-resume button.mind-trace-seeing-action {
+  font: var(--mt-reading)/1.7 var(--font-text);
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
+  justify-content: flex-start;
+  padding: 0;
+  gap: 9px;
+}
+.mind-trace-view .mt-native-pane .mt-seeing-questions .mind-trace-seeing-link > span:first-child {
+  gap: 12px;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.mind-trace-view .mt-seeing-questions .mind-trace-seeing-link > span:first-child > strong {
+  font: var(--font-semibold) var(--mt-title)/1.6 var(--font-text);
+  color: var(--text-normal);
+}
+.mind-trace-view .mt-seeing-questions .mind-trace-seeing-link small em {
+  display: inline;
+  font: var(--font-ui-small)/1.65 var(--font-interface);
+  color: var(--text-accent);
+  margin-inline-end: 10px;
+}
+.mind-trace-view .mt-seeing-marks {
+  display: flex;
+  gap: 17px;
+  width: fit-content;
+  position: relative;
+  align-items: center;
+  margin: 2px 4px;
+}
+.mind-trace-view .mt-seeing-marks::before {
+  content: "";
+  position: absolute;
+  width: 100%;
+  height: 1px;
+  background: var(--mt-rule);
+}
+.mind-trace-view .mt-seeing-marks i {
+  display: block;
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--interactive-accent);
+}
+.mind-trace-view .mt-seeing-marks i:last-child { box-shadow: 0 0 0 4px var(--mt-wash); }
+.mind-trace-view .mt-native-pane .mind-trace-seeing-reader .mind-trace-seeing-pair > li {
+  position: relative;
+  margin-left: 4px;
+  padding: 5px 0 15px 18px;
+  border: 0;
+  border-inline-start: 1px solid var(--mt-rule);
+}
+.mind-trace-view .mt-native-pane .mind-trace-seeing-reader .mind-trace-seeing-pair > li::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 15px;
+  width: 7px;
+  height: 7px;
+  background: var(--interactive-accent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px var(--background-primary);
+}
+@container seeing (max-width: 615px) {
+  .mind-trace-view .mt-native-pane .mt-seeing-intro { grid-template-columns: 100%; gap: 0; margin-bottom: 22px; }
+  .mind-trace-view .mt-native-pane .mt-seeing-intro h2 { font-size: var(--mt-title); }
+  .mind-trace-view .mt-native-pane .mt-seeing-landscape { display: none; }
+}
+
+/* A full page keeps its usual reading width and the same seasonal scene
+ * as 照见. Short results stay within the list they refer to. */
+.mind-trace-view .mt-native-pane .mt-empty-page {
+  container: mt-opening / inline-size;
+  width: min(100%, clamp(690px, 45em, 920px));
+  min-width: 0;
+  margin-inline: auto;
+  text-align: start;
+  font-size: var(--font-text-size);
+}
+.mind-trace-view .mt-rev-article .mt-rev-cover:has(> .mt-empty-page) { border-bottom: 0; }
+.mind-trace-view .mt-native-pane :is(.mt-seeing-intro,.mt-empty-intro,.mt-empty-result) p {
+  margin: 0;
+  font: var(--mt-subtext)/1.8 var(--font-text);
+  color: var(--text-muted);
+  text-wrap: pretty;
+}
+.mind-trace-view .mt-native-pane .mt-empty-actions,
+.mind-trace-view .mt-native-pane .mt-empty-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 22px;
+  margin-top: 14px;
+}
+.mind-trace-view .mt-native-pane .mt-empty-actions:empty { display: none; }
+.mind-trace-view .mt-native-pane .mt-empty-result { gap: 6px 16px; margin-block: 18px; }
+.mind-trace-view .mt-native-pane :is(.mt-empty-actions,.mt-empty-result) button:is(.mt-empty-link,.mt-care-link) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+  width: fit-content;
+  min-height: 34px;
+  height: auto;
+  padding: 4px 0;
+  white-space: normal;
+  text-align: start;
+  color: var(--text-accent);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  font: var(--font-medium) var(--font-ui-medium)/1.6 var(--font-interface);
+}
+.mind-trace-view .mt-native-pane .mt-empty-actions button.mt-care-link:not(:first-child) {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.mind-trace-view .mt-native-pane .mt-empty-actions button.mt-care-link:not(:first-child):hover { color: var(--text-accent); }
+.mind-trace-view .mt-native-pane .mt-empty-link > span:first-child { display: inline-flex; flex: none; }
+.mind-trace-view .mt-native-pane .mt-empty-link svg { width: var(--icon-s); height: var(--icon-s); }
+.mind-trace-view .mt-native-pane :is(.mt-empty-actions,.mt-empty-result) button:hover {
+  text-decoration: underline;
+  text-underline-offset: .27em;
+}
+.mind-trace-view .mt-native-pane :is(.mt-empty-actions,.mt-empty-result) button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+.mind-trace-view .mt-first-calendar { width: min(100%, 33em); margin-inline: auto; }
+.mind-trace-view .mt-native-pane .mt-home-details .mt-first-calendar > .mind-trace-calendar-section { margin-top: 14px; padding-block: 0; border-block-start: 0; }
+.mind-trace-view .mt-first-calendar .mind-trace-cal-cell.is-future { color: var(--text-faint); }
+.mind-trace-view .mt-first-calendar .mind-trace-cal-nav-button:disabled { opacity: .35; }
+.mind-trace-view .mt-native-pane .mt-highlights:has(.mt-empty-page) { max-inline-size: none; }
+@container mt-opening (max-width: 615px) {
+  .mind-trace-view .mt-native-pane .mt-empty-intro { grid-template-columns: 100%; gap: 0; }
+  .mind-trace-view .mt-native-pane .mt-empty-intro :is(h1,h2) { font-size: var(--mt-title); }
+  .mind-trace-view .mt-native-pane .mt-empty-landscape { display: none; }
+}
+
+/* A seven-day index tracks the filtered events, including gaps. */
+.mind-trace-view .mt-event-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-block: 10px 24px;
+  gap: clamp(2px, 1cqw, 12px);
+}
+.mind-trace-view .mt-native-pane .mt-event-days button {
+  display: grid;
+  justify-items: center;
+  align-content: space-between;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  height: 91px;
+  padding: 0 0 6px;
+  border-radius: var(--radius-s);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--text-muted);
+  font: var(--font-ui-small)/1.4 var(--font-interface);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.mind-trace-view .mt-event-days button:disabled { opacity: .62; cursor: default; }
+.mind-trace-view .mt-native-pane .mt-event-days button:not(:disabled):is(:hover,:focus-visible) { background: var(--mt-wash); color: var(--text-accent); }
+.mind-trace-view .mt-event-days button > div {
+  width: 100%;
+  height: 36px;
+  display: flex;
+  justify-content: center;
+  align-items: end;
+  border-bottom: 1px solid var(--mt-rule);
+}
+.mind-trace-view .mt-event-days button i {
+  display: block;
+  height: var(--mt-event-height);
+  width: min(35%, 20px);
+  border-radius: 3px 3px 0 0;
+  background: color-mix(in srgb, var(--interactive-accent) 68%, transparent);
+}
+.mind-trace-view .mt-event-days button:is(:last-child,:hover,:focus-visible) i { background: var(--interactive-accent); }
+.mind-trace-view .mt-event-days time { font-size: var(--font-ui-smaller); }
+.mind-trace-view .mt-native-pane .mind-trace-trajectory-results .mind-trace-trajectory-month-label {
+  color: var(--text-muted);
+  margin: 24px 0 8px;
+  font: var(--font-medium) var(--font-ui-small)/1.7 var(--font-interface);
+}
+.mind-trace-view .mt-native-pane .mind-trace-trajectory-results .mind-trace-trajectory-day-label {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0;
+  padding: 6px 0 10px;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid var(--mt-rule);
+  background: transparent;
+  font: var(--font-ui-small)/1.6 var(--font-interface);
+  color: var(--text-muted);
+  scroll-margin-top: 60px;
+}
+.mind-trace-view .mt-native-pane .mind-trace-trajectory-day-label > time {
+  color: var(--text-normal);
+  font: var(--font-semibold) var(--mt-title)/1.5 var(--font-text);
+}
+.mind-trace-view .mt-native-pane .mind-trace-trajectory-results .mind-trace-trajectory-day::before,
+.mind-trace-view .mt-native-pane .mind-trace-trajectory-results .mind-trace-trajectory-day + .mind-trace-trajectory-day::after { content: none; }
+.mind-trace-view .mt-native-pane .mind-trace-trajectory-results .mind-trace-trajectory-event-marker {
+  z-index: 2;
+  border-radius: 0;
+  pointer-events: none;
+}
+/* Draw the timeline below the time, so the numerals need no opaque patch. */
+@container mt-pane (width > 490px) {
+  .mind-trace-view .mt-native-pane .mind-trace-trajectory-results .mind-trace-trajectory-event-marker {
+    align-self: stretch;
+    grid-template-rows: minmax(30px, max-content) 1fr;
+    row-gap: 5px;
+  }
+  .mind-trace-view .mt-native-pane .mind-trace-trajectory-results .mind-trace-trajectory-event-marker::after {
+    content: "";
+    width: 1px;
+    align-self: stretch;
+    background: var(--mt-rule);
+  }
+}
+@container mt-pane (max-width: 490px) {
+  .mind-trace-view .mt-event-days { gap: 2px; }
+  .mind-trace-view .mt-event-days time { font-size: min(3cqw, var(--font-ui-smaller)); }
+}
+.mind-trace-view .mind-trace-life-map .gr-sheet .gr-excerpts { display: grid; gap: 18px; min-width: 0; }
+.mind-trace-view .mind-trace-life-map .gr-sheet .gr-excerpts .gr-entry { margin: 0; min-width: 0; }
+.mind-trace-view .mind-trace-life-map .gr-sheet .gr-excerpts .gr-quote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.mind-trace-view .mind-trace-life-map .gr-strip button[aria-pressed="true"] { background: var(--mt-wash); border-radius: var(--radius-m); }
+.mind-trace-view .mind-trace-life-map .gr-strip .gr-days { font-variant-numeric: tabular-nums; color: var(--text-muted); }
+@container mt-life-map (min-width: 931px) {
+  .mind-trace-view .mind-trace-life-map .gr-detail {
+    border-inline-start: 1px solid var(--mt-rule);
+    padding-inline-start: clamp(15px, 2cqw, 24px);
+  }
+}
+
+
+@media screen {
+  .mind-trace-view .mt-reader-page .mt-period-scores {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0,1fr));
+    margin: 24px 0 0;
+    padding: 0;
+    font: var(--font-ui-medium)/1.55 var(--font-interface);
+    font-variant-numeric: tabular-nums;
+  }
+  .mind-trace-view .mt-reader-page .mt-period-scores > :is(div, button) {
+    display: grid;
+    gap: 6px;
+    height: auto;
+    width: 100%;
+    min-width: 0;
+    text-align: start;
+    white-space: normal;
+    background: none;
+    box-shadow: none;
+    border: 0;
+    border-radius: 0;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 clamp(12px, 2.5cqw, 25px);
+    font: inherit;
+    color: var(--text-normal);
+    --mt-tint: var(--interactive-accent);
+  }
+  .mind-trace-view .mt-reader-page .mt-period-scores > :first-child { padding-inline-start: 0; }
+  .mind-trace-view .mt-reader-page .mt-period-scores > :last-child { padding-inline-end: 0; }
+  .mind-trace-view .mt-reader-page .mt-period-scores > * + * { border-inline-start: 1px solid var(--mt-rule); }
+  .mind-trace-view .mt-reader-page .mt-period-scores > button:hover { color: var(--text-accent); cursor: pointer; }
+  .mind-trace-view .mt-reader-page .mt-period-scores > .is-energy { --mt-tint: var(--mt-energy); }
+  .mind-trace-view .mt-reader-page .mt-period-scores > .is-stress { --mt-tint: var(--mt-stress); }
+  .mind-trace-view .mt-reader-page .mt-period-scores > * > span {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  .mind-trace-view .mt-reader-page .mt-period-scores small { font: var(--font-ui-small)/1.5 var(--font-interface); color: var(--text-muted); }
+  .mind-trace-view .mt-reader-page .mt-period-scores strong { font: var(--font-semibold) var(--mt-title)/1.3 var(--font-interface); }
+  .mind-trace-view .mt-reader-page .mt-period-scores .mt-day-spark { width: min(56%, 110px); height: 29px; color: var(--mt-tint); }
+  .mind-trace-view .mt-reader-page .mt-period-scores .mt-mean-meter {
+    display: block;
+    height: 5px;
+    width: min(56%, 105px);
+    background: var(--mt-rule);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .mind-trace-view .mt-reader-page .mt-period-scores .mt-mean-meter i {
+    display: block;
+    height: 100%;
+    width: var(--mt-fraction);
+    background: var(--mt-tint);
+    border-radius: inherit;
+  }
+  .mind-trace-view .mt-journal-folio .mind-trace-event-entry.is-selected .mind-trace-event-selected-detail.is-selected {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    padding: 12px 18px;
+    box-shadow: none;
+  }
+  .mind-trace-view .mt-journal-folio .mt-folio-main .mind-trace-event-entry .mind-trace-event-selected-summary {
+    font: var(--mt-reading)/1.8 var(--font-text);
+    color: var(--text-normal);
+    margin-block: 8px;
+  }
+  .mind-trace-view .mt-journal-folio.mt-record .mt-record-sheet .mt-record-heading {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .mind-trace-view .mt-native-pane .mt-thought-sheet .mind-trace-seeing-kicker > h2 {
+    color: var(--text-normal);
+    font: var(--font-semibold) var(--mt-display)/1.45 var(--font-text);
+    margin: 0;
+  }
+  .mind-trace-view .mt-native-pane .mt-thought-sheet .mind-trace-seeing-field {
+    display: grid;
+    gap: 10px;
+    margin-top: 26px;
+    color: var(--text-muted);
+    font: var(--font-ui-medium)/1.5 var(--font-interface);
+  }
+  .mind-trace-view .mt-native-pane .mt-thought-sheet .mind-trace-seeing-field textarea {
+    --mt-ruling: color-mix(in srgb, var(--text-muted) 20%, transparent);
+    border: none;
+    padding: 0 4px 4px;
+    color: var(--text-normal);
+    font: var(--font-text-size)/2em var(--font-text);
+    border-radius: 0;
+    box-shadow: none;
+    resize: vertical;
+    background: repeating-linear-gradient(transparent 0 calc(2em - 1px), var(--mt-ruling) calc(2em - 1px) 2em) local;
+  }
+  .mind-trace-view .mt-native-pane .mt-thought-sheet .mind-trace-seeing-field textarea:focus {
+    --mt-ruling: color-mix(in srgb, var(--interactive-accent) 55%, transparent);
+  }
+  @container mt-file (max-width: 660px) {
+    .mind-trace-view .mt-reader-page .mt-period-scores { grid-template-columns: 100%; gap: 10px; }
+    .mind-trace-view .mt-reader-page .mt-period-scores > :is(div, button) {
+      padding: 0;
+      border: 0;
+      grid-template-columns: 1fr 1fr;
+      align-items: center;
+    }
+    .mind-trace-view .mt-reader-page .mt-period-scores > * > span { gap: 4px 8px; }
+    .mind-trace-view .mt-reader-page .mt-period-scores > * > span:last-child { justify-content: space-between; }
+    .mind-trace-view .mt-reader-page .mt-period-scores strong { font-size: var(--mt-reading); }
+  }
+}

@@ -1,10 +1,14 @@
 // src/settings.ts
 import * as obsidian from "obsidian";
-import { CORE_QUESTIONS, DEFAULT_SETTINGS, configuredAdaptiveQuestionLimit, configuredCoreQuestions } from "./defaults";
+import { problemDetails, problemSummary } from "./page-feedback";
+import { configuredCoreQuestionSkippable, CORE_QUESTIONS, DEFAULT_SETTINGS, configuredAdaptiveQuestionLimit, configuredCoreQuestions } from "./defaults";
 import { errorMessage, showMindTraceFieldError } from "./journal-view";
-import { attachLlmActivityStatus, captureMindTraceContext, isChatCompletionsProvider, openMindTraceOperation, restoreMindTraceContext } from "./providers";
+import { AUTO_LOCK_MINUTES, autoLockLabel, autoLockMinutes } from "./privacy";
+import { moveFolderContents } from "./path-migration";
+import { pendingDrafts } from "./dated-drafts";
+import { DEFAULT_PATH_SETTINGS, normalizeChildFolderValue, normalizeVaultFolderValue, resolveJournalFolder, resolveMindTraceRoot, resolveObservationFolder, resolveReportRootFolder, validatePathSettings } from "./paths";
+import { attachLlmActivityStatus, captureMindTraceContext, isBaseUrlProvider, openMindTraceOperation, restoreMindTraceContext } from "./providers";
 import { mindTraceWindow, showMindTraceNotice } from "./runtime-preamble";
-import { normalizeReportFolderValue, observationFolder, resolveReportFolder } from "./weekly-report";
 
 export { MindTraceSettingTab, PROVIDER_LABELS };
 var PROVIDER_LABELS = {
@@ -52,7 +56,7 @@ var PrivacyPasswordModal = class extends obsidian.Modal {
   }
   onOpen() {
     const { contentEl } = this;
-    this.modalEl.addClass("mind-trace-password-modal-shell", "mind-trace-dialog-shell");
+    this.modalEl.addClass("mt-native-dialog", "mind-trace-surface", "mind-trace-password-modal-shell", "mind-trace-dialog-shell");
     contentEl.empty();
     contentEl.addClass("mind-trace-password-modal");
     const configured = this.plugin.isPasswordConfigured();
@@ -175,85 +179,35 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
     this.plugin = plugin;
   }
   connectionTestBusy = false;
+  private activeSection = "";
+  private settingsQuery = "";
   display(preserveContext = false) {
     const { containerEl } = this;
     const context = preserveContext ? captureMindTraceContext(containerEl) : null;
     containerEl.empty();
-    containerEl.addClass("mind-trace-settings");
+    containerEl.addClass("mind-trace-surface", "mind-trace-settings");
     const providerSection = this.createSection(
       "模型与连接",
-      "用于个性化追问、整理日记和生成反思。"
+      "用于追问、整理日记、生成周记和月记，以及按需分析照见中的问题。"
     );
     const providerCard = providerSection.createDiv({ cls: "mind-trace-provider-card" });
     this.renderProviderCard(providerCard);
+    this.preferenceToggle(providerSection, "aiTasksInBackground", "AI 任务默认后台运行",
+      "整理日记、生成回顾和照见时，进度收在窗口右下角。发送前的确认照常保留。");
     this.renderDialogueSettings();
+    const pathSection = this.createSection(
+      "文件与目录",
+      "日记、报告和照见使用心迹根目录下的独立子目录。"
+    );
+    this.renderPathSettings(pathSection);
     const journalSection = this.createSection(
-      "日记与反思",
-      "决定日记保存在哪里，以及心迹如何回应你。"
+      "日记与回顾",
+      "调整日记的排版和心迹回应你的方式。"
     );
-    const reportFolderDescriptionUpdates = [];
-    let journalFolderText;
-    let committedJournalFolder = normalizeReportFolderValue(this.plugin.settings.journalFolder);
-    let journalFolderMigrationQueue = Promise.resolve();
-    const commitJournalFolder = (rawValue) => {
-      const nextFolder = normalizeReportFolderValue(rawValue);
-      journalFolderMigrationQueue = journalFolderMigrationQueue.then(async () => {
-        if (nextFolder === committedJournalFolder) {
-          journalFolderText?.setValue(committedJournalFolder);
-          return;
-        }
-        if (nextFolder.length === 0) {
-          journalFolderText?.setValue(committedJournalFolder);
-          showMindTraceNotice("日记目录不能为空");
-          return;
-        }
-        let folderMoved = false;
-        try {
-          const movedFileCount = await this.moveJournalFolderContents(committedJournalFolder, nextFolder);
-          folderMoved = true;
-          this.plugin.settings.journalFolder = nextFolder;
-          await this.plugin.saveSettings();
-          committedJournalFolder = nextFolder;
-          journalFolderText?.setValue(nextFolder);
-          for (const updateDescription of reportFolderDescriptionUpdates) {
-            updateDescription();
-          }
-          this.plugin.refreshJournalViews();
-          this.plugin.refreshWeeklyEventViews();
-          showMindTraceNotice(
-            movedFileCount > 0
-              ? `日记目录已更新，已迁移 ${movedFileCount} 个文件`
-              : "日记目录已更新"
-          );
-        } catch (error) {
-          if (folderMoved) {
-            committedJournalFolder = nextFolder;
-            this.plugin.settings.journalFolder = nextFolder;
-            journalFolderText?.setValue(nextFolder);
-            showMindTraceNotice(`文件已移动，但日记目录设置保存失败：${errorMessage(error)}`, 8e3);
-            return;
-          }
-          journalFolderText?.setValue(committedJournalFolder);
-          showMindTraceNotice(`日记目录未修改：${errorMessage(error)}`, 8e3);
-        }
-      });
-      void journalFolderMigrationQueue;
-    };
-    new obsidian.Setting(journalSection).setName("日记目录").setDesc("心迹日记在当前 vault 中的保存目录；修改后会同时迁移原目录中的文件").addText(
-      (text) => {
-        journalFolderText = text;
-        text.setPlaceholder("Mind trace").setValue(committedJournalFolder);
-        text.inputEl.addEventListener("blur", () => commitJournalFolder(text.getValue()));
-        text.inputEl.addEventListener("keydown", (event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            text.inputEl.blur();
-          }
-        });
-      }
-    );
+    this.preferenceToggle(journalSection, "journalRuledLines", "日记正文横线", "在待保存和已保存的日记正文下显示淡横线。");
+    this.preferenceToggle(journalSection, "journalFirstLineIndent", "日记首行缩进", "正文每段首行缩进两个字。校样和阅读页同步生效，原文不变。");
     const historySetting = new obsidian.Setting(journalSection).setName("参考近期日记").setDesc(
-      `用于按需追问和日记反思；当前参考最近 ${this.plugin.settings.historyDays} 天，0 表示关闭`
+      `用于追问和整理日记。近期窗口为 ${this.plugin.settings.historyDays} 天，另外按主题检索过去一年。0 关闭日记历史，保留已确认偏好`
     );
     let historyText;
     let historySlider;
@@ -264,7 +218,7 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
       const value = Math.max(0, Math.min(30, Math.round(raw)));
       this.plugin.settings.historyDays = value;
       historySetting.setDesc(
-        `用于按需追问和日记反思；当前参考最近 ${value} 天，0 表示关闭`
+        `用于追问和整理日记。当前参考最近 ${value} 天，0 表示关闭`
       );
       if (source !== "text") {
         historyText?.setValue(String(value));
@@ -300,7 +254,7 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
         });
       }
     );
-    new obsidian.Setting(journalSection).setName("反思语气").setDesc("控制洞察和建议的默认表达方式").addDropdown((dropdown) => {
+    new obsidian.Setting(journalSection).setName("回顾语气").setDesc("控制周记和月记的表达方式").addDropdown((dropdown) => {
       for (const [value, label] of Object.entries(TONE_LABELS)) {
         dropdown.addOption(value, label);
       }
@@ -317,10 +271,10 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
     );
     const analysisSection = this.createSection(
       "回顾与分析",
-      "按自然周与自然月生成结构化回顾；只有进入已解锁的心迹主页或回顾页时才会请求模型。"
+      "进入已解锁的主页、回顾或日记阅读页时检查。生成会把日记正文、自评、事件、切片和相关历史线索发送给当前模型，缺失的事件会补写回原日记。"
     );
-    new obsidian.Setting(analysisSection).setName("自动补齐上周周报").setDesc(
-      "每个应用会话对最近一个完整周最多自动尝试一次；生成前会联合校准未人工确认的事件并写回日记。"
+    new obsidian.Setting(analysisSection).setName("自动补齐上周周记").setDesc(
+      "每次启动最多自动尝试一次。达到条件后，生成缺失的上周周记或补全未改动的新预览，并保留历史版本。旧版预览、手动编辑过的文件和正式周记需手动更新。"
     ).addToggle((toggle) => toggle.setValue(this.plugin.settings.weeklyReportAutoGenerate !== false).onChange(async (value) => {
       this.plugin.settings.weeklyReportAutoGenerate = value;
       await this.plugin.saveSettings();
@@ -328,7 +282,7 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
     }));
     const minimumDays = Math.min(7, Math.max(4, Number(this.plugin.settings.weeklyReportMinimumDays) || 5));
     this.plugin.settings.weeklyReportMinimumDays = minimumDays;
-    const minimumSetting = new obsidian.Setting(analysisSection).setName("周报最低记录日").setDesc(
+    const minimumSetting = new obsidian.Setting(analysisSection).setName("周记最低记录日").setDesc(
       `当前为 ${minimumDays} 天；低于门槛时不调用模型`
     );
     minimumSetting.addSlider((slider) => {
@@ -340,6 +294,37 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
       this.plugin.refreshJournalViews();
       });
     });
+    const weeklyExperience = this.plugin.settings.weeklyReportExperience;
+    new obsidian.Setting(analysisSection).setName("主题章节上限").setDesc("只决定最多展开几条生活主线；记录不足时会自动减少。")
+      .addDropdown((dropdown) => dropdown.addOption("2", "最多 2 章").addOption("3", "最多 3 章").addOption("4", "最多 4 章").setValue(String(weeklyExperience.maxThemeChapters)).onChange(async (value) => {
+        weeklyExperience.maxThemeChapters = Number(value);
+        await this.plugin.saveSettings();
+      }));
+    new obsidian.Setting(analysisSection).setName("周记阅读密度").setDesc("控制章节展开程度，不改变事实与证据要求。")
+      .addDropdown((dropdown) => dropdown.addOption("compact", "简洁").addOption("balanced", "均衡").addOption("rich", "丰富").setValue(weeklyExperience.readingDensity).onChange(async (value) => {
+        weeklyExperience.readingDensity = value;
+        await this.plugin.saveSettings();
+      }));
+    new obsidian.Setting(analysisSection).setName("轻量观察篇幅").setDesc("只在跨日证据能形成有效观察时显示，不强迫每个主题输出，也不增加每章建议。")
+      .addDropdown((dropdown) => dropdown.addOption("off", "关闭").addOption("concise", "简洁").addOption("deep", "稍详细").setValue(weeklyExperience.topicAnalysisDepth).onChange(async (value) => {
+        weeklyExperience.topicAnalysisDepth = value;
+        await this.plugin.saveSettings();
+      }));
+    new obsidian.Setting(analysisSection).setName("历史 callback 范围").setDesc("自适应会先看上周，再看最近四周，最后只沿已持续追踪的线索回望更早记录。")
+      .addDropdown((dropdown) => dropdown.addOption("previous-week", "仅上周").addOption("four-weeks", "最近四周").addOption("adaptive", "自适应历史").setValue(weeklyExperience.callbackRange).onChange(async (value) => {
+        weeklyExperience.callbackRange = value;
+        await this.plugin.saveSettings();
+      }));
+    new obsidian.Setting(analysisSection).setName("周记收束方式").setDesc("默认自然收束，不额外添加建议；明确的计划和已有尝试的后续仍会保留。")
+      .addDropdown((dropdown) => dropdown.addOption("none", "自然收束（不额外建议）").addOption("experiment", "一个小尝试").addOption("suggestions", "建议清单").addOption("question", "只留问题").setValue(weeklyExperience.guidanceMode).onChange(async (value) => {
+        weeklyExperience.guidanceMode = value;
+        await this.plugin.saveSettings();
+      }));
+    new obsidian.Setting(analysisSection).setName("显示扩展附录").setDesc("附录默认折叠，包含完整事件图谱与数据覆盖说明；生活片段始终保留在正文。")
+      .addToggle((toggle) => toggle.setValue(weeklyExperience.showAppendix !== false).onChange(async (value) => {
+        weeklyExperience.showAppendix = value;
+        await this.plugin.saveSettings();
+      }));
     const weeklyEventLimit = Math.min(100, Math.max(10, Math.round((Number(this.plugin.settings.weeklyEventLimit) || 50) / 5) * 5));
     this.plugin.settings.weeklyEventLimit = weeklyEventLimit;
     const eventLimitSetting = new obsidian.Setting(analysisSection).setName("每周事件上限").setDesc(
@@ -374,57 +359,8 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
       this.plugin.refreshWeeklyEventViews();
       });
     });
-    const addReportFolderSetting = (type, name, settingKey) => {
-      const setting = new obsidian.Setting(analysisSection).setName(name);
-      let text;
-      let followButton;
-      const updateDescription = () => {
-        const configured = normalizeReportFolderValue(this.plugin.settings[settingKey]);
-        let resolved;
-        try {
-          resolved = type === "observation" ? observationFolder(this.plugin.settings) : resolveReportFolder(this.plugin.settings, type);
-        } catch {
-          resolved = "无法解析（请先设置有效的日记目录）";
-        }
-        setting.setDesc(
-          `留空即可跟随日记目录；当前实际路径：${resolved}${configured.length === 0 ? "（跟随日记目录）" : ""}`
-        );
-        followButton?.setDisabled(configured.length === 0);
-      };
-      reportFolderDescriptionUpdates.push(updateDescription);
-      setting.addText((control) => {
-        text = control;
-        const current = normalizeReportFolderValue(this.plugin.settings[settingKey]);
-        this.plugin.settings[settingKey] = current;
-        control.setPlaceholder("留空以跟随日记目录").setValue(current).onChange(async (value) => {
-          const normalized = normalizeReportFolderValue(value);
-          this.plugin.settings[settingKey] = normalized;
-          if (control.getValue() !== normalized) {
-            control.setValue(normalized);
-          }
-          updateDescription();
-          await this.plugin.saveSettings();
-          this.plugin.refreshJournalViews();
-        });
-        control.inputEl.addEventListener("blur", () => {
-          control.setValue(normalizeReportFolderValue(this.plugin.settings[settingKey]));
-        });
-      });
-      setting.addButton((button) => {
-        followButton = button;
-        return button.setButtonText("跟随日记目录").onClick(async () => {
-          this.plugin.settings[settingKey] = "";
-          text?.setValue("");
-          updateDescription();
-          await this.plugin.saveSettings();
-          this.plugin.refreshJournalViews();
-        });
-      });
-      updateDescription();
-    };
-    addReportFolderSetting("weekly", "周报保存位置", "weeklyReportFolder");
-    new obsidian.Setting(analysisSection).setName("自动补齐上月月报").setDesc(
-      "每个应用会话对最近一个完整月最多自动尝试一次；只创建缺失月报，不覆盖预览、过期或手工编辑文件。"
+    new obsidian.Setting(analysisSection).setName("自动补齐上月月记").setDesc(
+      "每次启动最多自动尝试一次。达到条件后，生成缺失的上月月记或补全未改动的新预览，并保留历史版本。旧版预览、手动编辑过的文件和正式月记需手动更新。"
     ).addToggle((toggle) => toggle.setValue(this.plugin.settings.monthlyReportAutoGenerate !== false).onChange(async (value) => {
       this.plugin.settings.monthlyReportAutoGenerate = value;
       await this.plugin.saveSettings();
@@ -432,14 +368,14 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
     }));
     const minimumWeeks = Math.min(5, Math.max(1, Number(this.plugin.settings.monthlyReportMinimumWeeks) || 4));
     this.plugin.settings.monthlyReportMinimumWeeks = minimumWeeks;
-    const minimumMonthSetting = new obsidian.Setting(analysisSection).setName("月报最低周报数").setDesc(
-      `当前为 ${minimumWeeks} 份；完整自然月达到该数量的已生成周报后，才会生成正式月报`
+    const minimumMonthSetting = new obsidian.Setting(analysisSection).setName("月记自动整理最低记录周数").setDesc(
+      `当前为 ${minimumWeeks} 周；仅限制自动整理。手动月记有 1 个记录日即可，无需先生成周记`
     );
     minimumMonthSetting.addSlider((slider) => {
       slider.sliderEl.setAttribute("data-mind-trace-focus-key", "monthly-minimum-weeks");
       return slider.setLimits(1, 5, 1).setValue(minimumWeeks).setDynamicTooltip().onChange(async (value) => {
         this.plugin.settings.monthlyReportMinimumWeeks = value;
-        minimumMonthSetting.setDesc(`当前为 ${value} 份；完整自然月达到该数量的已生成周报后，才会生成正式月报`);
+        minimumMonthSetting.setDesc(`当前为 ${value} 周；仅限制自动整理。手动月记有 1 个记录日即可，无需先生成周记`);
         await this.plugin.saveSettings();
         this.plugin.refreshJournalViews();
       });
@@ -447,26 +383,88 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
     const monthlyGraphEventLimit = Math.min(200, Math.max(50, Math.round((Number(this.plugin.settings.monthlyGraphEventLimit) || 100) / 10) * 10));
     this.plugin.settings.monthlyGraphEventLimit = monthlyGraphEventLimit;
     const monthlyGraphSetting = new obsidian.Setting(analysisSection).setName("月图谱显示事件数").setDesc(
-      `当前月报星图显示 ${monthlyGraphEventLimit} 件；折叠事件账保留全部事件`
+      `当前月记星图显示 ${monthlyGraphEventLimit} 件；折叠事件账保留全部事件`
     );
     monthlyGraphSetting.addSlider((slider) => {
       slider.sliderEl.setAttribute("data-mind-trace-focus-key", "monthly-graph-event-limit");
       return slider.setLimits(50, 200, 10).setValue(monthlyGraphEventLimit).setDynamicTooltip().onChange(async (value) => {
         this.plugin.settings.monthlyGraphEventLimit = value;
-        monthlyGraphSetting.setDesc(`当前月报星图显示 ${value} 件；折叠事件账保留全部事件`);
+        monthlyGraphSetting.setDesc(`当前月记星图显示 ${value} 件；折叠事件账保留全部事件`);
         await this.plugin.saveSettings();
         this.plugin.refreshJournalViews();
         this.plugin.refreshWeeklyEventViews();
       });
     });
-    addReportFolderSetting("monthly", "月报保存位置", "monthlyReportFolder");
-    addReportFolderSetting("observation", "观照保存位置", "observationFolder");
+    const continuitySection = this.createSection(
+      "连续记忆",
+      "控制哪些经历可以再次出现。回望偏好只保存标识和日期，不复制日记正文。"
+    );
+    if (this.plugin.isPrivacyUnlocked() && this.plugin.readingFeedback?.length) {
+      const controls = continuitySection.createEl("details", { cls: "mt-reading-restores" });
+      controls.createEl("summary", { text: "暂停提起与已解除的关联 · " + this.plugin.readingFeedback.length });
+      for (const rule of [...this.plugin.readingFeedback].reverse()) {
+        const dates = rule.refs.map(r => r.date.replaceAll("-", ".")).join(" 与 ");
+        const apart = rule.action === "apart";
+        new obsidian.Setting(controls).setName(dates).setDesc(apart ? "这两件事不再自动关联" : "这件事暂不主动提起")
+          .addButton(button => button.setButtonText(apart ? "允许关联" : "恢复提起").onClick(async () => {
+            button.setDisabled(true);
+            try { await this.plugin.setReadingRule(rule, false); this.display(); }
+            catch { button.setDisabled(false); showMindTraceNotice("暂时无法恢复，请稍后再试。"); }
+          }));
+      }
+    }
+    const dormantDays = Math.min(90, Math.max(7, Math.round(Number(this.plugin.settings.continuityDormantDays) || 21)));
+    this.plugin.settings.continuityDormantDays = dormantDays;
+    new obsidian.Setting(continuitySection).setName("未决事项静默期").setDesc(
+      `当前为 ${dormantDays} 天；超过静默期没有新进展的未决事项，会在记录时被温和地提起一次`
+    ).addSlider((slider) => slider.setLimits(7, 90, 1).setValue(dormantDays).setDynamicTooltip().onChange(async (value) => {
+      this.plugin.settings.continuityDormantDays = Math.round(value);
+      await this.plugin.saveSettings();
+    }));
+    const historyCap = Math.min(2000, Math.max(50, Math.round(Number(this.plugin.settings.callbackHistoryCap) || 500)));
+    this.plugin.settings.callbackHistoryCap = historyCap;
+    new obsidian.Setting(continuitySection).setName("Callback 记录上限").setDesc(
+      `当前为 ${historyCap} 条；超过上限后清理最早的记录`
+    ).addSlider((slider) => slider.setLimits(50, 2000, 50).setValue(historyCap).setDynamicTooltip().onChange(async (value) => {
+      this.plugin.settings.callbackHistoryCap = Math.round(value);
+      await this.plugin.saveSettings();
+    }));
+    const preferences = Array.isArray(this.plugin.preferences) ? this.plugin.preferences : [];
+    if (preferences.length === 0) {
+      new obsidian.Setting(continuitySection).setName("已记住的偏好").setDesc(
+        "还没有记住的偏好。当你确认后，会自动出现在这里，并影响追问与日记整理的方式。"
+      );
+    } else {
+      for (const preference of preferences) {
+        new obsidian.Setting(continuitySection).setName("已记住的偏好").setDesc(preference.text).addButton((button) => button.setButtonText("删除").onClick(async () => {
+          this.plugin.removePreference(preference.id);
+          this.display();
+        }));
+      }
+    }
+    const calibrated = Array.isArray(this.plugin.userCalibratedMemory) ? this.plugin.userCalibratedMemory : [];
+    if (calibrated.length === 0) {
+      new obsidian.Setting(continuitySection).setName("已校准的变化记忆").setDesc(
+        "还没有校准过的变化。在照见中确认或修正变化线索后，可以回到这里查看。"
+      );
+    } else {
+      const kindLabels = { judgment: "判断", thought: "想法", intention: "意向", goal: "目标" };
+      for (const item of calibrated) {
+        const feedbackLabels = { confirmed: "已确认", partial: "部分符合", rejected: "不太像", uncertain: "还说不清" };
+        new obsidian.Setting(continuitySection).setName("已校准的变化记忆").setDesc(
+          `${kindLabels[item.kind] ?? item.kind} · ${item.beforeDate} → ${item.nowDate} · ${feedbackLabels[item.feedback] ?? item.feedback}${item.experiment.length > 0 ? ` · 小实验：${item.experiment}` : ""}`
+        ).addButton((button) => button.setButtonText("删除").onClick(async () => {
+          this.plugin.removeCalibration(item.id);
+          this.display();
+        }));
+      }
+    }
     const privacySection = this.createSection(
       "隐私与草稿",
       "心迹密码可选：设置后保护插件界面，不会加密 Vault 中的 Markdown 原文；未完成问答保存在插件 data.json 中。"
     );
     new obsidian.Setting(privacySection).setName("心迹密码").setDesc(
-      this.plugin.isPasswordConfigured() ? this.plugin.isPrivacyUnlocked() ? "已设置 · 当前已解锁，两小时后自动锁定" : "已设置 · 当前已锁定" : "可选：未设置时可直接进入，首次进入时也可以选择暂不设置"
+      this.plugin.isPasswordConfigured() ? this.plugin.isPrivacyUnlocked() ? "已设置 · 当前已解锁" : "已设置 · 当前已锁定" : "可选：未设置时可直接进入，首次进入时也可以选择暂不设置"
     ).addButton(
       (button) => button.setButtonText(this.plugin.isPasswordConfigured() ? "管理密码" : "设置密码").onClick(() => {
         new PrivacyPasswordModal(this.app, this.plugin, () => this.display(true)).open();
@@ -474,46 +472,89 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
     ).addButton(
       (button) => button.setButtonText("立即锁定").setDisabled(!this.plugin.isPasswordConfigured() || !this.plugin.isPrivacyGateEnabled() || !this.plugin.isPrivacyUnlocked()).onClick(() => {
         this.plugin.lockPrivacy(true);
-        this.display(true);
       })
     );
-    new obsidian.Setting(privacySection).setName("清除未完成草稿").setDesc(
-      this.plugin.draft === null ? "当前没有未完成草稿" : "清除评分、问答和尚未保存的生成结果"
-    ).addButton(
-      (button) => button.setButtonText("清除").setWarning().setDisabled(this.plugin.draft === null).onClick(() => {
-        openMindTraceOperation(this.app, this.plugin, {
-          eyebrow: "心迹设置 · 草稿",
-          title: "清除未完成草稿？",
-          description: "评分、问答和尚未保存的生成结果都会被清除，此操作无法撤销。",
-          confirmLabel: "清除草稿",
-          warning: true,
-          stages: ["清除未完成内容"],
-          run: async (update) => {
-            update({ stage: 1, total: 1, title: "清除未完成内容", detail: "正在更新本地草稿状态。" });
-            await this.plugin.setDraft(null);
-          },
-          onSuccess: () => this.display(true),
-          successTitle: "草稿已清除",
-          successDetail: "未完成的评分、问答和校样已经清除。",
-          successLabel: "返回设置",
-          backgroundSuccess: "心迹草稿已清除"
-        });
-      })
-    );
+    const protectedView = this.plugin.isPasswordConfigured() && this.plugin.isPrivacyGateEnabled();
+    const locked = protectedView && !this.plugin.isPrivacyUnlocked();
+    const lockDescription = locked ? "请先解锁心迹，再调整时长。" : protectedView
+      ? "从本次解锁开始计时。若已超过新时长，心迹会立即锁定。"
+      : "设置密码后生效，每次解锁时开始计时。";
+    new obsidian.Setting(privacySection).setName("自动锁定时长").setDesc(lockDescription).addDropdown(dropdown => {
+      for (const minutes of AUTO_LOCK_MINUTES) dropdown.addOption(String(minutes), autoLockLabel(minutes));
+      const saved = () => String(autoLockMinutes(this.plugin.settings.autoLockMinutes));
+      dropdown.setDisabled(locked).setValue(saved()).onChange(async value => {
+        dropdown.setDisabled(true);
+        try {
+          await this.plugin.setAutoLockMinutes(autoLockMinutes(value));
+        } catch (error) {
+          dropdown.setValue(saved());
+          showMindTraceNotice("自动锁定时长保存失败，" + errorMessage(error));
+        } finally {
+          if (dropdown.selectEl.isConnected) dropdown.setDisabled(protectedView && !this.plugin.isPrivacyUnlocked());
+        }
+      });
+    });
+    const drafts = pendingDrafts(this.plugin);
+    if (!drafts.length || !this.plugin.isPrivacyUnlocked()) {
+      new obsidian.Setting(privacySection).setName("未完成草稿").setDesc(this.plugin.isPrivacyUnlocked() ? "当前没有未完成草稿" : "解锁心迹后可按日期管理草稿");
+    } else {
+      for (const draft of drafts) {
+        new obsidian.Setting(privacySection)
+          .setName(`${draft.entryDate} 的草稿`)
+          .setDesc("只清除当天的随手记、评分、问答和校样")
+          .addButton(button => button.setButtonText("清除").setWarning().onClick(() => {
+            if (!this.plugin.isPrivacyUnlocked()) return;
+            openMindTraceOperation(this.app, this.plugin, {
+              eyebrow: "心迹设置 · 草稿",
+              title: `清除 ${draft.entryDate} 的草稿？`,
+              description: "当天的随手记、评分、问答和校样都会被清除，此操作无法撤销。",
+              confirmLabel: "清除草稿",
+              warning: true,
+              stages: ["清除未完成内容"],
+              run: async (update) => {
+                update({ stage: 1, total: 1, title: "清除未完成内容", detail: "正在更新本地草稿状态。" });
+                await this.plugin.discardDraft(draft);
+              },
+              onSuccess: () => this.display(true),
+              successTitle: "草稿已清除",
+              successDetail: `${draft.entryDate} 的草稿已清除，其他日期的草稿仍保留。`,
+              successLabel: "返回设置",
+              backgroundSuccess: "心迹草稿已清除"
+            });
+          }));
+      }
+    }
+    this.mountSectionIndex(preserveContext);
     if (context !== null) {
       restoreMindTraceContext(containerEl, context);
     }
   }
+  private preferenceToggle(section: HTMLElement, key: "journalRuledLines" | "journalFirstLineIndent" | "aiTasksInBackground", name: string, description: string) {
+    const saved = () => this.plugin.settings[key] ?? DEFAULT_SETTINGS[key];
+    new obsidian.Setting(section).setName(name).setDesc(description).addToggle(toggle => {
+      toggle.setValue(saved()).onChange(async value => {
+        toggle.setDisabled(true);
+        try {
+          await this.plugin.setDisplayPreference(key, value);
+        } catch (error) {
+          toggle.setValue(saved());
+          showMindTraceNotice(name + "保存失败，" + errorMessage(error));
+        } finally {
+          toggle.setDisabled(false);
+        }
+      });
+    });
+  }
   renderDialogueSettings() {
     const section = this.createSection(
       "对话结构",
-      "安排心迹先问什么、最多再追问多少。核心问题和数量上限用于下一篇新日记，按需追问会在信息足够时提前结束。"
+      "安排心迹先问什么、最多再追问多少。核心问题和数量上限用于下一篇新日记；按需追问帮助说清经历，也给想展开的感受留下空间。"
     );
     const coreQuestions = configuredCoreQuestions(this.plugin.settings);
     const adaptiveQuestionLimit = configuredAdaptiveQuestionLimit(
       this.plugin.settings
     );
-    new obsidian.Setting(section).setName("个性化问题最大数量").setDesc("这是追问上限，不要求问满；AI 会根据信息是否充足提前停止。0 表示不追问，最多可设 5 个").addText(
+    new obsidian.Setting(section).setName("个性化问题最大数量").setDesc("这是追问上限，不要求问满；有值得澄清或想展开的话题就继续，没有就提前结束。0 表示不追问，最多可设 5 个").addText(
       (text) => {
         text.inputEl.type = "number";
         text.inputEl.min = "0";
@@ -565,6 +606,7 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
       if (questions.length >= 8) {
         return;
       }
+      this.plugin.settings.coreQuestionSkippable = [...configuredCoreQuestionSkippable(this.plugin.settings), false];
       this.plugin.settings.coreQuestions = [
         ...questions,
         "今天还有什么值得记下？"
@@ -609,6 +651,15 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
         this.plugin.settings.coreQuestions = questions;
         void this.plugin.saveSettings();
       });
+      const skipSetting = new obsidian.Setting(row).setName("允许跳过").addToggle((toggle) => {
+        toggle.setValue(configuredCoreQuestionSkippable(this.plugin.settings)[index]).onChange(async (value) => {
+          const flags = configuredCoreQuestionSkippable(this.plugin.settings);
+          flags[index] = value;
+          this.plugin.settings.coreQuestionSkippable = flags;
+          await this.plugin.saveSettings();
+        });
+      });
+      skipSetting.settingEl.addClass("mind-trace-question-skip-setting");
       const actions = row.createDiv({
         cls: "mind-trace-question-config-actions"
       });
@@ -622,6 +673,10 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
           if (index <= 0 || index >= questions.length) {
             return;
           }
+          const flags = configuredCoreQuestionSkippable(this.plugin.settings);
+          const [flag] = flags.splice(index, 1);
+          flags.splice(index - 1, 0, flag);
+          this.plugin.settings.coreQuestionSkippable = flags;
           const [currentQuestion] = questions.splice(index, 1);
           questions.splice(index - 1, 0, currentQuestion);
           this.plugin.settings.coreQuestions = questions;
@@ -640,6 +695,10 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
           if (index < 0 || index >= questions.length - 1) {
             return;
           }
+          const flags = configuredCoreQuestionSkippable(this.plugin.settings);
+          const [flag] = flags.splice(index, 1);
+          flags.splice(index + 1, 0, flag);
+          this.plugin.settings.coreQuestionSkippable = flags;
           const [currentQuestion] = questions.splice(index, 1);
           questions.splice(index + 1, 0, currentQuestion);
           this.plugin.settings.coreQuestions = questions;
@@ -669,6 +728,7 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
               if (questions.length <= 1 || index < 0 || index >= questions.length) {
                 return;
               }
+              this.plugin.settings.coreQuestionSkippable = configuredCoreQuestionSkippable(this.plugin.settings).filter((_, questionIndex) => questionIndex !== index);
               this.plugin.settings.coreQuestions = questions.filter((_, questionIndex) => questionIndex !== index);
               await this.plugin.saveSettings();
             },
@@ -692,6 +752,7 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
           run: async (update) => {
             update({ stage: 1, total: 1, title: "恢复问题列表", detail: "正在保存推荐问题。" });
             this.plugin.settings.coreQuestions = [...CORE_QUESTIONS];
+            this.plugin.settings.coreQuestionSkippable = [false, true, true];
             await this.plugin.saveSettings();
           },
           onSuccess: () => this.display(true),
@@ -702,125 +763,109 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
       })
     );
   }
-  async moveJournalFolderContents(previousPath, nextPath) {
-    if (previousPath === nextPath) {
-      return 0;
-    }
-    if (previousPath.length > 0 && nextPath.startsWith(`${previousPath}/`)) {
-      throw new Error("新日记目录不能位于旧目录内");
-    }
-    const source = this.app.vault.getAbstractFileByPath(previousPath);
-    const destination = this.app.vault.getAbstractFileByPath(nextPath);
-    if (destination !== null && !(destination instanceof obsidian.TFolder)) {
-      throw new Error(`无法迁移日记目录：${nextPath} 已经是文件`);
-    }
-    if (source === null) {
-      return 0;
-    }
-    if (!(source instanceof obsidian.TFolder)) {
-      throw new Error(`无法迁移日记目录：${previousPath} 已经是文件`);
-    }
-
-    const files = [];
-    const sourceFolders = [];
-    const collect = (folder) => {
-      sourceFolders.push(folder);
-      for (const child of [...folder.children]) {
-        if (child instanceof obsidian.TFolder) {
-          collect(child);
-        } else if (child instanceof obsidian.TFile) {
-          files.push(child);
-        }
+  renderPathSettings(section) {
+    let committed = validatePathSettings(this.plugin.settings);
+    const rows = [
+      { key: "rootFolder", name: "心迹根目录", label: "心迹根目录", placeholder: DEFAULT_PATH_SETTINGS.rootFolder },
+      { key: "journalFolder", name: "日记子目录", label: "日记目录", placeholder: DEFAULT_PATH_SETTINGS.journalFolder },
+      { key: "reportFolder", name: "报告子目录", label: "报告目录", placeholder: DEFAULT_PATH_SETTINGS.reportFolder },
+      { key: "observationFolder", name: "照见子目录", label: "照见目录", placeholder: DEFAULT_PATH_SETTINGS.observationFolder }
+    ];
+    const controls = new Map();
+    const descriptions = new Map();
+    let migrationQueue = Promise.resolve();
+    const resolvedPath = (configuration, key) => {
+      if (key === "rootFolder") return resolveMindTraceRoot(configuration);
+      if (key === "journalFolder") return resolveJournalFolder(configuration);
+      if (key === "reportFolder") return resolveReportRootFolder(configuration);
+      return resolveObservationFolder(configuration);
+    };
+    const updateDescriptions = () => {
+      for (const row of rows) {
+        const setting = descriptions.get(row.key);
+        if (setting === void 0) continue;
+        const actual = resolvedPath(committed, row.key);
+        const detail = row.key === "rootFolder"
+          ? `Vault 内的相对目录；当前实际路径：${actual}`
+          : row.key === "reportFolder"
+            ? `相对心迹根目录；周记和月记分别保存在其下的“周报”“月报”目录。当前实际路径：${actual}`
+            : `相对心迹根目录；当前实际路径：${actual}`;
+        setting.setDesc(row.key === "observationFolder"
+          ? `照见沿用原有子目录，默认文件夹名为「镜子」。功能更名不会移动已有记录。当前路径为 ${actual}`
+          : detail);
       }
     };
-    collect(source);
-
-    if (destination === null) {
-      await this.app.fileManager.renameFile(source, nextPath);
-      return files.length;
-    }
-    if (files.length === 0) {
-      return 0;
-    }
-
-    const sourcePrefix = `${previousPath}/`;
-    const entries = files.map((file) => {
-      const oldPath = file.path;
-      const relativePath = oldPath.startsWith(sourcePrefix) ? oldPath.slice(sourcePrefix.length) : file.name;
-      return {
-        file,
-        oldPath,
-        relativePath,
-        targetPath: (0, obsidian.normalizePath)(`${nextPath}/${relativePath}`)
-      };
-    });
-    const folderPaths = new Set<string>();
-    for (const entry of entries) {
-      const parts = entry.relativePath.split("/");
-      parts.pop();
-      let current = nextPath;
-      for (const part of parts) {
-        current = (0, obsidian.normalizePath)(`${current}/${part}`);
-        folderPaths.add(current);
-      }
-      const existing = this.app.vault.getAbstractFileByPath(entry.targetPath);
-      if (existing !== null) {
-        throw new Error(`无法迁移日记目录：目标位置已有文件 ${entry.targetPath}`);
-      }
-    }
-    const foldersToCreate = [...folderPaths].sort(
-      (left, right) => left.split("/").length - right.split("/").length
-    );
-    for (const folderPath of foldersToCreate) {
-      const existing = this.app.vault.getAbstractFileByPath(folderPath);
-      if (existing !== null && !(existing instanceof obsidian.TFolder)) {
-        throw new Error(`无法迁移日记目录：${folderPath} 已经是文件`);
-      }
-    }
-
-    const createdFolders = [];
-    const movedEntries = [];
-    try {
-      for (const folderPath of foldersToCreate) {
-        if (this.app.vault.getAbstractFileByPath(folderPath) === null) {
-          await this.app.vault.createFolder(folderPath);
-          createdFolders.push(folderPath);
+    const commit = (row, rawValue) => {
+      migrationQueue = migrationQueue.then(async () => {
+        const control = controls.get(row.key);
+        const normalized = row.key === "rootFolder"
+          ? normalizeVaultFolderValue(rawValue)
+          : normalizeChildFolderValue(rawValue, committed.rootFolder);
+        if (normalized.length === 0) {
+          control?.setValue(committed[row.key]);
+          showMindTraceNotice(`${row.label}不能为空`);
+          return;
         }
-      }
-      for (const entry of entries) {
-        await this.app.fileManager.renameFile(entry.file, entry.targetPath);
-        movedEntries.push(entry);
-      }
-    } catch (error) {
-      for (const entry of [...movedEntries].reverse()) {
-        const movedFile = this.app.vault.getAbstractFileByPath(entry.targetPath);
-        if (movedFile instanceof obsidian.TFile) {
-          try {
-            await this.app.fileManager.renameFile(movedFile, entry.oldPath);
-          } catch {
-            // Keep the original error; the notice will identify the migration failure.
+        let next;
+        try {
+          next = validatePathSettings({ ...committed, [row.key]: normalized });
+        } catch (error) {
+          control?.setValue(committed[row.key]);
+          showMindTraceNotice(errorMessage(error), 8e3);
+          return;
+        }
+        const previousPath = resolvedPath(committed, row.key);
+        const nextPath = resolvedPath(next, row.key);
+        if (previousPath === nextPath) {
+          control?.setValue(next[row.key]);
+          return;
+        }
+        let folderMoved = false;
+        try {
+          const movedFileCount = await moveFolderContents(this.app, previousPath, nextPath, row.label);
+          folderMoved = true;
+          Object.assign(this.plugin.settings, next);
+          delete this.plugin.settings.weeklyReportFolder;
+          delete this.plugin.settings.monthlyReportFolder;
+          await this.plugin.saveSettings();
+          committed = next;
+          control?.setValue(next[row.key]);
+          updateDescriptions();
+          this.plugin.historyIndex?.clear?.();
+          this.plugin.refreshJournalViews();
+          this.plugin.refreshWeeklyEventViews();
+          showMindTraceNotice(movedFileCount > 0 ? `${row.label}已更新，已迁移 ${movedFileCount} 个文件` : `${row.label}已更新`);
+        } catch (error) {
+          if (folderMoved) {
+            committed = next;
+            Object.assign(this.plugin.settings, next);
+            control?.setValue(next[row.key]);
+            updateDescriptions();
+            showMindTraceNotice(`文件已移动，但${row.label}设置保存失败：${errorMessage(error)}`, 8e3);
+            return;
           }
+          control?.setValue(committed[row.key]);
+          showMindTraceNotice(`${row.label}未修改：${errorMessage(error)}`, 8e3);
         }
-      }
-      for (const folderPath of [...createdFolders].reverse()) {
-        const createdFolder = this.app.vault.getAbstractFileByPath(folderPath);
-        if (createdFolder instanceof obsidian.TFolder && createdFolder.children.length === 0) {
-          try {
-            await this.app.fileManager.trashFile(createdFolder);
-          } catch {
-            // An empty helper folder is harmless if Obsidian still has it locked.
+      });
+      void migrationQueue;
+    };
+    for (const row of rows) {
+      const setting = new obsidian.Setting(section).setName(row.name);
+      descriptions.set(row.key, setting);
+      setting.addText((control) => {
+        controls.set(row.key, control);
+        control.setPlaceholder(row.placeholder).setValue(committed[row.key]);
+        control.inputEl.addEventListener("blur", () => commit(row, control.getValue()));
+        control.inputEl.addEventListener("keydown", (event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            control.inputEl.blur();
           }
-        }
-      }
-      throw new Error(`迁移日记目录时中断：${errorMessage(error)}`);
+        });
+      });
     }
-
-    for (const folder of [...sourceFolders].reverse()) {
-      if (folder.children.length === 0) {
-        await this.app.fileManager.trashFile(folder);
-      }
-    }
-    return entries.length;
+    updateDescriptions();
   }
   createQuestionAction(container, icon, label, disabled, action) {
     const button = container.createEl("button", {
@@ -835,9 +880,62 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
     button.disabled = disabled;
     button.addEventListener("click", action);
   }
+  private mountSectionIndex(preserveContext: boolean) {
+    if (!preserveContext) this.activeSection = this.settingsQuery = "";
+    const root = this.containerEl;
+    const sections = Array.from(root.querySelectorAll<HTMLElement>(".mind-trace-settings-section"));
+    const index = root.createDiv({ cls: "mt-settings-index" });
+    root.prepend(index);
+    const navigation = index.createEl("nav", { attr: { "aria-label": "心迹设置分组" } });
+    const search = index.createEl("input", {
+      attr: { type: "search", placeholder: "查找设置", "aria-label": "按分组或设置名称查找", "data-mind-trace-focus-key": "settings-filter" }
+    });
+    search.value = this.settingsQuery;
+    const empty = root.createEl("p", { cls: "mt-settings-empty", attr: { role: "status" } });
+    const buttons = new Map<string, HTMLButtonElement>();
+    const apply = () => {
+      const query = this.settingsQuery.trim().toLocaleLowerCase();
+      for (const [key, button] of buttons) button.setAttribute("aria-pressed", String(key === this.activeSection));
+      let visible = 0;
+      for (const section of sections) {
+        // Search labels only. Never read credential fields or user-entered values.
+        const title = section.dataset.mtSection;
+        let matches = !query || title.toLocaleLowerCase().includes(query);
+        for (const label of Array.from(section.querySelectorAll(".setting-item-name"))) {
+          const hit = !!query && label.textContent.toLocaleLowerCase().includes(query);
+          label.classList.toggle("mt-settings-hit", hit);
+          if (hit) matches = true;
+        }
+        section.hidden = !matches || !!this.activeSection && title !== this.activeSection;
+        if (!section.hidden) visible++;
+      }
+      empty.setText(visible ? "" : "没有匹配的设置。试试分组名称，或换个关键词。");
+    };
+    const labels: Record<string, string> = {
+      "模型与连接": "连接", "对话结构": "对话", "文件与目录": "文件", "日记与回顾": "日记",
+      "回顾与分析": "回顾", "连续记忆": "记忆", "隐私与草稿": "隐私"
+    };
+    for (const key of ["", ...sections.map(section => section.dataset.mtSection)]) {
+      const button = navigation.createEl("button", {
+        text: labels[key] ?? (key || "全部"), attr: { type: "button", title: key || "全部设置" }
+      });
+      buttons.set(key, button);
+      button.addEventListener("click", () => {
+        this.activeSection = key;
+        this.settingsQuery = search.value = "";
+        apply();
+      });
+    }
+    search.addEventListener("input", () => {
+      this.activeSection = "";
+      this.settingsQuery = search.value;
+      apply();
+    });
+    apply();
+  }
   createSection(title, description) {
     const section = this.containerEl.createEl("section", {
-      cls: "mind-trace-settings-section"
+      cls: "mind-trace-settings-section", attr: { "data-mt-section": title }
     });
     new obsidian.Setting(section).setName(title).setDesc(description).setClass("mind-trace-settings-section-heading").setHeading();
     return section;
@@ -847,7 +945,7 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
     container.addClass("mind-trace-provider-card");
     const kind = this.plugin.settings.activeProvider;
     const configuration = this.plugin.settings.providers[kind];
-    new obsidian.Setting(container).setName("模型服务").setDesc("选择当前用于追问、整理日记以及生成周报、月报的服务").addDropdown((dropdown) => {
+    new obsidian.Setting(container).setName("模型服务").setDesc("选择追问、整理日记、生成周月记和照见分析时使用的服务").addDropdown((dropdown) => {
       dropdown.selectEl.setAttribute("data-mind-trace-focus-key", "active-provider");
       for (const [value, label] of Object.entries(PROVIDER_LABELS)) {
         dropdown.addOption(value, label);
@@ -918,8 +1016,8 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
         refreshCredentialStatus();
       }));
     }
-    if (isChatCompletionsProvider(kind)) {
-      new obsidian.Setting(container).setName("Base URL").setDesc("插件会在该地址后请求 chat/completions").addText(
+    if (isBaseUrlProvider(kind)) {
+      new obsidian.Setting(container).setName("Base URL").setDesc("插件会在该地址后追加当前服务对应的请求路径").addText(
         (text) => text.setPlaceholder(DEFAULT_SETTINGS.providers[kind].baseUrl).setValue(configuration.baseUrl).onChange(async (value) => {
           configuration.baseUrl = value.trim();
           await this.plugin.saveProviderSettings();
@@ -942,14 +1040,21 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
       cls: "mind-trace-llm-inline-status mind-trace-connection-task-status",
       attr: { role: "status", "aria-live": "polite", "aria-atomic": "true" }
     });
-    const stopConnectionStatus = attachLlmActivityStatus(connectionStatus, this.plugin, "正在准备连接测试…");
+    let stopConnectionStatus: () => void;
     openMindTraceOperation(this.app, this.plugin, {
       eyebrow: "心迹设置 · 模型连接",
       title: "测试当前模型连接",
+      errorTitle: "模型连接失败",
       description: "发送一个最小请求，验证模型名称、服务地址和鉴权信息。",
       confirm: false,
       stages: ["准备连接信息", "等待模型响应"],
       run: async (update, { signal }) => {
+        // Retrying from the result dialog uses the same settings row.
+        this.connectionTestBusy = true;
+        button.setDisabled(true);
+        connectionStatus.empty();
+        connectionStatus.removeClass("is-error", "is-success");
+        stopConnectionStatus = attachLlmActivityStatus(connectionStatus, this.plugin, "正在准备连接测试…");
         update({ stage: 1, total: 2, title: "准备连接信息", detail: "正在检查当前模型与鉴权配置。" });
         const provider = this.plugin.createProvider(signal);
         update({ stage: 2, total: 2, title: "等待模型响应", detail: "已发送最小测试请求。" });
@@ -958,7 +1063,7 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
         ], "test");
       },
       onSuccess: (response) => {
-        stopConnectionStatus();
+        stopConnectionStatus?.();
         connectionStatus.empty();
         connectionStatus.addClass("is-success");
         connectionStatus.createSpan({ cls: "mind-trace-llm-status-primary", text: "模型连接正常" });
@@ -967,18 +1072,20 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
         button.setDisabled(false);
       },
       onError: (error) => {
-        stopConnectionStatus();
+        stopConnectionStatus?.();
         connectionStatus.empty();
         connectionStatus.addClass("is-error");
         connectionStatus.createSpan({ cls: "mind-trace-llm-status-primary", text: "模型连接失败" });
-        connectionStatus.createSpan({ cls: "mind-trace-llm-status-detail", text: errorMessage(error) });
+        const fallback = "请检查服务地址、模型名称和鉴权信息。";
+        const message = problemSummary(error, fallback);
+        connectionStatus.createSpan({ cls: "mind-trace-llm-status-detail", text: message });
+        if (message === fallback) problemDetails(connectionStatus, error);
         this.connectionTestBusy = false;
         button.setDisabled(false);
       },
       onCancel: () => {
-        stopConnectionStatus();
+        stopConnectionStatus?.();
         connectionStatus.empty();
-        connectionStatus.addClass("is-error");
         connectionStatus.createSpan({ cls: "mind-trace-llm-status-primary", text: "连接测试已取消" });
         connectionStatus.createSpan({ cls: "mind-trace-llm-status-detail", text: "已停止等待模型响应。" });
         this.connectionTestBusy = false;

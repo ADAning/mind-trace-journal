@@ -21,7 +21,7 @@ function lineSegments(entries, key, range, width = 560, height = 170, left = 24,
   }
   const today = /* @__PURE__ */ new Date();
   const startDate = addLocalDays(today, -(range - 1));
-  const points = entries.map((entry) => {
+  const points = entries.filter(entry => Number.isFinite(entry[key])).map((entry) => {
     const dateParts = entry.date.split("-").map(Number);
     const date = new Date(
       dateParts[0] ?? 0,
@@ -116,16 +116,19 @@ function trendBandPaths(selfPoints, aiPoints) {
 }
 function renderLineChart(container, entries, range, onSelectRange = null, previousEntries = [], aiSeries = null) {
   const section = container.createDiv({ cls: "mind-trace-chart-section" });
+  const isHome = container.closest(".mind-trace-home-shell") !== null;
   const heading = section.createDiv({
     cls: "mind-trace-chart-heading mind-trace-chart-heading-row"
   });
   const headingCopy = heading.createDiv();
-  headingCopy.createDiv({
-    cls: "mind-trace-chart-title",
-    text: "状态趋势",
+  const title = headingCopy.createDiv({
+    cls: `mind-trace-chart-title${isHome ? " mind-trace-home-heading-with-icon" : ""}`,
     attr: { role: "heading", "aria-level": "3" }
   });
-  headingCopy.createEl("p", { text: "实线为自评、虚线为 AI；空白表示当天没有记录" });
+  if (isHome) {
+    (0, obsidian.setIcon)(title.createSpan({ cls: "mind-trace-home-heading-icon", attr: { "aria-hidden": "true" } }), "trending-up");
+  }
+  title.createSpan({ text: "状态趋势" });
   if (onSelectRange !== null) {
     const controls = heading.createDiv({ cls: "mind-trace-range-controls" });
     for (const option of [7, 30, 90]) {
@@ -142,30 +145,26 @@ function renderLineChart(container, entries, range, onSelectRange = null, previo
       });
     }
   }
+  const channels = [["mood", "心情"], ["energy", "精力"], ["stress", "压力"]].filter(([key]) =>
+    entries.some(entry => Number.isFinite(entry[key])) || aiSeries?.some(item => Number.isFinite(item?.ai?.[key])));
+  if (!channels.length) {
+    section.createEl("p", { cls: "mind-trace-trend-foot-empty", attr: { role: "status" },
+      text: entries.length ? `近 ${range} 天的日记没有评分。` : `近 ${range} 天没有日记。` });
+    return section;
+  }
+  headingCopy.createEl("p", { text: "实线为本人标记，虚线为历史 AI 评分。未评分的日期留空。" });
   const currentStats = metricSnapshot(entries);
   const previousStats = metricSnapshot(previousEntries);
   const grid = section.createDiv({ cls: "mind-trace-trend-grid" });
-  for (const [key, label] of [["mood", "心情"], ["energy", "精力"], ["stress", "压力"]]) {
+  for (const [key, label] of channels) {
     renderTrendMini(grid, key, label, entries, range, currentStats, previousStats, aiSeries);
   }
-  const recordedDates = [...new Set((Array.isArray(entries) ? entries : []).map((entry) => typeof entry?.date === "string" ? entry.date : "").filter((date) => date.length > 0))].sort();
-  const aiDates = [...new Set((Array.isArray(aiSeries) ? aiSeries : []).filter((item) => {
-    if (item === null || typeof item !== "object" || typeof item.date !== "string") return false;
-    return ["mood", "energy", "stress"].some((key) => Number.isFinite(Number(item.ai?.[key])));
-  }).map((item) => item.date))].sort();
-  const trendFoot = section.createDiv({ cls: "mind-trace-trend-foot", attr: { role: "status", "aria-live": "polite" } });
-  if (recordedDates.length === 0 && aiDates.length === 0) {
-    trendFoot.createSpan({ cls: "mind-trace-trend-foot-empty", text: "所选范围暂无记录" });
-  } else {
-    const footItem = (label, value, modifier = "") => {
-      const item = trendFoot.createSpan({ cls: `mind-trace-trend-foot-item${modifier.length > 0 ? ` ${modifier}` : ""}` });
-      item.createSpan({ cls: "mind-trace-trend-foot-label", text: label });
-      item.createEl("strong", { text: value });
-    };
-    if (recordedDates.length > 0) {
-      const latest = recordedDates[recordedDates.length - 1];
-      footItem("最近记录", latest.slice(5).replace("-", "/"));
-    }
+  const latest = entries.map(entry => entry.date).sort().at(-1);
+  if (latest) {
+    const trendFoot = section.createDiv({ cls: "mind-trace-trend-foot", attr: { role: "status", "aria-live": "polite" } });
+    const item = trendFoot.createSpan({ cls: "mind-trace-trend-foot-item" });
+    item.createSpan({ cls: "mind-trace-trend-foot-label", text: "最近记录" });
+    item.createEl("strong", { text: latest.slice(5).replace("-", "/") });
   }
   return section;
 }
@@ -199,17 +198,20 @@ function renderTrendMini(container, key, label, entries, range, currentStats, pr
   aiLegend.createSpan({ cls: "mind-trace-trend-legend-line is-ai" });
   aiLegend.appendText("AI");
   const svgWidth = 300;
-  const svgHeight = 152;
+  const svgHeight = 196;
   const left = 30;
   const top = 14;
   const plotWidth = 244;
-  const plotHeight = 106;
+  const plotHeight = 140;
   const svg = svgElement(container, "svg", {
     viewBox: `0 0 ${svgWidth} ${svgHeight}`,
     role: "img",
     "aria-label": `${range} 天${label}趋势，评分范围 1 到 5`
   });
   svg.classList.add("mind-trace-line-chart");
+  if (range > 7) {
+    svg.classList.add("is-long-range");
+  }
   for (let score = 1; score <= 5; score += 1) {
     const y = top + (5 - score) / 4 * plotHeight;
     svg.append(
@@ -250,7 +252,7 @@ function renderTrendMini(container, key, label, entries, range, currentStats, pr
   if (bandPaths.length > 0) {
     const bandLegend = legend.createSpan({ cls: `mind-trace-trend-legend-item mind-trace-trend-legend-band mind-trace-trend-legend-band-${key}` });
     bandLegend.createSpan({ cls: "mind-trace-trend-legend-line is-band", attr: { "aria-hidden": "true" } });
-    bandLegend.appendText("自评–AI 差值");
+    bandLegend.appendText("差值");
     svg.setAttribute("aria-label", `${range} 天${label}趋势，评分范围 1 到 5；阴影表示同一日期自评与 AI 的差值`);
   }
   for (const band of bandPaths) {
@@ -402,22 +404,6 @@ var DashboardComponent = class {
     this.eventsResizeObserver?.disconnect();
     this.eventsResizeObserver = null;
   }
-  renderEmpty(container = this.container) {
-    container.empty();
-    container.addClass("mind-trace-dashboard");
-    const empty = container.createDiv({
-      cls: "mind-trace-empty-state"
-    });
-    empty.createDiv({ cls: "mind-trace-empty-mark", text: "第一天" });
-    empty.createDiv({
-      cls: "mind-trace-empty-title",
-      text: "趋势从一篇日记开始",
-      attr: { role: "heading", "aria-level": "2" }
-    });
-    empty.createEl("p", {
-      text: "完成第一篇心迹日记后，这里会慢慢长出状态、连续记录和主题变化。"
-    });
-  }
   renderTrend(container, entries, range, previousEntries = [], aiSeries = null) {
     this.trendContainer = container;
     this.trendEntries = entries;
@@ -438,7 +424,6 @@ var DashboardComponent = class {
       }
     }
     const streaks = calculateStreaks(entries);
-    const totalSessions = entries.reduce((sum, entry) => sum + entry.sessions, 0);
     const moodAverage = average(entries.map((entry) => entry.mood));
     const addItem = (label, value) => {
       const item = strip.createDiv({ cls: "mind-trace-overview-item" });
@@ -447,7 +432,6 @@ var DashboardComponent = class {
       return item;
     };
     addItem("记录天数", `${recordedDates.size} 天`);
-    addItem("总篇数", `${totalSessions} 篇`);
     const streakItem = addItem("当前连续", `${streaks.current} 天`);
     const today = startOfLocalDay(new Date());
     const dots = streakItem.createDiv({
@@ -469,11 +453,11 @@ var DashboardComponent = class {
         attr: { type: "button", title: `${dateString} 有记录`, "aria-label": `打开 ${dateString} 的日记` }
       }) : dots.createSpan({ cls: dotClass, attr: { title: recorded ? `${dateString} 有记录` : dateString } });
       if (openable) {
-        dot.addEventListener("click", () => this.onOpenEntry(filePath));
+        dot.addEventListener("click", () => this.onOpenEntry(filePath, dateString));
       }
     }
     addItem("最长连续", `${streaks.longest} 天`);
-    addItem("平均心情", moodAverage.toFixed(1));
+    if (moodAverage != null) addItem("平均心情", moodAverage.toFixed(1));
   }
   renderCalendar(entries, container = this.container) {
     this.calendarEntries = entries;
@@ -486,14 +470,19 @@ var DashboardComponent = class {
       return;
     }
     section.empty();
+    const isHome = section.closest(".mind-trace-home-shell") !== null;
     const heading = section.createDiv({
       cls: "mind-trace-chart-heading mind-trace-chart-heading-row"
     });
-    heading.createDiv({
-      cls: "mind-trace-chart-title",
-      text: "心情日历",
+    const title = heading.createDiv({
+      cls: `mind-trace-chart-title${isHome ? " mind-trace-home-heading-with-icon" : ""}`,
       attr: { role: "heading", "aria-level": "3" }
     });
+    if (isHome) {
+      (0, obsidian.setIcon)(title.createSpan({ cls: "mind-trace-home-heading-icon", attr: { "aria-hidden": "true" } }), "calendar-days");
+    }
+    const firstEntry = isHome && !this.calendarEntries.length;
+    title.createSpan({ text: firstEntry ? "记录日历" : "心情日历" });
     const nav = heading.createDiv({ cls: "mind-trace-cal-nav" });
     const previous = nav.createEl("button", {
       cls: "clickable-icon mind-trace-cal-nav-button",
@@ -532,6 +521,7 @@ var DashboardComponent = class {
     const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const todayString = localDateString(new Date());
+    if (firstEntry) next.disabled = localDateString(this.calendarCursor).slice(0, 7) >= todayString.slice(0, 7);
     for (let blank = 0; blank < firstWeekday; blank += 1) {
       grid.createSpan({
         cls: "mind-trace-cal-cell is-blank",
@@ -543,10 +533,11 @@ var DashboardComponent = class {
       const mood = moodByDate.get(dateString);
       const filePath = fileByDate.get(dateString);
       const isToday = dateString === todayString;
-      const openable = (filePath !== void 0 || isToday) && this.onOpenEntry !== null;
+      const openable = this.onOpenEntry !== null && (filePath !== void 0 || dateString <= todayString);
       const classes = ["mind-trace-cal-cell"];
-      if (mood !== void 0) {
-        classes.push(`mind-trace-cal-day-${Math.min(5, Math.max(1, Math.round(mood)))}`);
+      if (filePath) classes.push("is-recorded");
+      if (Number.isFinite(mood)) {
+        classes.push( `mind-trace-cal-day-${Math.min(5, Math.max(1, Math.round(mood)))}`);
       }
       if (isToday) {
         classes.push("is-today");
@@ -554,18 +545,24 @@ var DashboardComponent = class {
       if (openable) {
         classes.push("is-openable");
       }
-      const cellTitle = filePath !== void 0 ? `${dateString} 心情 ${mood.toFixed(1)}` : isToday ? `${dateString} · 开始今天的心迹记录` : dateString;
+      if (!filePath && dateString > todayString) classes.push("is-future");
+      const cellTitle = filePath && !Number.isFinite(mood) ? dateString + " · 有日记" : filePath !== void 0 ? `${dateString} 心情 ${mood.toFixed(1)}` : openable ? `${dateString} · 开始这一天的心迹记录` : dateString;
       const cell = openable ? grid.createEl("button", {
         cls: classes.join(" "),
         text: String(day),
         attr: { type: "button", "aria-label": filePath !== void 0 ? `打开 ${dateString} 的日记` : `开始 ${dateString} 的心迹记录`, title: cellTitle }
       }) : grid.createSpan({ cls: classes.join(" "), text: String(day), attr: { title: cellTitle } });
       if (openable) {
-        cell.addEventListener("click", () => this.onOpenEntry(filePath));
+        cell.addEventListener("click", () => this.onOpenEntry(filePath, dateString));
       }
     }
+    if (firstEntry) return;
     const monthPrefix = `${year}-${String(month + 1).padStart(2, "0")}`;
     const recordedDates = [...moodByDate.keys()].filter((date) => date.startsWith(`${monthPrefix}-`)).sort();
+    if (!recordedDates.length) {
+      section.createEl("p", { cls: "mind-trace-calendar-evidence-empty", text: "这个月没有日记。", attr: { role: "status" } });
+      return;
+    }
     const recordedMoods = recordedDates.map((date) => moodByDate.get(date)).filter((mood) => typeof mood === "number" && Number.isFinite(mood));
     const evidence = section.createDiv({ cls: "mind-trace-calendar-evidence", attr: { "aria-label": `${year}年${month + 1}月记录证据` } });
     const evidenceHeading = evidence.createDiv({ cls: "mind-trace-calendar-evidence-head" });
@@ -576,7 +573,7 @@ var DashboardComponent = class {
     for (let day = 1; day <= daysInMonth; day += 1) {
       const dateString = localDateString(new Date(year, month, day));
       const mood = moodByDate.get(dateString);
-      const moodLabel = typeof mood === "number" && Number.isFinite(mood) ? `心情 ${mood.toFixed(1)}/5` : "无记录";
+      const moodLabel = typeof mood === "number" && Number.isFinite(mood) ? `心情 ${mood.toFixed(1)}/5` : recordedDateSet.has(dateString) ? "有日记" : "无记录";
       const evidenceDay = evidenceStrip.createSpan({
         cls: `mind-trace-calendar-evidence-day${recordedDateSet.has(dateString) ? "" : " is-empty"}`,
         attr: {
@@ -595,10 +592,7 @@ var DashboardComponent = class {
     averageItem.createEl("strong", { text: recordedMoods.length > 0 ? average(recordedMoods).toFixed(1) : "—" });
     const recentItem = evidenceMeta.createSpan({ cls: "mind-trace-calendar-evidence-meta-item" });
     recentItem.createSpan({ text: "最近记录" });
-    recentItem.createEl("strong", { text: recordedDates.length > 0 ? recordedDates[recordedDates.length - 1].slice(5).replace("-", "/") : "—" });
-    if (recordedDates.length === 0) {
-      evidence.createEl("p", { cls: "mind-trace-calendar-evidence-empty", text: "这个月还没有落点。" });
-    }
+    recentItem.createEl("strong", { text: recordedDates.at(-1).slice(5).replace("-", "/") });
   }
   shiftCalendar(offset) {
     this.calendarCursor = new Date(
@@ -622,11 +616,16 @@ var DashboardComponent = class {
     const heading = section.createDiv({
       cls: "mind-trace-chart-heading mind-trace-chart-heading-row"
     });
-    heading.createDiv({
-      cls: "mind-trace-chart-title",
-      text: "年度热力图",
+    const isHome = section.closest(".mind-trace-home-shell") !== null;
+    const isTrajectory = section.closest(".mind-trace-trajectory-calendar") !== null;
+    const title = heading.createDiv({
+      cls: `mind-trace-chart-title${isHome || isTrajectory ? " mind-trace-home-heading-with-icon" : ""}`,
       attr: { role: "heading", "aria-level": "3" }
     });
+    if (isHome || isTrajectory) {
+      (0, obsidian.setIcon)(title.createSpan({ cls: "mind-trace-home-heading-icon", attr: { "aria-hidden": "true" } }), "calendar-days");
+    }
+    title.createSpan({ text: "年度热力图" });
     const nav = heading.createDiv({ cls: "mind-trace-heatmap-nav" });
     const previous = nav.createEl("button", {
       cls: "clickable-icon mind-trace-heatmap-nav-button",
@@ -674,20 +673,8 @@ var DashboardComponent = class {
     const daysInYear = leap ? 366 : 365;
     const weeks = Math.ceil((firstWeekday + daysInYear) / 7);
     const wrap = section.createDiv({ cls: "mind-trace-heatmap-wrap" });
-    // Keep the annual grid legible on desktop while allowing the wrap to
-    // scroll horizontally on narrow panes.  The cell size is also written
-    // into the grid tracks below, so cells remain square instead of
-    // stretching with the available width.
-    const heatCellSize = 16;
-    const heatLabelWidth = 26;
-    const heatGridGap = 3;
     const grid = wrap.createDiv({ cls: "mind-trace-heatmap" });
-    grid.setCssProps({
-      "--mind-trace-heat-cell-size": `${heatCellSize}px`,
-      "--mind-trace-heat-grid-columns": `${heatLabelWidth}px repeat(${weeks}, ${heatCellSize}px)`,
-      "--mind-trace-heat-grid-rows": `repeat(8, ${heatCellSize}px)`,
-      "--mind-trace-heat-grid-width": `${heatLabelWidth + weeks * heatCellSize + weeks * heatGridGap}px`
-    });
+    grid.setCssProps({ "--mind-trace-heat-weeks": String(weeks) });
     for (const [weekday, row] of [["一", 2], ["三", 4], ["五", 6]]) {
       const label = grid.createSpan({
         cls: "mind-trace-heatmap-weekday",
@@ -720,12 +707,12 @@ var DashboardComponent = class {
         const mood = moodByDate.get(dateString);
         const filePath = fileByDate.get(dateString);
         const isToday = dateString === todayString;
-        const openable = (filePath !== void 0 || isToday) && this.onOpenEntry !== null;
+        const openable = this.onOpenEntry !== null && (filePath !== void 0 || dateString <= todayString);
         const classes = ["mind-trace-heat-cell"];
-        if (mood !== void 0) {
+        if (Number.isFinite(mood)) {
           classes.push(`mind-trace-cal-day-${Math.min(5, Math.max(1, Math.round(mood)))}`);
         } else {
-          classes.push("is-empty");
+          classes.push(filePath ? "is-unrated" : "is-empty");
         }
         if (isToday) {
           classes.push("is-today");
@@ -735,8 +722,8 @@ var DashboardComponent = class {
         }
         const weekIndex = Math.floor((dayCursor - 1 + firstWeekday) / 7);
         const weekday = (firstWeekday + dayCursor - 1) % 7;
-        const moodLabel = mood !== void 0 ? `心情 ${mood.toFixed(1)}/5` : "无记录";
-        const cellTitle = filePath !== void 0 ? `${dateString} ${moodLabel}` : isToday ? `${dateString} · ${moodLabel} · 开始今天的心迹记录` : `${dateString} · ${moodLabel}`;
+        const moodLabel = Number.isFinite(mood) ? `心情 ${mood.toFixed(1)}/5` : filePath ? "有日记" : "无记录";
+        const cellTitle = filePath !== void 0 ? `${dateString} ${moodLabel}` : `${dateString} · ${moodLabel} · 开始这一天的心迹记录`;
         const cell = openable ? grid.createEl("button", {
           cls: classes.join(" "),
           attr: {
@@ -747,7 +734,7 @@ var DashboardComponent = class {
         }) : grid.createSpan({ cls: classes.join(" "), attr: { title: cellTitle } });
         cell.setCssProps({ "--mind-trace-heat-grid-column": String(weekIndex + 2), "--mind-trace-heat-grid-row": String(weekday + 2) });
         if (openable) {
-          cell.addEventListener("click", () => this.onOpenEntry(filePath));
+          cell.addEventListener("click", () => this.onOpenEntry(filePath, dateString));
         }
         dayCursor += 1;
       }
@@ -786,12 +773,16 @@ var DashboardComponent = class {
   renderEventsCard(container) {
     const section = container.createDiv({ cls: "mind-trace-chart-section mind-trace-events-card" });
     this.eventsCard = section;
+    const isHome = container.closest(".mind-trace-home-shell") !== null;
     const heading = section.createDiv({ cls: "mind-trace-chart-heading" });
-    heading.createDiv({
-      cls: "mind-trace-chart-title",
-      text: "最近事件",
+    const title = heading.createDiv({
+      cls: `mind-trace-chart-title${isHome ? " mind-trace-home-heading-with-icon" : ""}`,
       attr: { role: "heading", "aria-level": "3" }
     });
+    if (isHome) {
+      (0, obsidian.setIcon)(title.createSpan({ cls: "mind-trace-home-heading-icon", attr: { "aria-hidden": "true" } }), "list");
+    }
+    title.createSpan({ text: "最近事件" });
     heading.createEl("p", { text: "来自所选周期，按时间倒序。" });
     this.eventsContainer = section.createDiv({ cls: "mind-trace-events-list" });
     this.eventsContainer.createEl("p", {
@@ -822,12 +813,13 @@ var DashboardComponent = class {
     for (const row of this.eventsRows) row.hidden = true;
     if (this.eventsFiller !== null) this.eventsFiller.hidden = true;
     const available = Math.max(0, list.clientHeight);
+    const minimumVisible = Math.min(5, this.eventsRows.length);
     let used = 0;
     let visible = 0;
     for (const row of this.eventsRows) {
       row.hidden = false;
       const height = Math.ceil(row.getBoundingClientRect().height);
-      if (visible > 0 && used + height > available) {
+      if (visible >= minimumVisible && visible > 0 && (available <= 0 || used + height > available)) {
         row.hidden = true;
         break;
       }
@@ -881,22 +873,23 @@ var DashboardComponent = class {
       if (insights.recentEvents.length === 0) {
         this.eventsContainer.createEl("p", {
           cls: "mind-trace-empty",
-          text: "还没有提取到事件。"
+          text: "这段时间没有单独记录的事件。"
         });
       } else {
         for (const event of insights.recentEvents) {
           const row = this.eventsContainer.createEl("button", {
-            cls: "mind-trace-event-row",
+            cls: "mind-trace-event-row mind-trace-home-event-row",
             attr: {
               type: "button",
+              "data-event-type": typeof event.typeKey === "string" ? event.typeKey : "other",
               title: event.summary,
               "aria-label": `打开 ${event.date} ${event.time} 的 ${event.type}：${event.title}`
             }
           });
-          row.createSpan({ cls: "mind-trace-event-meta", text: `${event.date.slice(5).replace("-", "/")} ${event.time}` });
-          row.createSpan({ cls: "mind-trace-event-type", text: event.type });
-          row.createSpan({ cls: "mind-trace-event-title", text: event.title });
-          (0, obsidian.setIcon)(row.createSpan({ cls: "mind-trace-event-row-icon", attr: { "aria-hidden": "true" } }), "arrow-right");
+          row.createSpan({ cls: "mind-trace-event-meta mind-trace-home-event-meta", text: `${event.date.slice(5).replace("-", "/")} ${event.time}` });
+          row.createSpan({ cls: `mind-trace-event-type mind-trace-home-event-type is-${typeof event.typeKey === "string" ? event.typeKey : "other"}`, text: event.type });
+          row.createSpan({ cls: "mind-trace-event-title mind-trace-home-event-title", text: event.title });
+          (0, obsidian.setIcon)(row.createSpan({ cls: "mind-trace-event-row-icon mind-trace-home-event-arrow", attr: { "aria-hidden": "true" } }), "arrow-right");
           if (this.onOpenEvent !== null) {
             row.addEventListener("click", () => this.onOpenEvent(event));
           }

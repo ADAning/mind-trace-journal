@@ -1,7 +1,7 @@
 import { DEFAULT_SETTINGS } from "./defaults";
 import {
   PASSWORD_KDF_ITERATIONS,
-  PRIVACY_UNLOCK_DURATION_MS,
+  autoLockMinutes,
   base64ToBytes,
   bytesToBase64,
   constantTimeEqual,
@@ -9,10 +9,11 @@ import {
 } from "./privacy";
 
 export class PrivacyController {
+  private unlockedAt: number | null = null;
   private unlockedUntil = 0;
   private timer: number | null = null;
 
-  constructor(private readonly host: any) {}
+  constructor(private readonly host: any, private readonly now: () => number = Date.now) {}
 
   dispose() {
     this.clearTimer();
@@ -30,7 +31,7 @@ export class PrivacyController {
 
   isUnlocked() {
     if (!this.isGateEnabled()) return true;
-    if (this.unlockedUntil <= Date.now()) {
+    if (this.unlockedUntil <= this.now()) {
       this.unlockedUntil = 0;
       return false;
     }
@@ -98,10 +99,40 @@ export class PrivacyController {
   }
 
   activateUnlock() {
-    this.unlockedUntil = Date.now() + PRIVACY_UNLOCK_DURATION_MS;
-    this.clearTimer();
-    this.timer = this.host.scheduleTimeout(() => this.lock(false), PRIVACY_UNLOCK_DURATION_MS);
+    const now = this.now();
+    this.scheduleLock(now, now);
     this.host.refreshProtectedViews();
+  }
+
+  // Editing a preference cannot start a session or revive an expired one.
+  // Keep the original unlock time, including time spent in the settings tab.
+  async setAutoLockMinutes(value: number) {
+    const minutes = autoLockMinutes(value);
+    const previous = this.host.settings.autoLockMinutes;
+    if (minutes === previous) return;
+    this.host.settings.autoLockMinutes = minutes;
+    try {
+      await this.host.persist();
+    } catch (error) {
+      this.host.settings.autoLockMinutes = previous;
+      throw error;
+    }
+    if (!this.isGateEnabled() || this.unlockedAt === null) return;
+    const now = this.now();
+    if (now >= this.unlockedUntil) this.lock(false);
+    else this.scheduleLock(this.unlockedAt, now);
+  }
+
+  private scheduleLock(startedAt: number, now: number) {
+    const deadline = startedAt + autoLockMinutes(this.host.settings.autoLockMinutes) * 60_000;
+    if (deadline <= now) {
+      this.lock(false);
+      return;
+    }
+    this.clearTimer();
+    this.unlockedAt = startedAt;
+    this.unlockedUntil = deadline;
+    this.timer = this.host.scheduleTimeout(() => this.lock(false), deadline - now);
   }
 
   lock(showNotice = false) {
@@ -112,6 +143,7 @@ export class PrivacyController {
   }
 
   private clearTimer() {
+    this.unlockedAt = null;
     if (this.timer === null) return;
     this.host.cancelTimeout(this.timer);
     this.timer = null;

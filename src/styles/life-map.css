@@ -1,0 +1,1006 @@
+/* Map actions sit beside the trajectory tabs; the graph follows pane width. */
+.mind-trace-map-tools,
+.mind-trace-life-map {
+  min-width: 0;
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  --at-accent: var(--text-accent);
+  --at-wash: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
+  --at-rule: var(--background-modifier-border);
+}
+.mind-trace-life-map {
+  container: mt-life-map / inline-size;
+  --at-person: color-mix(in srgb, var(--color-orange, #bd6030) 77%, var(--text-normal));
+  --at-place: color-mix(in srgb, var(--color-blue, #4189b0) 70%, var(--text-muted));
+  --at-theme: color-mix(in srgb, var(--color-cyan, #248c73) 67%, var(--text-normal));
+  --at-curve: color-mix(in srgb, var(--text-muted) 62%, var(--background-primary));
+  --at-base: var(--background-primary);
+  /* The first-stage illustration uses these two SVG paint variables. */
+  --acc: var(--at-accent);
+  --paper: var(--background-primary);
+}
+.mind-trace-life-map .gr {
+  min-width: 0;
+}
+.mind-trace-map-tools .gr :where(button),
+.mind-trace-life-map .gr :where(button) {
+  appearance: none;
+  box-shadow: none;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  cursor: var(--cursor-link, pointer);
+  font: inherit;
+  line-height: 1.5;
+  text-align: start;
+  white-space: normal;
+}
+.mind-trace-life-map .gr button:disabled {
+  opacity: .6;
+  cursor: default;
+}
+.mind-trace-map-tools .gr button:focus-visible,
+.mind-trace-life-map .gr button:focus-visible,
+.mind-trace-life-map .gr-other:focus-within {
+  outline: 2px solid var(--at-accent);
+  outline-offset: 2px;
+}
+.mind-trace-map-tools .ic,
+.mind-trace-life-map .ic {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+}
+.mind-trace-map-tools .ic > svg,
+.mind-trace-life-map .ic > svg {
+  width: 1.14em;
+  height: 1.14em;
+  color: inherit;
+}
+.mind-trace-map-tools .gr-actions,
+.mind-trace-life-map .gr-actions,
+.mind-trace-map-tools .gr-act,
+.mind-trace-life-map .gr-act,
+.mind-trace-life-map .gr-player,
+.mind-trace-life-map .gr-play,
+.mind-trace-life-map .gr-stops,
+.mind-trace-life-map .gr-key,
+.mind-trace-life-map .at-key,
+.mind-trace-life-map .at-key > span,
+.mind-trace-life-map .at-kind,
+.mind-trace-life-map .gr-choices,
+.mind-trace-life-map .gr-other,
+.mind-trace-life-map .gr-source,
+.mind-trace-life-map .gr-comp-title,
+.mind-trace-life-map .gr-shot-caption,
+.mind-trace-life-map .gr-sheet .link {
+  display: flex;
+  align-items: center;
+}
+.mind-trace-life-map .gr-key,
+.mind-trace-life-map .gr-comp-title {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.mind-trace-life-map .gr-player,
+.mind-trace-life-map .gr-key,
+.mind-trace-life-map .gr-choices,
+.mind-trace-life-map .gr-total,
+.mind-trace-life-map .gr-source,
+.mind-trace-life-map .gr-strip small,
+.mind-trace-life-map .gr-shot-caption small,
+.mind-trace-life-map .gr-shot-caption > span:not(.ic),
+.mind-trace-life-map .at-blank {
+  font: var(--font-ui-small)/1.5 var(--font-interface);
+  color: var(--text-muted);
+}
+.mind-trace-life-map .gr-range {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.mind-trace-map-tools .gr-actions,
+.mind-trace-life-map .gr-actions {
+  flex-wrap: wrap;
+  gap: 4px clamp(10px, 1.4cqw, 20px);
+  font: var(--font-ui-small)/1.5 var(--font-interface);
+  color: var(--text-muted);
+}
+.mind-trace-map-tools .gr-act,
+.mind-trace-life-map .gr-act,
+.mind-trace-life-map .gr-sheet .link,
+.mind-trace-life-map .at-blank button {
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 2px;
+  border-radius: var(--radius-s);
+}
+.mind-trace-map-tools .gr-act:hover,
+.mind-trace-life-map .gr-act:hover,
+.mind-trace-life-map .gr-other:hover,
+.mind-trace-map-tools .gr-act[aria-pressed="true"],
+.mind-trace-life-map .gr-act[aria-pressed="true"],
+.mind-trace-life-map .at-kind:hover,
+.mind-trace-life-map .gr-sheet .link:hover,
+.mind-trace-life-map .at-blank button:hover {
+  color: var(--at-accent);
+  background: var(--at-wash);
+}
+.mind-trace-life-map .gr-spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(270px, 27%);
+  align-items: start;
+  gap: clamp(22px, 3cqw, 40px);
+  margin-top: 16px;
+}
+.mind-trace-life-map .gr-visual,
+.mind-trace-life-map .gr-detail,
+.mind-trace-life-map .gr-sheet {
+  min-width: 0;
+}
+.mind-trace-life-map .gr-player {
+  gap: clamp(14px, 2cqw, 28px);
+  margin-bottom: 18px;
+  min-height: 38px;
+}
+.mind-trace-life-map .gr-play {
+  min-height: 34px;
+  color: var(--at-accent);
+  gap: 7px;
+  white-space: nowrap;
+  min-width: 0;
+  justify-content: center;
+  font-weight: 550;
+  border-radius: var(--input-radius);
+}
+.mind-trace-life-map .gr-play:hover {
+  color: var(--text-accent-hover, var(--at-accent));
+}
+.mind-trace-life-map .gr-stops {
+  flex: 1;
+  justify-content: space-between;
+  position: relative;
+  min-width: 0;
+}
+.mind-trace-life-map .gr-stops:has(> :nth-child(2))::before {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  border-top: 1px solid var(--at-rule);
+}
+.mind-trace-life-map .gr-stops button {
+  display: grid;
+  grid-template-columns: auto minmax(0, auto);
+  align-items: center;
+  align-content: center;
+  gap: 0 6px;
+  position: relative;
+  min-height: 38px;
+  line-height: 1.32;
+  white-space: nowrap;
+  background: var(--background-primary);
+  padding: 0 clamp(4px, 1cqw, 13px);
+}
+.mind-trace-life-map .gr-stops button:first-child {
+  padding-inline-start: 2px;
+}
+.mind-trace-life-map .gr-stops button:last-child {
+  padding-inline-end: 2px;
+}
+.mind-trace-life-map .gr-stops i {
+  grid-row: 1/3;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid var(--text-muted);
+  background: var(--background-primary);
+}
+.mind-trace-life-map .gr-stops .past i {
+  border-color: var(--at-accent);
+  background: var(--at-accent);
+}
+.mind-trace-life-map .gr-stops small {
+  grid-column: 2;
+  font-size: var(--font-ui-smaller);
+  font-weight: 400;
+}
+.mind-trace-life-map .gr-stops button:is([aria-pressed="true"],:hover) {
+  color: var(--at-accent);
+}
+.mind-trace-life-map .gr-stops [aria-pressed="true"] {
+  font-weight: 620;
+}
+.mind-trace-life-map .gr-stops [aria-pressed="true"] i {
+  border: 2px solid var(--background-primary);
+  box-shadow: 0 0 0 1.6px var(--at-accent);
+  background: var(--at-accent);
+}
+.mind-trace-life-map .gr-key {
+  gap: 6px 15px;
+  font-size: var(--font-ui-smaller);
+  margin: 14px 0;
+}
+.mind-trace-life-map .at-key {
+  gap: 3px 15px;
+  flex-wrap: wrap;
+}
+.mind-trace-life-map .at-key > span {
+  gap: 6px;
+}
+.mind-trace-life-map .at-key em {
+  width: 24px;
+  border-top: 1.5px dashed var(--at-curve);
+}
+.mind-trace-life-map .at-kind {
+  gap: 6px;
+  min-height: 28px;
+  padding: 3px 4px;
+  margin-inline: -3px;
+  border-radius: var(--radius-s);
+}
+.mind-trace-life-map .at-kind i {
+  width: 10px;
+  height: 10px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--spot);
+  flex: none;
+}
+.mind-trace-life-map .at-kind[aria-pressed="true"] i::before {
+  content: "";
+  width: 4px;
+  height: 2px;
+  border: solid var(--background-primary);
+  border-width: 0 0 1.2px 1.2px;
+  transform: translateY(-.5px) rotate(-45deg);
+}
+.mind-trace-life-map .at-kind[aria-pressed="false"] {
+  text-decoration: line-through;
+}
+.mind-trace-life-map .at-kind[aria-pressed="false"] i {
+  opacity: .75;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--spot);
+}
+.mind-trace-life-map .at-person {
+  --spot: var(--at-person);
+}
+.mind-trace-life-map .at-place {
+  --spot: var(--at-place);
+}
+.mind-trace-life-map .at-theme {
+  --spot: var(--at-theme);
+}
+
+/* The map uses day-based rings for every kind of clue. */
+.mind-trace-life-map .atlas-field {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--text-muted) 10%, transparent) .75px, transparent .95px) center / 20px 20px;
+}
+.mind-trace-life-map .at-canvas,
+.mind-trace-life-map .gr-print {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  font-family: var(--font-interface);
+  user-select: none;
+}
+.mind-trace-life-map .at-rings {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.mind-trace-life-map .at-disc {
+  fill: color-mix(in srgb, var(--spot) 9%, var(--at-base));
+}
+.mind-trace-life-map .at-band {
+  fill: none;
+  stroke: var(--spot);
+  stroke-width: 1.3;
+}
+.mind-trace-life-map .at-node.at-near .at-band {
+  stroke-width: 1.8;
+}
+.mind-trace-life-map .at-node:is(.is-marked,:hover,:focus-visible) {
+  --spot: var(--at-accent);
+}
+.mind-trace-life-map .at-node,
+.mind-trace-life-map .at-edge {
+  cursor: pointer;
+  transition: opacity .17s;
+  outline: none;
+}
+.mind-trace-life-map .at-pin {
+  fill: var(--spot);
+  pointer-events: all;
+}
+.mind-trace-life-map .at-crown {
+  fill: none;
+  stroke: var(--spot);
+  stroke-width: 1.35;
+  stroke-opacity: .6;
+  opacity: 0;
+  pointer-events: all;
+}
+.mind-trace-life-map .at-node:is(.is-marked,:hover,:focus-visible) .at-crown {
+  opacity: 1;
+  stroke-width: 1.9;
+  stroke-opacity: .9;
+}
+.mind-trace-life-map .at-node text {
+  font-weight: 510;
+  letter-spacing: normal;
+  fill: var(--text-normal);
+  paint-order: stroke;
+  stroke: var(--at-base);
+  stroke-width: 6;
+  pointer-events: auto;
+}
+.mind-trace-life-map .at-node:is(:hover,:focus-visible,.is-marked) text {
+  fill: var(--at-accent);
+}
+.mind-trace-life-map .at-quiet:not(.at-hover) {
+  visibility: hidden;
+  pointer-events: none;
+}
+.mind-trace-life-map .at-quiet:not(.at-hover) .at-hit {
+  pointer-events: none;
+}
+.mind-trace-life-map .at-edge path {
+  fill: none;
+}
+.mind-trace-life-map .at-edge .at-hit {
+  stroke: transparent;
+  stroke-width: 17;
+  pointer-events: stroke;
+}
+.mind-trace-life-map .at-edge .at-thread {
+  stroke: var(--at-curve);
+  stroke-width: var(--line-width, 1.4);
+  stroke-dasharray: 4 5;
+  pointer-events: none;
+  opacity: .9;
+}
+.mind-trace-life-map .at-edge.is-lit .at-thread {
+  stroke: color-mix(in srgb, var(--at-accent) 70%, var(--at-base));
+  stroke-width: 2.3;
+  stroke-dasharray: 5 4;
+}
+.mind-trace-life-map .at-edge:is(.at-hover,:hover,:focus-visible) .at-thread {
+  stroke: var(--at-accent);
+  stroke-width: 2.5;
+  stroke-dasharray: none;
+  opacity: 1;
+}
+.mind-trace-life-map .at-edge:focus-visible .at-thread {
+  stroke-width: 4;
+}
+.mind-trace-life-map .at-looking .at-edge:not(.at-hover,:hover,:focus-visible) {
+  opacity: .25;
+}
+.mind-trace-life-map .at-looking .at-node:not(.at-near,:hover,:focus-visible) {
+  opacity: .5;
+}
+.mind-trace-life-map .at-node:is(:hover,:focus-visible,.at-near),
+.mind-trace-life-map .at-edge:is(:hover,:focus-visible,.at-hover) {
+  opacity: 1;
+}
+.mind-trace-life-map .gr-visual .at-node.is-marked text {
+  font-weight: 630;
+}
+.mind-trace-life-map .gr-visual .at-node:focus-visible .at-crown {
+  stroke: var(--text-normal);
+  stroke-width: 3.5;
+}
+.mind-trace-life-map .at-blank {
+  aspect-ratio: 860/478;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  padding: 12px;
+  line-height: 1.8;
+}
+.mind-trace-life-map .at-blank .ic > svg {
+  width: 2em;
+  height: 2em;
+  color: var(--at-accent);
+}
+
+/* Current subject, its growth stages and diary excerpt. */
+.mind-trace-life-map .gr-choices {
+  gap: clamp(6px, 1.1cqw, 18px);
+  justify-content: space-between;
+  min-width: 0;
+  min-height: 38px;
+}
+.mind-trace-life-map .gr-choices > button,
+.mind-trace-life-map .gr-other {
+  position: relative;
+  min-width: 0;
+  align-self: stretch;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+  padding: 0 2px;
+}
+.mind-trace-life-map .gr-choices > button,
+.mind-trace-life-map .gr-other > span:not(.ic),
+.mind-trace-life-map .gr-shot-caption > span:not(.ic),
+.mind-trace-life-map .gr-strip small {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mind-trace-life-map .gr-choices > button[aria-pressed="true"],
+.mind-trace-life-map .gr-other.on {
+  font-weight: 550;
+  color: var(--at-accent);
+  border-color: var(--at-accent);
+}
+.mind-trace-life-map .gr-choices > button:hover {
+  color: var(--at-accent);
+}
+.mind-trace-life-map .gr-other {
+  gap: 3px;
+  min-width: 3.9em;
+  cursor: pointer;
+}
+.mind-trace-life-map .gr-other > span:not(.ic) {
+  max-width: 10em;
+}
+.mind-trace-life-map .gr-large {
+  display: grid;
+  place-items: center;
+  min-height: 100px;
+  margin-block: 10px;
+}
+.mind-trace-life-map .gr-print {
+  overflow: visible;
+}
+.mind-trace-life-map .gr-large .gr-print {
+  width: 93%;
+  max-width: 194px;
+  aspect-ratio: 5/3;
+}
+.mind-trace-life-map .gr-caption h2,
+.mind-trace-life-map .gr-comp-title h2,
+.mind-trace-life-map .lm-heading h3 {
+  min-width: 0;
+  margin: 0;
+  font: var(--font-semibold, 600) var(--font-ui-large)/1.5 var(--font-interface);
+  letter-spacing: normal;
+  color: var(--text-normal);
+  overflow-wrap: anywhere;
+}
+.mind-trace-life-map .gr-current {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  gap: 8px;
+}
+.mind-trace-life-map .gr-current > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mind-trace-life-map .gr-current .ic {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.mind-trace-life-map .gr-total {
+  display: flex;
+  gap: 4px;
+  min-height: 28px;
+  align-items: center;
+  color: var(--text-muted);
+}
+.mind-trace-life-map .gr-current:hover .ic,
+.mind-trace-life-map button.gr-total:hover {
+  color: var(--at-accent);
+}
+.mind-trace-life-map .gr-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin: 12px 0 23px;
+  min-width: 0;
+}
+.mind-trace-life-map .gr-strip button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--text-muted);
+  padding: 7px 2px;
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+}
+.mind-trace-life-map .gr-strip button > span {
+  width: 100%;
+  max-width: 88px;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 5/3;
+}
+.mind-trace-life-map .gr-strip button:hover {
+  background: var(--interactive-hover);
+}
+.mind-trace-life-map .gr-strip button[aria-pressed="true"] small {
+  color: var(--at-accent);
+  font-weight: 630;
+}
+.mind-trace-life-map .gr-strip small {
+  font-size: var(--font-ui-smaller);
+}
+.mind-trace-life-map .gr-entry {
+  width: 100%;
+  display: block;
+  text-align: start;
+}
+.mind-trace-life-map .gr-source {
+  gap: 8px;
+  color: var(--at-accent);
+}
+.mind-trace-life-map .gr-source i {
+  flex: 1;
+  margin: 0 4px;
+}
+.mind-trace-life-map .gr-quote {
+  display: block;
+  font: clamp(var(--font-ui-medium), .86em, 1.125em)/1.85 var(--font-text);
+  color: var(--text-muted);
+  margin-top: 9px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.mind-trace-life-map .gr-entry:hover .gr-quote {
+  color: var(--at-accent);
+}
+.mind-trace-life-map .gr-comp-title {
+  gap: 12px;
+  margin-block: 14px 18px;
+}
+.mind-trace-life-map .gr-comp-title .gr-choices {
+  width: min(100%, 360px);
+}
+.mind-trace-life-map .gr-matrix {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 19px 24px;
+}
+.mind-trace-life-map .gr-shot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+}
+.mind-trace-life-map .gr-shot:only-child {
+  grid-column: 1/-1;
+  width: min(100%, 780px);
+  justify-self: center;
+}
+.mind-trace-life-map .gr-shot-caption {
+  gap: 10px;
+  text-align: start;
+  white-space: nowrap;
+}
+.mind-trace-life-map .gr-shot-caption > span:not(.ic) {
+  margin-inline-start: auto;
+  color: var(--at-accent);
+  min-width: 0;
+}
+.mind-trace-life-map .gr-shot-caption strong {
+  font-size: 1.1em;
+}
+.mind-trace-life-map .gr-shot-caption .ic {
+  color: var(--text-muted);
+}
+.mind-trace-life-map .gr-shot .atlas-field {
+  width: 100%;
+  display: block;
+  pointer-events: none;
+}
+.mind-trace-life-map .gr-shot .at-node {
+  opacity: 1;
+}
+.mind-trace-life-map .at-mini,
+.mind-trace-life-map .gr-shot .at-canvas {
+  pointer-events: none;
+}
+.mind-trace-life-map .gr-shot:is(:hover,:focus-visible) .atlas-field {
+  background-color: var(--at-wash);
+}
+
+/* A clue without a matching illustration shows its actual history. */
+.mind-trace-life-map .gr-counts {
+  margin: 30px 0 34px;
+  color: var(--text-muted);
+  font: var(--font-ui-smaller)/1.5 var(--font-interface);
+  font-variant-numeric: tabular-nums;
+}
+.mind-trace-life-map .gr-counts-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.mind-trace-life-map .gr-counts-heading span:last-child {
+  color: var(--at-accent);
+}
+.mind-trace-life-map .gr-stages {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin-top: 16px;
+}
+.mind-trace-life-map .gr-stages button {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  border-radius: var(--radius-s);
+  padding-top: 24px;
+}
+.mind-trace-life-map .gr-stages small {
+  font: inherit;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.mind-trace-life-map .gr-column {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 86px;
+  border-bottom: 1px solid var(--at-rule);
+}
+.mind-trace-life-map .gr-column i {
+  display: block;
+  position: relative;
+  width: clamp(12px, 2cqw, 22px);
+  height: var(--gr-height);
+  background: color-mix(in srgb, var(--at-accent) 43%, transparent);
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+}
+.mind-trace-life-map .gr-column i span {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-style: normal;
+}
+.mind-trace-life-map .gr-later .gr-column i {
+  background: color-mix(in srgb, var(--text-muted) 20%, transparent);
+}
+.mind-trace-life-map .gr-stages button:is(:hover,:focus-visible,[aria-pressed="true"]) {
+  color: var(--at-accent);
+  font-weight: 600;
+}
+.mind-trace-life-map .gr-stages button:is(:hover,:focus-visible,[aria-pressed="true"]) .gr-column i {
+  background: var(--at-accent);
+}
+@container mt-life-map (min-width: 541px) and (max-width: 930px) {
+  .mind-trace-life-map .gr-sheet:has(.gr-counts) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    gap: 16px 34px;
+  }
+  .mind-trace-life-map .gr-sheet:has(.gr-counts) .gr-caption {
+    align-self: start;
+  }
+  .mind-trace-life-map .gr-sheet:has(.gr-counts) :is(.gr-excerpts,.link) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .mind-trace-life-map .gr-counts {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    margin: 0;
+  }
+}
+
+/* A split Obsidian pane can be much narrower than the app window. */
+@container mt-life-map (max-width: 930px) {
+  .mind-trace-life-map .gr-spread {
+    display: block;
+    margin-top: 12px;
+  }
+  .mind-trace-life-map .gr-player {
+    margin-bottom: 14px;
+  }
+  .mind-trace-life-map .gr-actions {
+    gap: 7px;
+  }
+  .mind-trace-life-map .gr-detail {
+    margin-top: 12px;
+    padding-top: 10px;
+  }
+  .mind-trace-life-map .gr-choices {
+    justify-content: flex-start;
+    gap: clamp(8px, 3cqw, 24px);
+  }
+  .mind-trace-life-map .gr-sheet {
+    display: grid;
+    grid-template-columns: minmax(0, 39%) minmax(0, 1fr);
+    gap: 10px 20px;
+    margin-top: 12px;
+  }
+  .mind-trace-life-map .gr-large {
+    margin: 0;
+    grid-column: 1;
+    grid-row: 1/3;
+    align-self: center;
+  }
+  .mind-trace-life-map .gr-strip {
+    grid-column: 2;
+    margin: 0;
+    align-self: start;
+  }
+  .mind-trace-life-map .gr-caption {
+    align-self: end;
+  }
+  .mind-trace-life-map .gr-excerpts,
+  .mind-trace-life-map .gr-sheet > .link {
+    grid-column: 1/-1;
+    margin-top: 7px;
+  }
+  .mind-trace-life-map .gr-matrix {
+    gap: 18px 14px;
+  }
+  .mind-trace-life-map .gr-shot-caption {
+    gap: 7px;
+  }
+}
+@container mt-life-map (max-width: 695px) {
+  .mind-trace-life-map .gr-matrix {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mind-trace-life-map .gr-comp-title {
+    margin-block: 10px;
+  }
+  .mind-trace-life-map .gr-play {
+    min-width: 0;
+    padding: 0 8px;
+    gap: 4px;
+  }
+  .mind-trace-life-map .gr-player {
+    gap: 10px;
+  }
+  .mind-trace-life-map .gr-stops button {
+    padding-inline: 5px;
+    column-gap: 4px;
+  }
+  .mind-trace-life-map .gr-sheet {
+    gap: 8px 12px;
+  }
+  .mind-trace-life-map .gr-strip {
+    gap: 2px;
+  }
+  .mind-trace-life-map .gr-strip button {
+    padding: 5px 1px;
+    gap: 3px;
+  }
+}
+@container mt-life-map (max-width: 540px) {
+  .mind-trace-life-map .gr-actions {
+    gap: 3px 6px;
+  }
+  .mind-trace-life-map .gr-player {
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 10px;
+  }
+  .mind-trace-life-map .gr-stops {
+    flex-basis: 100%;
+  }
+  .mind-trace-life-map .gr-key {
+    margin: 7px 0;
+    gap: 3px;
+  }
+  .mind-trace-life-map .at-key {
+    gap: 3px 11px;
+  }
+  .mind-trace-life-map .gr-detail {
+    margin-top: 9px;
+    padding-top: 5px;
+  }
+  .mind-trace-life-map .gr-detail .gr-choices {
+    justify-content: space-between;
+  }
+  .mind-trace-life-map .gr-counts {
+    margin-block: 14px;
+  }
+  .mind-trace-life-map .gr-column {
+    height: 60px;
+  }
+  .mind-trace-life-map .gr-sheet {
+    display: block;
+  }
+  .mind-trace-life-map .gr-large {
+    margin-block: 10px;
+    min-height: 70px;
+  }
+  .mind-trace-life-map .gr-large .gr-print {
+    max-width: 184px;
+  }
+  .mind-trace-life-map .gr-strip {
+    margin-block: 8px;
+  }
+  .mind-trace-life-map .gr-quote {
+    margin-top: 5px;
+  }
+  .mind-trace-life-map .gr-shot-caption {
+    gap: 5px;
+  }
+  .mind-trace-life-map .gr-shot-caption strong {
+    font-size: 1em;
+  }
+}
+@container mt-life-map (max-width: 385px) {
+  .mind-trace-life-map .gr-stops button {
+    font-size: var(--font-ui-smaller);
+    padding-inline: 3px;
+    column-gap: 3px;
+  }
+  .mind-trace-life-map .gr-stops i {
+    width: 7px;
+    height: 7px;
+  }
+  .mind-trace-life-map .gr-stops [aria-pressed="true"] i {
+    border-width: 1px;
+  }
+  .mind-trace-life-map .gr-choices {
+    gap: 4px;
+  }
+  .mind-trace-life-map .gr-strip small {
+    font-size: 11px;
+  }
+  .mind-trace-life-map .gr-shot-caption {
+    flex-wrap: wrap;
+  }
+  .mind-trace-life-map .gr-shot-caption > span:not(.ic) {
+    max-width: 40%;
+  }
+}
+@container mt-life-map (max-width: 310px) {
+  .mind-trace-life-map .gr-stops,
+  .mind-trace-life-map .gr-strip {
+    display: grid;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 76px), 1fr));
+  }
+  .mind-trace-life-map .gr-stops:has(> :nth-child(2))::before {
+    display: none;
+  }
+  .mind-trace-life-map .gr-stops button {
+    justify-content: start;
+  }
+  .mind-trace-life-map .gr-stops button:first-child {
+    padding-inline-start: 3px;
+  }
+  .mind-trace-life-map .gr-choices {
+    font-size: var(--font-ui-smaller);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mind-trace-life-map .gr-large .gr-print {
+    animation: mind-trace-life-emerge .4s ease-out backwards;
+    transform-box: fill-box;
+    transform-origin: 50% 92%;
+  }
+  .mind-trace-life-map .at-node.at-new {
+    transform-box: fill-box;
+    transform-origin: 50% 65%;
+    animation: mind-trace-life-emerge .55s ease-out backwards;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mind-trace-life-map .at-node,
+  .mind-trace-life-map .at-edge {
+    transition: none;
+  }
+}
+@keyframes mind-trace-life-emerge {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(.93);
+  }
+}
+
+.mind-trace-view .has-life-map > .mind-trace-trajectory-panel.is-map {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.mind-trace-life-map .gr .gr-other {
+  display: flex;
+  min-width: 3.6em;
+}
+.mind-trace-life-map .lm-row:hover {
+  color: var(--at-accent);
+}
+.mind-trace-life-map .gr [hidden] {
+  display: none;
+}
+.mind-trace-life-map .lm-rules,
+.mind-trace-life-map .lm-hint,
+.mind-trace-life-map .lm-controls {
+  color: var(--text-muted);
+  font: var(--font-ui-small)/1.7 var(--font-interface);
+  margin-block: var(--size-4-3);
+}
+.mind-trace-life-map .lm-rules p {
+  margin: var(--size-4-2) 0;
+}
+.mind-trace-life-map .lm-seek,
+.mind-trace-life-map .lm-heading,
+.mind-trace-life-map .lm-dates {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+.mind-trace-life-map .lm-seek input {
+  flex: 1;
+  min-width: 50px;
+  accent-color: var(--interactive-accent);
+}
+.mind-trace-life-map .lm-dates {
+  flex-wrap: wrap;
+  margin-block-end: var(--size-4-2);
+}
+.mind-trace-life-map .lm-dates input {
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--font-ui-small);
+}
+.mind-trace-life-map .lm-error {
+  color: var(--text-error);
+}
+.mind-trace-life-map .lm-list:not(:empty) {
+  margin-top: 1.5em;
+  border-top: 1px solid var(--at-rule);
+  scroll-margin-block-start: 3em;
+}
+.mind-trace-life-map .lm-heading {
+  justify-content: space-between;
+  padding-block: 1em;
+}
+.mind-trace-life-map .gr .lm-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: var(--size-4-4);
+  width: 100%;
+  line-height: 1.8;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: .9em 0;
+  border-bottom: 1px solid var(--at-rule);
+}
+.mind-trace-life-map .lm-row time {
+  font: var(--font-ui-small) var(--font-interface);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.mind-trace-life-map .at-mini * {
+  pointer-events: none;
+}
+@container mt-life-map (max-width: 510px) {
+  .mind-trace-life-map .gr .lm-row {
+    grid-template-columns: 1fr auto;
+    gap: var(--size-4-1);
+  }
+  .mind-trace-life-map .lm-row > span:not(.ic) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

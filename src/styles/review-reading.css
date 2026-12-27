@@ -1,0 +1,248 @@
+/* Short ranges and years have only one kind of destination. */
+.mind-trace-view .mt-rev-archive.has-review-periods:not([hidden]) {
+  padding-block: 16px;
+  max-height: min(48vh, 370px);
+  overscroll-behavior: contain;
+  font: var(--font-ui-small)/1.6 var(--font-interface);
+  font-variant-numeric: tabular-nums;
+}
+.mind-trace-view .mt-review-periods > strong {
+  display: block;
+  margin-bottom: 8px;
+  font-size: var(--font-ui-medium);
+}
+.mind-trace-view .mt-review-periods > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20em), 1fr));
+  gap: 4px 16px;
+}
+.mind-trace-view .mt-review-periods > .is-years {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12em), 1fr));
+}
+.mind-trace-view .mt-review-periods button.mt-rev-link {
+  justify-content: space-between;
+  min-height: 38px;
+  padding: 5px 9px;
+  border-radius: var(--radius-s);
+}
+.mind-trace-view .mt-review-periods button.mt-rev-link:is(:hover,:focus-visible,[aria-pressed="true"]) {
+  background: var(--mt-wash);
+  color: var(--text-accent);
+}
+.mind-trace-view .mt-review-periods small {
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-weight: var(--font-normal);
+}
+.mind-trace-view .mt-rev-nav > small {
+  margin-inline-start: 8px;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+.mind-trace-view .mt-rev-ledger h2 small,
+.mind-trace-view .mt-year-season h2 small {
+  color: var(--text-muted);
+  font: var(--font-ui-small)/1.6 var(--font-interface);
+  font-variant-numeric: tabular-nums;
+}
+.mind-trace-view .mt-rev-ledger h2 small { margin-inline-start: 12px; }
+.mind-trace-view .mt-rev-aside .mt-rev-score > small {
+  flex-basis: 100%;
+  margin-inline-start: 0;
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+}
+.mind-trace-view .mt-rev-article .mt-rev-controls button.mt-rev-link {
+  min-height: 30px;
+  color: var(--text-muted);
+  border-radius: 0;
+  padding-inline: 2px;
+}
+.mind-trace-view .mt-rev-article .mt-rev-controls button[aria-pressed="true"] {
+  color: var(--mt-chart-color, var(--text-accent));
+  box-shadow: inset 0 -2px currentColor;
+}
+.mind-trace-view .mt-rev-article .mt-rev-controls button:hover { color: var(--text-normal); }
+.mind-trace-view .mt-rev-article[data-scope="monthly"] .mt-rev-aside .mt-rev-chart .mt-rev-plot {
+  gap: 0;
+  margin-bottom: 0;
+}
+.mind-trace-view .mt-rev-article[data-scope="monthly"] .mt-rev-plot > :is(button.mt-rev-link,span) {
+  grid-template-rows: 85px;
+}
+.mind-trace-view .mt-review-axis {
+  display: block;
+  width: 100%;
+  height: 1.75em;
+  margin-block: 4px 7px;
+  fill: var(--text-muted);
+  font: var(--font-ui-smaller)/1.6 var(--font-interface);
+  font-variant-numeric: tabular-nums;
+}
+.mind-trace-view .mt-rev-earlier button.mt-rev-link > span { overflow-wrap: anywhere; }
+.mind-trace-view .mt-rev-article .mt-rev-main { min-width: 0; }
+
+/* A short table of contents below the narrative. Only the opened group has full rows. */
+.mind-trace-view .mt-rev-article:is([data-scope="monthly"],[data-scope="yearly"]) .mt-rev-spread {
+  grid-template-rows: auto 1fr;
+  row-gap: 22px;
+}
+.mind-trace-view .mt-rev-article:is([data-scope="monthly"],[data-scope="yearly"]) .mt-rev-aside {
+  grid-column: 2;
+  grid-row: 1 / 3;
+}
+.mind-trace-view .mt-review-groups {
+  min-width: 0;
+  grid-column: 1;
+  grid-row: 2;
+}
+.mind-trace-view .mt-review-groups .mt-rev-ledger { margin-bottom: 12px; }
+.mind-trace-view .mt-review-group {
+  margin: 0;
+  border-block-start: 1px solid var(--mt-rule);
+}
+.mind-trace-view .mt-review-group > summary {
+  display: grid;
+  grid-template-columns: 16px minmax(7.6em, auto) minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  padding: 13px 0;
+  font: var(--font-ui-medium)/1.65 var(--font-interface);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  list-style: none;
+}
+.mind-trace-view .mt-rev-article[data-scope="yearly"] .mt-review-group > summary {
+  grid-template-columns: 16px 4em minmax(0, 1fr) max-content;
+}
+.mind-trace-view .mt-review-group > summary::-webkit-details-marker { display: none; }
+.mind-trace-view .mt-review-group > summary strong {
+  font-weight: var(--font-medium);
+  color: var(--text-normal);
+}
+.mind-trace-view .mt-review-group > summary span:nth-child(3) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mind-trace-view .mt-review-group > summary small { font-size: var(--font-ui-small); }
+.mind-trace-view .mt-review-group > summary svg,
+.mind-trace-view .mt-year-story time svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+}
+.mind-trace-view .mt-review-group[open] > summary svg { transform: rotate(90deg); }
+.mind-trace-view .mt-review-group[open] > summary strong,
+.mind-trace-view .mt-review-group > summary:is(:hover,:focus-visible) strong { color: var(--text-accent); }
+.mind-trace-view .mt-review-group > div { padding-inline-start: 28px; }
+.mind-trace-view .mt-review-group .mt-rev-list button.mt-rev-entry { padding: 13px 0; }
+
+/* Four dated passages, with one quiet seasonal marker and a source link each. */
+.mind-trace-view .mt-year-season + .mt-year-season {
+  padding-block-start: 21px;
+  border-block-start: 1px solid var(--mt-rule);
+}
+.mind-trace-view .mt-year-season { padding-block-end: 24px; }
+.mind-trace-view .mt-native-pane .mt-year-season > h2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: var(--mt-reading);
+  line-height: 1.6;
+}
+.mind-trace-view .mt-year-season h2 svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  color: var(--mt-energy);
+}
+.mind-trace-view .mt-year-season:nth-child(2) h2 svg { color: var(--mt-stress); }
+.mind-trace-view .mt-year-season:nth-child(3) h2 svg { color: color-mix(in srgb, var(--color-red) 52%, var(--text-muted)); }
+.mind-trace-view .mt-year-season:nth-child(4) h2 svg { color: var(--text-accent); }
+.mind-trace-view .mt-year-season h2 small:last-child { margin-inline-start: auto; }
+.mind-trace-view .mind-trace-reports-page button.mt-year-story {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 6px;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  padding: 10px 0 0 28px;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text-normal);
+  font: var(--mt-reading)/1.85 var(--font-text);
+  cursor: pointer;
+}
+.mind-trace-view .mt-year-story strong {
+  font: var(--font-semibold) var(--mt-title)/1.55 var(--font-interface);
+  text-wrap: pretty;
+}
+.mind-trace-view .mt-year-story:is(:hover,:focus-visible) strong { color: var(--text-accent); }
+.mind-trace-view .mt-year-story time {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  font: var(--font-ui-small)/1.6 var(--font-interface);
+  color: var(--text-accent);
+}
+.mind-trace-view .mt-year-terms { margin-block-end: 18px; }
+.mind-trace-view .mt-native-pane .mt-rev-aside .mt-year-terms h2 {
+  margin-block-end: 7px;
+  font-size: var(--mt-reading);
+}
+.mind-trace-view .mt-year-terms button.mt-rev-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content 16px;
+  width: 100%;
+  gap: 8px;
+  padding-block: 6px;
+  font-size: var(--font-ui-medium);
+  color: var(--text-normal);
+}
+.mind-trace-view .mt-year-terms button > span:first-child { overflow-wrap: anywhere; }
+.mind-trace-view .mt-year-terms button > :is(small,span:last-child) {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.mind-trace-view .mt-year-terms button.mt-rev-link:is(:hover,:focus-visible) { color: var(--text-accent); }
+.mind-trace-view .mt-year-stats.mt-rev-link { margin-block: -5px 22px; }
+.mind-trace-view .mt-year-baseline { margin-top: 3px; }
+.mind-trace-view .mt-year-comparison {
+  max-width: 46em;
+  margin-block: 26px;
+}
+.mind-trace-view .mt-year-comparison > h2 { font: var(--font-semibold) var(--mt-title)/1.5 var(--font-interface); }
+
+@container mt-review (max-width: 800px) {
+  .mind-trace-view .mt-rev-article:is([data-scope="monthly"],[data-scope="yearly"]) .mt-rev-spread {
+    grid-template-rows: auto;
+  }
+  .mind-trace-view .mt-rev-article:is([data-scope="monthly"],[data-scope="yearly"]) .mt-rev-aside {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .mind-trace-view .mt-review-groups { grid-row: 3; }
+  .mind-trace-view .mt-rev-article[data-scope="recent"] .mt-rev-aside { display: contents; }
+  .mind-trace-view .mt-rev-article[data-scope="recent"] .mt-rev-chart { order: -1; margin-bottom: 0; }
+  .mind-trace-view .mt-rev-article[data-scope="monthly"] .mt-month-comparison + .mt-rev-link { margin-block-end: 0; }
+  .mind-trace-view .mt-year-season:last-child { padding-block-end: 0; }
+}
+@container mt-review (max-width: 530px) {
+  .mind-trace-view .mt-review-group > summary { gap: 6px; font-size: var(--font-ui-small); }
+  .mind-trace-view .mt-review-group > div,
+  .mind-trace-view .mind-trace-reports-page button.mt-year-story { padding-inline-start: 0; }
+  .mind-trace-view .mt-year-season h2 small,
+  .mind-trace-view .mt-rev-nav > small { font-size: var(--font-ui-smaller); }
+  .mind-trace-view .mt-native-pane .mt-year-season > h2 { gap: 4px 7px; }
+}

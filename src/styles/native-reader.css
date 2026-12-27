@@ -1,0 +1,343 @@
+/* Saved files are real Obsidian tabs. The same reading measure and toolbar
+   apply to journals, both kinds of report and saved observations. */
+/* A scrolling pane updates only the clipping layer, never its descendants. */
+@property --mt-toolbar-overlap {
+  syntax: "*";
+  inherits: false;
+  initial-value: none;
+}
+@media screen {
+  /* A pane may be translucent. Keep the host backdrop visible all the way
+     through the nested reader, including reports and saved observations. */
+  .mind-trace-view.mind-trace-saved-file-view,
+  .mind-trace-view.mind-trace-saved-file-view .mt-reader-page {
+    background: transparent;
+  }
+  .mind-trace-view.mind-trace-saved-file-view:not(.mind-trace-saved-journal) {
+    container: mt-file / inline-size;
+    max-width: none;
+    width: 100%;
+    padding: 0;
+    --mind-trace-hairline: var(--mt-rule);
+    --mind-trace-rule: var(--mt-rule);
+  }
+  .mind-trace-view.mind-trace-saved-file-view .mt-reader-page {
+    --mt-measure: clamp(680px, calc(var(--font-text-size) * 42), 856px);
+    width: min(calc(100% - 2 * var(--mt-edge)), var(--mt-measure));
+    max-width: none;
+    height: auto;
+    margin: 0 auto;
+    padding: 0 0 72px;
+    overflow: visible;
+    display: block;
+    color: var(--text-normal);
+    font: var(--font-text-size)/var(--line-height-normal) var(--font-text);
+    overflow-wrap: anywhere;
+    --mind-trace-keyline: var(--mt-rule);
+    --mind-trace-hairline: var(--mt-rule);
+    --mind-trace-card-shadow: none;
+  }
+  .mind-trace-view.mind-trace-saved-file-view .mt-reader-page > :is(.mind-trace-weekly-story-folio,.mind-trace-saved-shell,.mind-trace-personal-report-notes) {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    color: inherit;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    min-width: 0;
+  }
+  .mind-trace-view .mt-reader-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 14px 0;
+    margin-bottom: clamp(20px, 3.2cqw, 38px);
+    border-block-end: 1px solid var(--mt-rule);
+    font: var(--font-ui-small)/1.5 var(--font-interface);
+    color: var(--text-muted);
+  }
+  .mind-trace-view .mt-reader-bar .mt-reader-tools {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-inline-start: auto;
+    gap: 5px;
+  }
+  .mind-trace-view .mt-reader-bar .mt-reader-kind {
+    border-inline-start: 1px solid var(--mt-rule);
+    padding-inline-start: 14px;
+  }
+  .mind-trace-view .mt-reader-page .mt-reader-bar button:not(.mod-cta) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 8px;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    min-height: var(--input-height);
+    border: 0;
+    border-radius: var(--radius-s);
+    background: transparent;
+    color: var(--text-muted);
+    font: 500 var(--font-ui-small)/1.45 var(--font-interface);
+    letter-spacing: normal;
+    white-space: normal;
+    text-align: start;
+    box-shadow: none;
+    cursor: pointer;
+  }
+  .mind-trace-view .mt-reader-page .mt-reader-bar .mt-reader-back:not(.mod-cta) {
+    color: var(--text-normal);
+    font: var(--font-semibold) var(--font-ui-medium)/1.4 var(--font-interface);
+    padding-inline-start: 0;
+  }
+  .mind-trace-view .mt-reader-bar button :is(.mind-trace-icon, span:has(> svg)) { display: inline-flex; }
+  .mind-trace-view .mt-reader-bar button svg { width: 17px; height: 17px; stroke-width: 1.7; color: inherit; }
+  .mind-trace-view .mt-reader-page .mt-reader-bar button:disabled { opacity: .38; cursor: default; }
+  .mind-trace-view .mt-reader-page .mt-reader-bar button:not(:disabled):hover {
+    color: var(--text-normal);
+    background: var(--background-modifier-hover);
+  }
+  .mind-trace-view .mt-reader-page .mt-reader-bar button:is([aria-expanded="true"],.mt-reader-continue) {
+    color: var(--text-accent);
+    background: var(--background-modifier-active-hover);
+  }
+  .mind-trace-view .mt-reader-bar :is(.mt-reader-action-list,.mind-trace-saved-session-actions) {
+    position: static;
+    inset: auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0;
+    margin: 0;
+    min-height: auto;
+    width: auto;
+    transform: none;
+    background: none;
+    border: 0;
+  }
+  .mind-trace-view .mt-reader-bar .mt-reader-action-list {
+    flex: 1 1 100%;
+    padding-top: var(--size-4-2);
+    border-top: 1px solid var(--mt-rule);
+  }
+  .mind-trace-view .mt-reader-bar .mt-reader-action-list[hidden] { display: none; }
+  .mind-trace-view .mt-reader-page .mt-reader-bar .mt-reader-action-list button.mind-trace-delete-file:hover {
+    color: var(--text-error);
+    background: color-mix(in srgb, var(--text-error) 8%, transparent);
+  }
+  .mind-trace-view .mt-reader-page :is(button,summary,a):focus-visible {
+    outline: 2px solid var(--interactive-accent);
+    outline-offset: 2px;
+  }
+  .mind-trace-view .mt-reader-page :is(summary, h2, section[tabindex], .mind-trace-weekly-story-handoff, .mind-trace-event-title-row) { scroll-margin-top: 84px; }
+  @media (min-height: 560px) {
+    .mind-trace-view.mind-trace-saved-file-view .mt-reader-page > .mt-reader-bar {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: transparent;
+    }
+  }
+  /* Use the actual pane as the toolbar backdrop, including when pinned. */
+  .mind-trace-view > .mt-native-pane > .mind-trace-nav ~ .mind-trace-tabpanel,
+  .mind-trace-view.mind-trace-saved-file-view > .mt-reader-page > .mt-reader-bar ~ * {
+    clip-path: var(--mt-toolbar-overlap, none);
+  }
+  .mind-trace-view .mt-reader-page :is(summary,h1,h2,h3,[role="heading"]) {
+    font-family: var(--font-interface);
+    color: var(--text-normal);
+    letter-spacing: normal;
+    text-transform: none;
+    font-style: normal;
+  }
+  .mind-trace-view.mind-trace-saved-file-view .mt-reader-page :is(.mind-trace-saved-header,.mind-trace-weekly-story-header) {
+    display: block;
+    position: relative;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    margin: 0 0 26px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: none;
+  }
+  .mind-trace-view.mind-trace-saved-file-view .mt-reader-page :is(.mind-trace-saved-header,.mind-trace-weekly-story-header) :is(h1) {
+    font: 650 var(--mt-display)/1.45 var(--font-text);
+    color: var(--text-normal);
+    letter-spacing: .01em;
+    margin: 0;
+    padding: 0;
+    max-width: none;
+    text-wrap: pretty;
+  }
+  .mind-trace-view.mind-trace-saved-file-view .mt-reader-page :is(h2) {
+    font: 620 var(--mt-title)/1.55 var(--font-interface);
+    letter-spacing: .006em;
+    color: var(--text-normal);
+  }
+  .mind-trace-view.mind-trace-saved-file-view .mt-reader-page :is(h3,.mind-trace-card-title:not(h2)) {
+    font: 590 var(--mt-reading)/1.5 var(--font-interface);
+    letter-spacing: normal;
+    color: var(--text-normal);
+  }
+  .mind-trace-view .mt-reader-page :is(.mind-trace-saved-date-row,.mind-trace-report-header-meta,.mind-trace-weekly-story-period) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 14px;
+    margin: 0;
+    padding: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .mind-trace-view .mt-reader-page .mind-trace-saved-date-row :is(.mind-trace-saved-weekday,.mind-trace-saved-session-time),
+  .mind-trace-view .mt-reader-page :is(.mind-trace-report-meta-item,.mind-trace-weekly-story-period-item) {
+    font: var(--font-ui-small)/1.65 var(--font-interface);
+    color: var(--text-muted);
+    margin: 0;
+  }
+  .mind-trace-view .mt-reader-page .mind-trace-saved-session,
+  .mind-trace-view .mt-reader-page .mind-trace-saved-session .mind-trace-diary-event-grid {
+    padding: 0;
+    margin: 0;
+    display: block;
+    border: 0;
+  }
+  .mind-trace-view.mind-trace-saved-file-view .mt-reader-page .mind-trace-journal-surface.is-readonly {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .mind-trace-view.mind-trace-saved-file-view .mt-reader-page :is(.mind-trace-diary-card,.mind-trace-diary-writing,.mind-trace-saved-diary,.mind-trace-diary-mirror) {
+    width: 100%;
+    max-width: none;
+    padding: 0;
+    margin: 0;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .mind-trace-view .mt-reader-page .mind-trace-saved-session .mind-trace-diary-writing .mind-trace-saved-diary {
+    font: var(--font-text-size)/max(1.85, var(--line-height-normal)) var(--font-text);
+    letter-spacing: .008em;
+    color: var(--text-normal);
+    padding-block-end: 28px;
+  }
+  .mind-trace-view .mt-reader-page .mind-trace-saved-diary p { margin-block: 0 .85em; }
+  .mind-trace-view .mt-reader-page .mind-trace-saved-diary p:last-child { margin-bottom: 0; }
+  .mind-trace-view .mt-reader-page .mind-trace-saved-diary .mind-trace-diary-evidence-mark:not(:hover,:focus-visible,.is-active) {
+    background: none;
+    color: inherit;
+    box-shadow: none;
+    text-decoration: underline dotted var(--background-modifier-border-hover);
+    text-underline-offset: .24em;
+    border-bottom: none;
+  }
+  .mind-trace-view.mind-trace-saved-file-view .mt-reader-page :is(.mind-trace-daily-notes,.mind-trace-period-details,.mind-trace-period-contents,.mind-trace-personal-report-notes,.mind-trace-weekly-story-chapter,.mind-trace-weekly-story-handoff,.mind-trace-daily-echo) {
+    width: 100%;
+    max-width: none;
+    padding: 22px 0;
+    margin: 0;
+    box-shadow: none;
+    border: 0;
+    border-radius: 0;
+    border-block-start: 1px solid var(--mt-rule);
+    background: transparent;
+  }
+  .mind-trace-view.mind-trace-saved-file-view .mt-reader-page :is(.mind-trace-daily-notes,.mind-trace-period-details,.mind-trace-period-contents) {
+    padding-block: 0;
+    color: var(--text-normal);
+  }
+  .mind-trace-view .mt-reader-page :is(.mind-trace-daily-notes,.mind-trace-period-details,.mind-trace-period-contents) > summary {
+    font: 530 var(--font-ui-medium)/1.55 var(--font-interface);
+    color: var(--text-muted);
+    padding: 15px 0;
+    cursor: pointer;
+    margin: 0;
+    white-space: normal;
+  }
+  .mind-trace-view .mt-reader-page :is(.mind-trace-daily-notes,.mind-trace-period-details,.mind-trace-period-contents)[open] > summary,
+  .mind-trace-view .mt-reader-page summary:hover { color: var(--text-accent); }
+  .mind-trace-view .mt-reader-page :is(.mind-trace-daily-notes,.mind-trace-period-details,.mind-trace-period-contents)[open] > :last-child:not(summary) { margin-bottom: 18px; }
+  .mind-trace-view .mt-reader-page .mind-trace-journal-surface .mind-trace-reflection-grid:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    margin: 0 0 20px;
+    gap: 12px;
+  }
+  .mind-trace-view .mt-reader-page .mind-trace-journal-surface :is(.mind-trace-facet-card,.mind-trace-question-card,.mind-trace-action-card,.mind-trace-insights-card,.mind-trace-event-section,.mind-trace-rating-comparison,.mind-trace-diary-evidence-legend) {
+    border: 0;
+    box-shadow: none;
+    border-radius: var(--radius-s);
+    padding: var(--size-4-3) var(--size-4-4);
+    background: color-mix(in srgb, var(--background-secondary) 55%, var(--background-primary));
+    min-width: 0;
+  }
+  .mind-trace-view .mt-reader-page .mind-trace-journal-surface :is(.mind-trace-event-section,.mind-trace-rating-comparison) { background: none; padding-inline: 0; }
+  .mind-trace-view .mt-reader-page .mind-trace-journal-surface .mind-trace-facets-section:has(.mind-trace-facets-grid:empty) { display: none; }
+  .mind-trace-view .mt-reader-page .mind-trace-journal-surface .mind-trace-diary-evidence-legend { margin-block-end: 14px; }
+  .mind-trace-view .mt-reader-page .mind-trace-journal-surface :is(.mind-trace-insights-card, .mind-trace-action-card) {
+    padding: 6px 0 6px 18px;
+    background: transparent;
+    border-inline-start: 2px solid color-mix(in srgb, var(--interactive-accent) 54%, var(--mt-rule));
+    border-radius: 0;
+  }
+  .mind-trace-view .mt-reader-page .mind-trace-journal-surface :is(.mind-trace-card-title,.mind-trace-diary-margin-title) { color: var(--text-normal); }
+  .mind-trace-view .mt-reader-page .mind-trace-weekly-story-header .mind-trace-weekly-story-header-top { margin: 0 0 14px; }
+  .mind-trace-view .mt-reader-page .mind-trace-period-contents[hidden],
+  .mind-trace-view .mt-reader-page .mind-trace-report-dashboard > .mind-trace-saved-header > .mind-trace-report-eyebrow,
+  .mind-trace-view .mt-reader-page .mind-trace-weekly-story-title-block .mind-trace-weekly-story-kicker { display: none; }
+  .mind-trace-view .mt-reader-page .mind-trace-weekly-story-title-block { margin-top: 0; }
+  .mind-trace-view .mt-reader-page .mind-trace-weekly-story-header .mind-trace-weekly-story-summary,
+  .mind-trace-view .mt-reader-page .mind-trace-monthly-shell .mind-trace-weekly-summary {
+    color: var(--text-normal);
+    font: var(--mt-reading)/1.9 var(--font-text);
+    margin: 14px 0 0;
+    letter-spacing: normal;
+    max-width: none;
+  }
+  .mind-trace-view .mt-reader-page .mind-trace-weekly-story-folio :is(.mind-trace-period-observation,.mind-trace-weekly-story-topic-insight),
+  .mind-trace-view .mt-reader-page .mind-trace-monthly-shell .mind-trace-period-observation {
+    padding: 10px 0 10px 18px;
+    margin: 16px 0 4px;
+    border: 0;
+    border-inline-start: 2px solid var(--interactive-accent);
+    border-radius: 0;
+    background: transparent;
+  }
+  .mind-trace-view .mt-reader-page .mind-trace-monthly-shell .mind-trace-report-header-meta { margin: 10px 0 0; }
+  .mind-trace-view .mt-reader-page .mind-trace-monthly-shell .mind-trace-report-hero {
+    min-height: 0;
+    margin: 0 0 24px;
+    padding: 0;
+  }
+  .mind-trace-view .mt-reader-page .mind-trace-personal-report-notes p { font: var(--font-text-size)/1.85 var(--font-text); }
+  .mind-trace-view .mt-reader-page .mind-trace-personal-report-notes h2 { margin: 0 0 10px; }
+}
+@container mt-file (max-width: 590px) {
+  .mind-trace-view .mt-reader-page .mt-reader-bar { margin-bottom: 18px; gap: 5px; }
+  .mind-trace-view .mt-reader-bar .mt-reader-tools { gap: 1px; }
+  .mind-trace-view .mt-reader-bar .mt-reader-kind { font-size: var(--font-ui-smaller); padding-inline-start: 9px; }
+  .mind-trace-view .mt-reader-page .mt-reader-bar button:not(.mod-cta) { padding-inline: 5px; font-size: var(--font-ui-smaller); }
+  .mind-trace-view .mt-reader-bar :is(.mt-reader-index,.mt-reader-quick) > span:last-child { display: none; }
+  .mind-trace-view .mt-reader-bar .mt-reader-action-list { justify-content: flex-start; gap: 4px; }
+  .mind-trace-view .mt-reader-page :is(.mind-trace-saved-date-row,.mind-trace-weekly-story-period) { column-gap: 10px; }
+  .mind-trace-view.mind-trace-saved-file-view .mt-reader-page :is(.mind-trace-saved-header,.mind-trace-weekly-story-header) :is(h1) {
+    font-size: min(var(--mt-display), max(21px, 5.6cqw));
+  }
+}
+@media print {
+  .mind-trace-view .mt-reader-bar { display: none; }
+}

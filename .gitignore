@@ -6,3 +6,11 @@ node_modules/
 .env
 .env.*
 !.env.example
+
+# Local vault previews, design screenshots and packaged plugin builds
+/previews/
+/图片/
+/mind-trace.zip
+
+# Local engineering notes and acceptance scenarios, separate from public guides
+/docs-dev/

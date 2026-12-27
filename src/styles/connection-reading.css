@@ -1,0 +1,184 @@
+/* The dates and the writer's words share the same paper as the surrounding chapter. */
+.mind-trace-view .mt-thread-slot:empty { display: none; }
+.mind-trace-view .mt-thread-slot { grid-column: 1 / -1; min-width: 0; container: mt-life / inline-size; }
+.mind-trace-view .mt-thread-reading {
+  --thread-size: var(--mt-reading, var(--font-text-size));
+  container: mt-thread / inline-size;
+  max-width: 46em;
+  min-width: 0;
+  padding: 2px 0 16px;
+  margin-block: 0 6px;
+  color: var(--text-normal);
+  overflow-wrap: anywhere;
+}
+.mind-trace-view .mt-thread-reading.is-period {
+  --thread-size: var(--mt-body, var(--font-ui-medium));
+  margin-block: 22px 6px;
+  padding-block: 20px 16px;
+  border-block-start: 1px solid var(--mt-rule);
+}
+.mind-trace-view .mt-thread-reading > header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  color: var(--text-accent);
+  font: var(--font-medium) var(--font-ui-small)/1.6 var(--font-interface);
+}
+.mind-trace-view .mt-thread-reading > header small {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal);
+  font-variant-numeric: tabular-nums;
+}
+.mind-trace-view .mt-thread-reading svg { display: block; width: 1em; height: 1em; }
+.mind-trace-view .mt-thread-reading > header svg { width: 1.2em; height: 1.2em; }
+.mind-trace-view .mt-thread-reading > h2 {
+  font: var(--font-semibold) var(--mt-display, 1.55em)/1.48 var(--font-interface);
+  letter-spacing: 0;
+  color: var(--text-normal);
+  text-wrap: pretty;
+  margin: 8px 0 6px;
+}
+.mind-trace-view .mt-thread-reading.is-period > h2 { font-size: var(--mt-title, 1.23em); }
+.mind-trace-view .mt-thread-reading button:is(.mt-thread-date, .mt-thread-hide, .mt-thread-more),
+.mind-trace-view .mt-source-original button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: start;
+  gap: 4px;
+  font: var(--font-ui-small)/1.6 var(--font-interface);
+  font-variant-numeric: tabular-nums;
+  box-shadow: none;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  white-space: normal;
+  text-align: start;
+  padding: 2px 0;
+  min-height: 26px;
+  height: auto;
+  transition: color .18s;
+}
+.mind-trace-view .mt-thread-reading button.mt-thread-hide { margin-inline-start: auto; }
+.mind-trace-view .mt-thread-reading button.mt-thread-more { color: var(--text-accent); margin-top: 8px; }
+.mind-trace-view .mt-thread-reading button:hover,
+.mind-trace-view .mt-source-original button:hover {
+  color: var(--text-accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.mind-trace-view .mt-thread-reading button:focus-visible,
+.mind-trace-view .mt-source-original button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+.mind-trace-view .mt-thread-reading > ol {
+  display: grid;
+  gap: 15px;
+  padding: 0;
+  margin: 17px 0 0;
+  list-style: none;
+}
+.mind-trace-view .mt-thread-reading > ol > li {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: clamp(15px, 3cqi, 32px);
+  padding: 0;
+  margin: 0;
+}
+.mind-trace-view .mt-thread-reading > ol > li[hidden] { display: none; }
+.mind-trace-view .mt-thread-reading ol > li > p,
+.mind-trace-view .mt-source-original p {
+  margin: 0;
+  padding: 0;
+  white-space: pre-wrap;
+  text-indent: 0;
+  color: var(--text-normal);
+  font: var(--thread-size, var(--mt-reading))/1.85 var(--font-text);
+  text-wrap: pretty;
+}
+.mind-trace-view .mt-thread-reading li p small {
+  margin-inline-start: 8px;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font: var(--font-ui-smaller)/1.6 var(--font-interface);
+}
+.mind-trace-view .mt-thread-reading > p.mt-thread-prompt {
+  color: var(--text-muted);
+  font: var(--thread-size)/1.8 var(--font-text);
+  border-top: 1px solid var(--mt-rule);
+  margin: 18px 0 0;
+  padding: 16px 0 0;
+}
+.mind-trace-view .mt-folio-main .mind-trace-saved-diary > p.mt-source-paragraph {
+  background-color: color-mix(in srgb, var(--interactive-accent) 11%, transparent);
+  outline: none;
+  box-shadow: -3px 0 var(--interactive-accent);
+}
+.mind-trace-view .mt-source-original {
+  margin-block: 14px;
+  padding: 0 16px;
+  border-inline-start: 2px solid var(--interactive-accent);
+  outline: none;
+}
+.mind-trace-view .mt-source-original small { color: var(--text-accent); }
+@container mt-thread (max-width: 475px) {
+  .mind-trace-view .mt-thread-reading > ol > li { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .mind-trace-view .mt-thread-reading > h2 { font-size: min(var(--mt-display, 1.35em), 22px); }
+  .mind-trace-view .mt-thread-reading > ol { margin-top: 12px; gap: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mind-trace-view .mt-thread-reading button { transition: none; }
+}
+@media print {
+  .mind-trace-view .mt-thread-slot, .mind-trace-view .mt-source-original { display: none; }
+}
+
+.mind-trace-view .mt-rev-main > .mt-thread-slot:first-child .mt-thread-reading:first-child {
+  border-block-start: 0;
+  padding-block-start: 0;
+  margin-block-start: 0;
+}
+.mind-trace-view .mt-native-pane .mt-thread-reading + .mt-seeing-jot textarea {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  border-block-end: 1px solid var(--mt-rule);
+  padding: 4px 0;
+  line-height: 1.85;
+}
+.mind-trace-view .mt-native-pane .mt-thread-reading + .mt-seeing-jot textarea:focus {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 1px var(--interactive-accent);
+}
+.mind-trace-view.mind-trace-saved-file-view .mt-reader-page .mind-trace-saved-header.mt-original-heading h2.mt-day-title {
+  color: var(--text-muted);
+  font: var(--font-semibold) 1.12em/1.6 var(--font-interface);
+  margin-block: 22px 8px;
+}
+.mind-trace-view .mt-original-actions {
+  margin-block: 22px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+}
+.mind-trace-view .mt-original-actions button.mt-original-link {
+  font-size: var(--font-ui-small);
+  padding-inline: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+.mind-trace-view .mt-original-actions button.mt-original-link:first-child,
+.mind-trace-view .mt-original-actions button.mt-original-link:hover { color: var(--text-accent); }
+.mind-trace-view .mt-original-actions button.mt-original-link:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 3px;
+}
+.mind-trace-view .mt-original-actions .mind-trace-icon-label { display: inline-flex; gap: 5px; align-items: center; }
+.mind-trace-view .mt-original-actions svg { display: block; width: 1em; height: 1em; }

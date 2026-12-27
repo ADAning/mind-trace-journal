@@ -1,0 +1,42 @@
+/* Root view geometry, inherited typography, scrolling, and canvas behavior. */
+.mind-trace-view {
+  --mind-trace-canvas: var(--background-primary);
+  --mind-trace-panel: var(--background-secondary);
+  --mind-trace-panel-subtle: color-mix(in srgb, var(--background-secondary) 58%, var(--background-primary));
+  --mind-trace-rule: color-mix(in srgb, var(--text-muted) 34%, var(--background-primary));
+  --mind-trace-rule-strong: color-mix(in srgb, var(--text-normal) 44%, var(--background-primary));
+  --mind-trace-form: var(--background-modifier-form-field, var(--background-secondary));
+  --mind-trace-reader-canvas: var(--background-primary);
+  --mind-trace-star-ink: color-mix(in srgb, var(--text-normal) 76%, var(--background-primary));
+  --mind-trace-star-moss: color-mix(in srgb, var(--mind-trace-role-energy) 84%, var(--text-normal));
+  --mind-trace-star-coral: color-mix(in srgb, var(--mind-trace-role-mood) 82%, var(--text-normal));
+  --mind-trace-star-amber: color-mix(in srgb, var(--mind-trace-role-stress) 84%, var(--text-normal));
+  --mind-trace-star-mist: color-mix(in srgb, var(--background-secondary) 72%, var(--background-primary));
+  --mind-trace-mist: color-mix(in srgb, var(--background-secondary) 58%, var(--background-primary));
+  --mind-trace-ink: var(--text-normal);
+  --mind-trace-secondary-ink: var(--text-muted);
+  --mind-trace-surface: var(--mind-trace-panel);
+  --mind-trace-form-surface: var(--mind-trace-form);
+  container-type: inline-size;
+  color: var(--text-normal);
+  background: var(--mind-trace-canvas);
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font-family: var(--font-interface);
+  --mind-trace-ink-blue: var(--mind-trace-role-record);
+  --mind-trace-mood: var(--mind-trace-role-mood);
+  --mind-trace-energy: var(--mind-trace-role-energy);
+  --mind-trace-stress: var(--mind-trace-role-stress);
+  --mind-trace-star-violet: var(--mind-trace-role-observation);
+  --mind-trace-soft-accent: color-mix(in srgb, var(--mind-trace-role-record) 10%, var(--background-primary));
+  --mind-trace-hairline: var(--mind-trace-keyline);
+  padding: 0;
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overflow-x: hidden;
+  scrollbar-color: color-mix(in srgb, var(--text-muted) 54%, transparent) transparent;
+  scrollbar-width: thin;
+}

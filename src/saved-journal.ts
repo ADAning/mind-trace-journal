@@ -1,17 +1,41 @@
+import { fileProblem, readingProblem, readingStatus } from "./page-feedback";
+import { entrySource, rediscoverHistorySessions, relatedOriginal, suggested } from "./reading-returns";
+import { readingSnapshot } from "./local-diary";
+import { readingOptions } from "./reading-feedback-ui";
+import { openSeeingSource } from "./seeing-source";
+import { composeFolio, type PageLandscape } from "./journal-folio";
+import { JournalProgress } from "./event-progress";
+import { mountParagraphEditing } from "./paragraph-editor";
+import { JournalLaterReading } from "./journal-later-ui";
+import { readOriginal, literalTranscriptTitle, readSupplementedDiary, transcriptTitle } from "./original-journal";
+import { locateAnswer } from "./answer-reference";
+import { readingCopy, highlightText, suggestedJournalTitle, type ReadingChange } from "./journal-reading";
+import { resolveHighlights } from "./reading-highlights";
+import { focusPendingHighlight, mountReadingHighlights, renderReadingTitle } from "./journal-reading-ui";
+import { clearReadingHighlightFocus, focusReadingHighlight } from "./journal-highlights";
+import { installReaderBar, watchPaneToolbar } from "./reader-bar";
+import { ReportDeliveryCard } from "./report-delivery";
+import { callbackMemoryRecords } from "./long-memory";
+import { parseFollowupMarkdown, followupItems } from "./journal-followups";
+import { mergeJournalFacets, uniqueJournalText } from "./journal-dedup";
 // src/saved-journal-view.ts
 import * as obsidian from "obsidian";
-import { EVENT_KIND_LABELS, EVENT_LABEL_KINDS, EVENT_RELATION_LABEL_VALUES, EVENT_ROLES, EVENT_ROLE_LABELS, EVENT_ROLE_LABEL_VALUES, EVENT_SCHEMA_VERSION, EVENT_STATUSES, EVENT_STATUS_LABELS, EVENT_STATUS_LABEL_VALUES, EVENT_TRACE_CERTAINTIES, EVENT_TRACE_CERTAINTY_LABELS, EVENT_TRACE_KINDS, EVENT_TRACE_KIND_LABELS, EVENT_TRACE_KIND_LABEL_VALUES, EVENT_TRACE_KIND_LAYERS, EVENT_TRACE_LAYER_LABELS, EVENT_TYPE_LABELS, EVENT_TYPE_LABEL_VALUES, JOURNAL_SCHEMA_VERSION, MAX_SESSION_EVENTS, eventEntityKey, normalizeEvent, normalizeEventElementName, normalizeEventEntity, normalizeEventRelation, validateEvents } from "./conversation";
-import { addLocalDays, localDateString, parseLocalDate } from "./date-utils";
-import { EventEditor, generateEventBackfill, generateJournal, generateRatingAssessment } from "./generation";
+import { EVENT_KIND_LABELS, EVENT_LABEL_KINDS, EVENT_RELATION_LABEL_VALUES, EVENT_ROLES, EVENT_ROLE_LABELS, EVENT_ROLE_LABEL_VALUES, EVENT_SCHEMA_VERSION, EVENT_STATUSES, EVENT_STATUS_LABELS, EVENT_STATUS_LABEL_VALUES, EVENT_TRACE_CERTAINTIES, EVENT_TRACE_CERTAINTY_LABELS, EVENT_TRACE_KINDS, EVENT_TRACE_KIND_LABELS, EVENT_TRACE_KIND_LABEL_VALUES, EVENT_TRACE_KIND_LAYERS, EVENT_TRACE_LAYER_LABELS, EVENT_TYPE_LABELS, EVENT_TYPE_LABEL_VALUES, JOURNAL_SCHEMA_VERSION, MAX_SESSION_EVENTS, eventEntityKey, normalizeDiaryText, normalizeEvent, normalizeEventElementName, normalizeEventEntity, normalizeEventRelation, validateEvents } from "./conversation";
+import { addLocalDays, localDateString, parseLocalDate, parseLocalTime, periodWeekStart } from "./date-utils";
+import { callbackCorrectionDetected, callbackShownToday, growthCandidates, rankCallbackCandidates, repetitionPenalty } from "./continuity";
+import { viewpointSignalsFromRecords } from "./evidence";
+import { EventEditor, generateCallbackConversationReply, generateEventBackfill, generateJournal } from "./generation";
+import { renderJournalEvents, renderJournalSurface } from "./journal-surface";
 import { errorMessage } from "./journal-view";
-import { calculateStreaks } from "./metrics";
+import { calculateStreaks, collectMetrics } from "./metrics";
 import { renderPrivacyGate } from "./privacy";
-import { JournalRegenerationPreviewModal, captureMindTraceContext, confirmMindTraceFileDeletion, openMindTraceOperation, restoreMindTraceContext } from "./providers";
+import { llmGenerationFromProvider, normalizeLlmGenerationMetadata } from "./llm-metadata";
+import { JournalRegenerationPreviewModal, attachLlmActivityStatus, captureMindTraceContext, confirmMindTraceFileDeletion, openMindTraceOperation, restoreMindTraceContext } from "./providers";
 import { mindTraceDocument, mindTraceWindow, showMindTraceNotice } from "./runtime-preamble";
 import { PROVIDER_LABELS } from "./settings";
-import { parseEventMarkdownText } from "./storage";
+import { journalHeading, parseEventMarkdownText } from "./storage";
 
-export { JournalHistoryIndex, SAVED_JOURNAL_VIEW_TYPE, SavedJournalView, aggregateEventRecords, clearParsedJournalCaches, createHistoryQuery, createTrajectoryQuery, eventArgumentKey, eventElementKey, eventEntityDisambiguationProfiles, filterTrajectoryEventRecords, flattenHistoryEventRecords, historyExcerpt, historyQueryIsActive, historySearchTokens, invalidateParsedJournal, mapWithConcurrency, normalizeHistoryText, parseEventSectionMeta, parseEventTraces, parseFrontmatter, parseSavedJournal, queryHistorySessions, readParsedJournal, rediscoverHistorySessions, renderEventLedger, renderEventTraces, renderSession, trajectoryEntitySummaries, trajectoryEventStats };
+export { JournalHistoryIndex, SAVED_JOURNAL_VIEW_TYPE, SavedJournalView, aggregateEventRecords, clearParsedJournalCaches, createHistoryQuery, createTrajectoryQuery, eventArgumentKey, eventElementKey, eventEntityDisambiguationProfiles, filterTrajectoryEventRecords, flattenHistoryEventRecords, historyDateBounds, historyExcerpt, historyQueryIsActive, historyQueryTextIsActive, historySearchTokens, invalidateParsedJournal, mapWithConcurrency, normalizeHistoryText, parseEventSectionMeta, parseEventTraces, parseFrontmatter, parseHistoryQuery, parseSavedJournal, queryHistorySessions, readParsedJournal, rediscoverHistorySessions, renderEventLedger, renderEventTraces, renderSession, trajectoryDateBounds, trajectoryEntitySummaries, trajectoryEventStats };
 
 // src/saved-journal.ts
 var RATING_LABELS = {
@@ -19,6 +43,18 @@ var RATING_LABELS = {
   energy: "精力",
   stress: "压力"
 };
+function savedIconLabel(parent, iconName, text, className = "mind-trace-icon-label") {
+  const label = parent.createSpan({ cls: className });
+  const icon = label.createSpan({ cls: "mind-trace-icon", attr: { "aria-hidden": "true" } });
+  obsidian.setIcon(icon, iconName);
+  label.createSpan({ text });
+  return label;
+}
+function savedButton(parent, className, iconName, text, attrs = {}) {
+  const button = parent.createEl("button", { cls: className, attr: { type: "button", ...attrs } });
+  savedIconLabel(button, iconName, text);
+  return button;
+}
 function sectionBlock(block, heading) {
   const marker = `### ${heading}`;
   const start = block.indexOf(marker);
@@ -84,7 +120,8 @@ function parseEventSectionMeta(section) {
   return {
     schema: EVENT_SCHEMA_VERSION,
     source: ["daily", "weekly", "manual"].includes(value.source) ? value.source : "daily",
-    reviewed: value.reviewed === true
+    reviewed: value.reviewed === true,
+    generation: normalizeLlmGenerationMetadata({ provider: value.llmProvider, model: value.llmModel })
   };
 }
 function parseEventTraces(eventBlock) {
@@ -207,15 +244,18 @@ function parseSavedEvents(block) {
   }
 }
 function parseTranscriptBlock(block) {
-  const marker = "> [!info]- 原始问答";
+  const marker = transcriptTitle;
   const start = block.indexOf(marker);
   if (start === -1) {
-    return { text: "", markdown: "", answers: [], error: "这次记录没有可用的原始问答" };
+    return { text: "", markdown: "", answers: [], error: "这篇日记没有可用的原始问答" };
   }
   const raw = block.slice(start);
   const separator = /\n\n---\s*$/.exec(raw);
   const markdown = (separator === null ? raw : raw.slice(0, separator.index)).replace(/\r?\n+$/, "");
-  const quoted = markdown.slice(marker.length).split("\n").map((line) => line.replace(/^> ?/, ""));
+  const literal = literalTranscriptTitle;
+  const encoded = markdown.startsWith(literal);
+  const decode = encoded ? readOriginal : (value: string) => value;
+  const quoted = markdown.slice(encoded ? literal.length : marker.length).split("\n").map((line) => line.replace(/^> ?/, ""));
   const answers = [];
   let current = null;
   let orphanContent = false;
@@ -232,11 +272,11 @@ function parseTranscriptBlock(block) {
   }
   if (current !== null) answers.push(current);
   const normalized = answers.map((answer) => ({
-    question: answer.question,
-    answer: answer.lines.join("\n").replace(/\n+$/g, "").trim(),
-    kind: "legacy"
+    question: decode(answer.question),
+    answer: decode(answer.lines.join("\n").replace(/\n+$/g, "").trim()),
+    kind: "saved"
   })).filter((answer) => answer.question.length > 0 && answer.answer.length > 0);
-  const text = quoted.join("\n").replace(/\*\*(.+?)\*\*/g, "$1").trim();
+  const text = decode(quoted.join("\n").replace(/\*\*(.+?)\*\*/g, "$1").trim());
   return {
     text,
     markdown,
@@ -244,18 +284,21 @@ function parseTranscriptBlock(block) {
     error: normalized.length === 0 ? "原始问答格式无法识别" : orphanContent || questionMarkers !== answers.length || normalized.length !== answers.length ? "原始问答包含空问题、空回答或无法识别的结构" : ""
   };
 }
-function parseSessionMeta(block, fallbackVersion = 3) {
+function parseSessionMeta(block) {
   const raw = /<!--\s*mind-trace-session:\s*(\{[^\n]+\})\s*-->/.exec(block)?.[1];
-  if (raw === void 0) return { schema: fallbackVersion, generatedAt: "", source: "legacy" };
+  if (raw === void 0) throw new Error("日记缺少当前格式的记录元数据");
   try {
     const value = JSON.parse(raw);
+    if (Number(value.schema) !== JOURNAL_SCHEMA_VERSION) throw new Error("不支持的日记记录版本");
     return {
-      schema: Number(value.schema) === JOURNAL_SCHEMA_VERSION ? JOURNAL_SCHEMA_VERSION : fallbackVersion,
+      schema: JOURNAL_SCHEMA_VERSION,
+      highlights: value.highlights,
       generatedAt: typeof value.generatedAt === "string" ? value.generatedAt : "",
-      source: value.source === "regenerated" ? "regenerated" : "conversation"
+      source: value.source === "original" ? "original" : value.source === "regenerated" ? "regenerated" : "conversation",
+      generation: normalizeLlmGenerationMetadata({ provider: value.llmProvider, model: value.llmModel })
     };
   } catch {
-    return { schema: fallbackVersion, generatedAt: "", source: "legacy" };
+    throw new Error("日记记录元数据无效或版本不受支持");
   }
 }
 function parseRating(block, key, selfScore) {
@@ -279,6 +322,7 @@ function parseRating(block, key, selfScore) {
   return reason === void 0 ? { selfScore, aiScore } : { selfScore, aiScore, reason };
 }
 function parseSavedJournal(content, frontmatter) {
+  content = content.replace(/\r\n/g, "\n");
   if (typeof frontmatter.date !== "string") {
     throw new Error("日记日期已损坏");
   }
@@ -288,54 +332,65 @@ function parseSavedJournal(content, frontmatter) {
     stress: frontmatterNumberArray(frontmatter, "stress")
   };
   const dayThemes = frontmatterThemes(frontmatter);
-  const fileVersion = Number(frontmatter["mind-trace-version"]) || 3;
+  const fileVersion = Number(frontmatter["mind-trace-version"]);
+  if (fileVersion !== JOURNAL_SCHEMA_VERSION) throw new Error("不支持的日记格式，请使用 Markdown 查看原文");
   const headings = [...content.matchAll(/^## (\d{2}:\d{2})\s*$/gm)];
-  const sessions = headings.map((heading, index) => {
+  if (headings.length !== 1 || Object.values(ratings).some((values) => values.length > 1)) {
+    throw new Error("日记格式无效：每天只能有一篇正文，每项最多记一个分数，请在 Markdown 中检查内容");
+  }
+  const sessions = [(() => {
+    const heading = headings[0];
     if (heading[1] === void 0) {
       throw new Error("日记记录时间已损坏");
     }
     const blockStart = heading.index + heading[0].length;
-    const blockEnd = headings[index + 1]?.index ?? content.length;
-    const block = content.slice(blockStart, blockEnd);
-    const mood = ratings.mood[index];
-    const energy = ratings.energy[index];
-    const stress = ratings.stress[index];
-    if (mood === void 0 || energy === void 0 || stress === void 0) {
-      throw new Error("日记评分与记录次数不一致");
-    }
+    const block = content.slice(blockStart);
+    const mood = ratings.mood[0] ?? null;
+    const energy = ratings.energy[0] ?? null;
+    const stress = ratings.stress[0] ?? null;
     const savedThemes = parseList(sectionText(block, "今日主题"));
     const savedEvents = parseSavedEvents(block);
     const transcript = parseTranscriptBlock(block);
-    const sessionMeta = parseSessionMeta(block, 3);
+    const sessionMeta = parseSessionMeta(block);
     return {
       version: sessionMeta.schema,
+      highlights: sessionMeta.highlights,
       generatedAt: sessionMeta.generatedAt,
       source: sessionMeta.source,
+      generation: sessionMeta.generation,
       time: heading[1],
-      diary: sectionText(block, "日记"),
+      diary: sessionMeta.source === "original" ? readOriginal(sectionText(block, "日记"))
+        : readSupplementedDiary(sectionText(block, "日记"), normalizeDiaryText),
       events: savedEvents.events,
       eventState: savedEvents.state,
       eventSchema: savedEvents.schema ?? EVENT_SCHEMA_VERSION,
       eventSource: savedEvents.source ?? "daily",
       eventReviewed: savedEvents.reviewed === true,
+      eventGeneration: savedEvents.generation ?? null,
       ...(savedEvents.error === void 0 ? {} : { eventError: savedEvents.error }),
-      facets: parseFacets(sectionText(block, "今日切片")),
+      facets: mergeJournalFacets(parseFacets(sectionText(block, "今日切片"))),
       ratings: {
         mood: parseRating(block, "mood", mood),
         energy: parseRating(block, "energy", energy),
         stress: parseRating(block, "stress", stress)
       },
-      insights: parseList(sectionText(block, "本次轻反思") || sectionText(block, "反思洞察")),
-      microAction: sectionText(block, "明日微行动"),
-      selfQuestion: sectionText(block, "留给自己的问题"),
-      themes: savedThemes.length > 0 ? savedThemes : dayThemes,
+      insights: uniqueJournalText(parseList(sectionText(block, "今日回声"))),
+      microAction: uniqueJournalText(parseFollowupMarkdown(sectionText(block, "明日微行动"))),
+      selfQuestion: uniqueJournalText(parseFollowupMarkdown(sectionText(block, "留给自己的问题"))),
+      themes: uniqueJournalText(savedThemes.length > 0 ? savedThemes : dayThemes),
       transcript: transcript.text,
       transcriptMarkdown: transcript.markdown,
       transcriptAnswers: transcript.answers,
       transcriptError: transcript.error
     };
-  });
+  })()];
+  const heading = journalHeading(content)?.text;
+  const titled = heading && heading !== `${frontmatter.date} 心迹`;
+  const shortNote = !titled && sessions[0].source === "original";
   return {
+    journalTitle: titled ? heading : shortNote ? Number(frontmatter.date.slice(5, 7)) + " 月 " +
+      Number(frontmatter.date.slice(8)) + " 日随记" : suggestedJournalTitle(sessions[0]),
+    ...(shortNote ? { shortNote: true } : {}),
     version: fileVersion,
     date: frontmatter.date,
     sessions
@@ -409,27 +464,83 @@ async function mapWithConcurrency(items, limit, worker) {
 function normalizeHistoryText(value) {
   return String(value ?? "").normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ").trim();
 }
-function historySearchTokens(value) {
-  return [...new Set(normalizeHistoryText(value).split(" ").filter((token) => token.length > 0))];
+function tokenizeHistoryQuery(value) {
+  const source = String(value ?? "");
+  const tokens = [];
+  let index = 0;
+  while (index < source.length) {
+    while (index < source.length && /\s/.test(source[index])) index += 1;
+    if (index >= source.length) break;
+    let negative = false;
+    if (source[index] === "-" && index + 1 < source.length) {
+      negative = true;
+      index += 1;
+    }
+    if (source[index] === '"') {
+      index += 1;
+      const start = index;
+      while (index < source.length && source[index] !== '"') index += 1;
+      tokens.push({ value: source.slice(start, index), quoted: true, negative });
+      if (source[index] === '"') index += 1;
+      continue;
+    }
+    const start = index;
+    while (index < source.length && !/\s/.test(source[index])) index += 1;
+    const token = source.slice(start, index);
+    if (token.length > 0) tokens.push({ value: token, quoted: false, negative });
+  }
+  return tokens;
 }
-function historySessionFields(session) {
+function parseHistoryQuery(value) {
+  const groups = [];
+  const negatives = [];
+  let group = [];
+  for (const token of tokenizeHistoryQuery(value)) {
+    if (!token.negative && !token.quoted && /^or$/i.test(token.value)) {
+      if (group.length > 0) {
+        groups.push(group);
+        group = [];
+      }
+      continue;
+    }
+    const normalized = normalizeHistoryText(token.value);
+    if (normalized.length === 0) continue;
+    const atom = { value: normalized, phrase: token.quoted };
+    if (token.negative) negatives.push(atom);
+    else group.push(atom);
+  }
+  if (group.length > 0) groups.push(group);
+  const positive = groups.flat();
+  return {
+    groups,
+    negatives,
+    positive: [...new Map(positive.map((atom) => [atom.value, atom])).values()],
+    hasAny: positive.length > 0 || negatives.length > 0
+  };
+}
+function historySearchTokens(value) {
+  return parseHistoryQuery(value).positive.map((atom) => atom.value);
+}
+function historySessionFields(session, journalTitle: string) {
   return [
+    { key: "journalTitle", label: "日记标题", text: journalTitle, weight: 7 },
     { key: "events", label: "今日事件", text: session.events.map((event) => `${EVENT_TYPE_LABELS[event.type]}｜${EVENT_STATUS_LABELS[event.status]}｜${event.title}：${event.summary}\n${event.traces.map((trace) => `${EVENT_TRACE_KIND_LABELS[trace.kind]}：${trace.text}${trace.evidence.length > 0 ? `（原话：${trace.evidence}）` : ""}`).join(" · ")}\n${event.arguments.map((argument) => `${argument.label}｜${EVENT_KIND_LABELS[argument.entity.kind]}：${argument.entity.name}`).join(" · ")}\n${event.relations.map((relation) => `${relation.subject.name}${relation.label}${relation.object.name}`).join(" · ")}`).join("\n"), weight: 6 },
     { key: "themes", label: "主题", text: session.themes.join(" · "), weight: 5 },
     { key: "facets", label: "切片", text: session.facets.map((facet) => `${facet.category}：${facet.summary}`).join("\n"), weight: 5 },
     { key: "diary", label: "日记正文", text: session.diary, weight: 4 },
-    { key: "insights", label: "反思洞察", text: session.insights.join("\n"), weight: 3 },
-    { key: "microAction", label: "微行动", text: session.microAction, weight: 3 },
-    { key: "selfQuestion", label: "自我问题", text: session.selfQuestion, weight: 3 },
+    { key: "insights", label: "今日回声", text: session.insights.join("\n"), weight: 3 },
+    { key: "microAction", label: "微行动", text: followupItems(session.microAction).join("\n"), weight: 3 },
+    { key: "selfQuestion", label: "自我问题", text: followupItems(session.selfQuestion).join("\n"), weight: 3 },
     { key: "transcript", label: "原始问答", text: session.transcript ?? "", weight: 1 }
   ].map((field) => ({ ...field, normalized: normalizeHistoryText(field.text) }));
 }
 function createHistorySession(filePath, document2, session, sessionIndex) {
-  const fields = historySessionFields(session);
-  return {
+  const fields = historySessionFields(session, document2.journalTitle);
+  const entry = {
     id: `${filePath}#${sessionIndex}`,
     filePath,
     sessionIndex,
+    journalTitle: document2.journalTitle,
     date: document2.date,
     time: session.time,
     mood: session.ratings.mood.selfScore,
@@ -445,6 +556,20 @@ function createHistorySession(filePath, document2, session, sessionIndex) {
     diary: session.diary,
     fields
   };
+  // Local quote verification only. Exclude answers from JSON and object spreads.
+  Object.defineProperty(entry, "answerTexts", { value: session.transcriptError ? [] : session.transcriptAnswers.map(pair => pair.answer) });
+  Object.defineProperties(entry, {
+    original: { value: session.source === "original" },
+    noteTimes: { value: session.transcriptError ? [] : session.transcriptAnswers.map(pair =>
+      /^随手记\s*·\s*((?:[01]\d|2[0-3]):[0-5]\d)$/.exec(pair.question)?.[1] ?? "") }
+  });
+  // Keep saved selections local, outside serialized history and model payloads.
+  if (Array.isArray(session.highlights) && session.highlights.length) {
+    const { kept, pending } = resolveHighlights(session.highlights, highlightText(session));
+    Object.defineProperty(entry, "keptLines", { value: kept });
+    Object.defineProperty(entry, "pendingLines", { value: pending });
+  }
+  return entry;
 }
 function historyExcerpt(text, tokens, maximum = 150) {
   const compact = String(text ?? "").replace(/\s+/g, " ").trim();
@@ -457,7 +582,10 @@ function historyExcerpt(text, tokens, maximum = 150) {
   return `${start > 0 ? "…" : ""}${compact.slice(start, start + maximum).trim()}${start + maximum < compact.length ? "…" : ""}`;
 }
 function historyQueryIsActive(query) {
-  return historySearchTokens(query.text).length > 0 || query.datePreset !== "all" || query.themes.size > 0 || query.facets.size > 0 || ["mood", "energy", "stress"].some((key) => query.ratings[key].min !== 1 || query.ratings[key].max !== 5);
+  return historyQueryTextIsActive(query.text) || query.datePreset !== "all" || query.themes.size > 0 || query.facets.size > 0 || ["mood", "energy", "stress"].some((key) => query.ratings[key].min !== 1 || query.ratings[key].max !== 5);
+}
+function historyQueryTextIsActive(value) {
+  return parseHistoryQuery(value).hasAny;
 }
 function createHistoryQuery() {
   return {
@@ -478,7 +606,14 @@ function createHistoryQuery() {
 function historyDateBounds(query, now = /* @__PURE__ */ new Date()) {
   const today = localDateString(now);
   if (query.datePreset === "custom") {
-    return { start: query.dateStart, end: query.dateEnd || today };
+    const normalize = (value) => {
+      const parsed = parseLocalDate(value);
+      if (parsed === null) return "";
+      return value > today ? today : value;
+    };
+    const start = normalize(query.dateStart);
+    const end = normalize(query.dateEnd) || today;
+    return start.length > 0 && start > end ? { start: today, end: localDateString(addLocalDays(now, -1)) } : { start, end };
   }
   if (query.datePreset === "year") {
     return { start: `${now.getFullYear()}-01-01`, end: today };
@@ -489,8 +624,36 @@ function historyDateBounds(query, now = /* @__PURE__ */ new Date()) {
   }
   return { start: "", end: today };
 }
+function historyFieldMatches(field, atom) {
+  return field.normalized.includes(atom.value);
+}
+function evaluateHistoryText(entry, parsed) {
+  for (const atom of parsed.negatives) {
+    if (entry.fields.some((field) => historyFieldMatches(field, atom))) return null;
+  }
+  if (parsed.groups.length === 0) {
+    return { score: 0, matchedField: null };
+  }
+  for (const group of parsed.groups) {
+    let score = 0;
+    let matchedField = null;
+    let matched = true;
+    for (const atom of group) {
+      const fields = entry.fields.filter((field) => historyFieldMatches(field, atom)).sort((left, right) => right.weight - left.weight);
+      if (fields.length === 0) {
+        matched = false;
+        break;
+      }
+      score += fields[0].weight;
+      if (matchedField === null || fields[0].weight > matchedField.weight) matchedField = fields[0];
+    }
+    if (matched) return { score, matchedField };
+  }
+  return null;
+}
 function queryHistorySessions(entries, query, now = /* @__PURE__ */ new Date()) {
-  const tokens = historySearchTokens(query.text);
+  const parsedText = parseHistoryQuery(query.text);
+  const tokens = parsedText.positive.map((atom) => atom.value);
   const bounds = historyDateBounds(query, now);
   const results = [];
   for (const entry of entries) {
@@ -503,33 +666,26 @@ function queryHistorySessions(entries, query, now = /* @__PURE__ */ new Date()) 
     if (query.facets.size > 0 && !entry.facets.some((facet) => query.facets.has(facet))) {
       continue;
     }
-    if (["mood", "energy", "stress"].some((key) => entry[key] < query.ratings[key].min || entry[key] > query.ratings[key].max)) {
+    if (["mood", "energy", "stress"].some((key) => {
+      const { min, max } = query.ratings[key];
+      return (min !== 1 || max !== 5) && (entry[key] == null || entry[key] < min || entry[key] > max);
+    })) {
       continue;
     }
-    let score = 0;
-    let matchedField = null;
-    let matched = true;
-    for (const token of tokens) {
-      const fields = entry.fields.filter((field) => field.normalized.includes(token));
-      if (fields.length === 0) {
-        matched = false;
-        break;
-      }
-      fields.sort((left, right) => right.weight - left.weight);
-      score += fields[0].weight;
-      if (matchedField === null || fields[0].weight > matchedField.weight) {
-        matchedField = fields[0];
-      }
-    }
-    if (!matched) {
+    const textMatch = evaluateHistoryText(entry, parsedText);
+    if (textMatch === null) {
       continue;
     }
-    const field = matchedField ?? entry.fields.find((candidate) => candidate.key === "diary");
+    const { score, matchedField } = textMatch;
+    // The result already has a heading. A title hit still needs some context below it.
+    const excerptField = matchedField?.key === "journalTitle"
+      ? entry.fields.find(candidate => candidate.key !== "journalTitle" && tokens.some(token => candidate.normalized.includes(token)))
+      : matchedField;
     results.push({
       entry,
       score,
-      matchLabel: tokens.length > 0 ? field?.label ?? "日记" : "日记正文",
-      excerpt: historyExcerpt(field?.text ?? entry.diary, tokens),
+      matchLabel: parsedText.hasAny ? matchedField?.label ?? "日记正文" : "日记正文",
+      excerpt: historyExcerpt(excerptField?.text ?? entry.diary, tokens),
       tokens
     });
   }
@@ -537,10 +693,22 @@ function queryHistorySessions(entries, query, now = /* @__PURE__ */ new Date()) 
   return results;
 }
 function createTrajectoryQuery() {
-  return { datePreset: "all", eventType: "all", entityKey: "", actionObstacle: false };
+  return { datePreset: "all", dateStart: "", dateEnd: "", eventType: "all", entityKey: "", actionObstacle: false };
 }
-function trajectoryDateBounds(preset, now = /* @__PURE__ */ new Date()) {
+function trajectoryDateBounds(presetOrQuery, now = /* @__PURE__ */ new Date()) {
+  const query = typeof presetOrQuery === "object" && presetOrQuery !== null ? presetOrQuery : { datePreset: presetOrQuery };
+  const preset = query.datePreset;
   const today = localDateString(now);
+  if (preset === "custom") {
+    const normalize = (value) => {
+      const parsed = parseLocalDate(value);
+      if (parsed === null) return "";
+      return value > today ? today : value;
+    };
+    const start = normalize(query.dateStart);
+    const end = normalize(query.dateEnd) || today;
+    return start.length > 0 && start > end ? { start: today, end: localDateString(addLocalDays(now, -1)) } : { start, end };
+  }
   if (preset === "year") {
     return { start: `${now.getFullYear()}-01-01`, end: today };
   }
@@ -549,7 +717,7 @@ function trajectoryDateBounds(preset, now = /* @__PURE__ */ new Date()) {
 }
 function filterTrajectoryEventRecords(records, query = createTrajectoryQuery(), now = /* @__PURE__ */ new Date()) {
   const safeQuery = query ?? createTrajectoryQuery();
-  const bounds = trajectoryDateBounds(safeQuery.datePreset, now);
+  const bounds = trajectoryDateBounds(safeQuery, now);
   return (Array.isArray(records) ? records : []).filter((record) => {
     if (bounds.start.length > 0 && record.date < bounds.start || bounds.end.length > 0 && record.date > bounds.end) {
       return false;
@@ -607,54 +775,6 @@ function trajectoryEventStats(entries, records) {
     currentStreak: streaks.current,
     longestStreak: streaks.longest
   };
-}
-function stableHistoryHash(value) {
-  let hash = 2166136261;
-  for (const character of value) {
-    hash ^= character.codePointAt(0) ?? 0;
-    hash = Math.imul(hash, 16777619);
-  }
-  return hash >>> 0;
-}
-function stableHistoryPick(items, seed) {
-  return items.length === 0 ? null : items[stableHistoryHash(seed) % items.length] ?? null;
-}
-function rediscoverHistorySessions(entries, now = /* @__PURE__ */ new Date()) {
-  const today = localDateString(now);
-  const eligible = entries.filter((entry) => entry.date <= today).sort((left, right) => right.date.localeCompare(left.date) || right.time.localeCompare(left.time));
-  const latest = eligible[0];
-  if (latest === void 0) {
-    return [];
-  }
-  const used = /* @__PURE__ */ new Set([latest.id]);
-  const discoveries = [];
-  const add = (kind, label, reason, entry) => {
-    if (entry === null || used.has(entry.id)) {
-      return;
-    }
-    used.add(entry.id);
-    discoveries.push({ kind, label, reason, entry });
-  };
-  const anniversary = eligible.filter((entry) => entry.date < today && entry.date.slice(5) === today.slice(5));
-  add("anniversary", "往年今日", "同一个日期，不同的你", anniversary[0] ?? null);
-  const cutoff = localDateString(addLocalDays(now, -30));
-  const older = eligible.filter((entry) => entry.date <= cutoff && !used.has(entry.id));
-  const themed = older.map((entry) => ({
-    entry,
-    overlap: entry.themes.filter((theme) => latest.themes.includes(theme)).length
-  })).filter((candidate) => candidate.overlap > 0);
-  const maxOverlap = Math.max(0, ...themed.map((candidate) => candidate.overlap));
-  const themePick = stableHistoryPick(themed.filter((candidate) => candidate.overlap === maxOverlap).map((candidate) => candidate.entry), `${today}:theme`);
-  const sharedThemes = themePick === null ? [] : themePick.themes.filter((theme) => latest.themes.includes(theme));
-  add("theme", "相似主题", sharedThemes.length > 0 ? `再次遇到“${sharedThemes.slice(0, 2).join("、")}”` : "相似的线索", themePick);
-  const comparable = older.filter((entry) => !used.has(entry.id)).map((entry) => ({
-    entry,
-    distance: Math.abs(entry.mood - latest.mood) + Math.abs(entry.energy - latest.energy) + Math.abs(entry.stress - latest.stress)
-  }));
-  const minimumDistance = Math.min(Infinity, ...comparable.map((candidate) => candidate.distance));
-  const statePick = stableHistoryPick(comparable.filter((candidate) => candidate.distance === minimumDistance).map((candidate) => candidate.entry), `${today}:state`);
-  add("state", "相似状态", "心情、精力与压力曾经靠得很近", statePick);
-  return discoveries;
 }
 var JournalHistoryIndex = class {
   declare plugin: any;
@@ -818,109 +938,6 @@ var JournalHistoryIndex = class {
     return snapshot;
   }
 };
-var RATING_WORDS = {
-  mood: ["低落", "偏低", "平稳", "不错", "明亮"],
-  energy: ["耗尽", "疲惫", "尚可", "充足", "充沛"],
-  stress: ["松弛", "轻松", "适中", "偏高", "紧绷"]
-};
-function ratingWord(key, score) {
-  const word = RATING_WORDS[key][score - 1];
-  if (word === void 0) {
-    throw new Error("评分必须为 1–5");
-  }
-  return word;
-}
-function renderScale(container, score, className) {
-  const scale = container.createDiv({
-    cls: className,
-    attr: {
-      role: "img",
-      "aria-label": `${score}/5`
-    }
-  });
-  for (let value = 1; value <= 5; value += 1) {
-    scale.createSpan({
-      cls: value === score ? "mind-trace-rating-ai-point is-selected" : "mind-trace-rating-ai-point",
-      text: String(value)
-    });
-  }
-}
-function renderRatings(container, ratings) {
-  const section = container.createEl("section", {
-    cls: "mind-trace-rating-comparison mind-trace-saved-ratings"
-  });
-  const hasAssessment = ["mood", "energy", "stress"].some(
-    (key) => ratings[key].aiScore !== void 0
-  );
-  const heading = section.createDiv({
-    cls: "mind-trace-rating-comparison-heading"
-  });
-  const copy = heading.createDiv();
-  copy.createDiv({
-    cls: "mind-trace-section-kicker",
-    text: hasAssessment ? "状态对照 · AI 盲评" : "状态回看"
-  });
-  copy.createDiv({
-    cls: "mind-trace-rating-comparison-title",
-    text: hasAssessment ? "同一天，两种读法" : "这是我此刻的感受",
-    attr: { role: "heading", "aria-level": "3" }
-  });
-  if (hasAssessment) {
-    copy.createEl("p", {
-      text: "你的分数来自内在感受；AI 没有看到它，只根据回答中的语言留下另一种观察。差异不是对错。"
-    });
-    heading.createSpan({
-      cls: "mind-trace-rating-comparison-badge",
-      text: "独立观察"
-    });
-  }
-  const grid = section.createDiv({
-    cls: "mind-trace-rating-comparison-grid"
-  });
-  for (const key of ["mood", "energy", "stress"]) {
-    const rating = ratings[key];
-    const card = grid.createEl("section", {
-      cls: `mind-trace-rating-comparison-card mind-trace-rating-comparison-${key}`
-    });
-    const cardHeading = card.createDiv({
-      cls: "mind-trace-rating-card-heading"
-    });
-    cardHeading.createDiv({
-      cls: "mind-trace-rating-card-title",
-      text: RATING_LABELS[key]
-    });
-    cardHeading.createSpan({
-      cls: "mind-trace-rating-difference",
-      text: rating.aiScore === void 0 ? ratingWord(key, rating.selfScore) : rating.aiScore === rating.selfScore ? "两种读法一致" : `AI ${rating.aiScore > rating.selfScore ? "高" : "低"} ${Math.abs(rating.aiScore - rating.selfScore)} 分`
-    });
-    const selfHeading = card.createDiv({
-      cls: "mind-trace-rating-ai-heading"
-    });
-    selfHeading.createSpan({ text: "我的感受" });
-    selfHeading.createEl("output", {
-      text: `${rating.selfScore}/5 \xB7 ${ratingWord(key, rating.selfScore)}`
-    });
-    renderScale(
-      card,
-      rating.selfScore,
-      "mind-trace-rating-ai-scale mind-trace-saved-self-scale"
-    );
-    if (rating.aiScore !== void 0) {
-      const ai = card.createDiv({ cls: "mind-trace-rating-ai" });
-      const aiHeading = ai.createDiv({
-        cls: "mind-trace-rating-ai-heading"
-      });
-      aiHeading.createSpan({ text: "AI 观察" });
-      aiHeading.createEl("output", {
-        text: `${rating.aiScore}/5 \xB7 ${ratingWord(key, rating.aiScore)}`
-      });
-      renderScale(ai, rating.aiScore, "mind-trace-rating-ai-scale");
-      if (rating.reason !== void 0) {
-        ai.createEl("p", { text: rating.reason });
-      }
-    }
-  }
-}
 function eventElementKey(element) {
   return `${element.kind}:${normalizeEventElementName(element.name)}`;
 }
@@ -1190,25 +1207,25 @@ function renderEventTraces(container, traces, options: any = {}) {
     }
     item.createEl("p", { text: trace.text });
     if (options.showEvidence !== false && trace.evidence.length > 0) {
-      item.createEl("small", { text: `原话：${trace.evidence}` });
+      const evidence = item.createEl("small");
+      evidence.createSpan({ cls: "mind-trace-event-trace-evidence-label", text: "原话：" });
+      evidence.createSpan({ cls: "mind-trace-event-trace-evidence-copy", text: trace.evidence });
     }
   }
   return list;
 }
 function renderEventLedger(container, events, options: any = {}) {
   const ledger = container.createDiv({ cls: "mind-trace-event-ledger" });
-  events.forEach((event, index) => {
+  for (const [index, event] of (Array.isArray(events) ? events : []).entries()) {
     const card = ledger.createEl("article", { cls: "mind-trace-event-ledger-item" });
-    if (typeof event.id === "string" && event.id.length > 0) {
-      card.setAttribute("data-event-id", event.id);
-    }
+    if (typeof event.id === "string" && event.id.length > 0) card.setAttribute("data-event-id", event.id);
     card.setAttribute("data-event-index", String(index));
     card.setAttribute("data-event-title", event.title ?? "");
     card.setAttribute("data-event-summary", event.summary ?? "");
     card.setAttribute("data-event-type", EVENT_TYPE_LABELS[event.type] ?? (typeof event.type === "string" ? event.type : ""));
     const heading = card.createDiv({ cls: "mind-trace-event-ledger-heading" });
     heading.createSpan({ cls: "mind-trace-event-ledger-index", text: String(index + 1).padStart(2, "0") });
-    if (options.onOpenEvent === void 0 || typeof event.filePath !== "string" || event.filePath.length === 0) {
+    if (typeof options.onOpenEvent !== "function" || typeof event.filePath !== "string" || event.filePath.length === 0) {
       heading.createDiv({ cls: "mind-trace-event-ledger-title", text: event.title });
     } else {
       const open = heading.createEl("button", { cls: "mind-trace-event-ledger-title", text: event.title, attr: { type: "button" } });
@@ -1219,51 +1236,48 @@ function renderEventLedger(container, events, options: any = {}) {
     heading.createSpan({ cls: "mind-trace-event-status", text: EVENT_STATUS_LABELS[event.status] });
     renderEventTraces(card, event.traces);
     const elements = card.createDiv({ cls: "mind-trace-event-ledger-elements", attr: { "aria-label": "事件论元" } });
-    for (const argument of event.arguments) {
+    for (const argument of Array.isArray(event.arguments) ? event.arguments : []) {
       const pill = elements.createSpan({ cls: `mind-trace-event-element is-${argument.entity.kind}` });
       pill.createSpan({ text: argument.label });
       pill.createEl("strong", { text: argument.entity.name });
     }
     if ((event.relations ?? []).length > 0) {
       const relations = card.createDiv({ cls: "mind-trace-event-ledger-relations", attr: { "aria-label": "明确关系" } });
-      for (const relation of event.relations) {
-        relations.createSpan({ text: `${relation.subject.name} —${relation.label}→ ${relation.object.name}` });
-      }
+      for (const relation of event.relations) relations.createSpan({ text: `${relation.subject.name} —${relation.label}→ ${relation.object.name}` });
     }
-  });
+  }
   return ledger;
 }
-function renderDailyEvents(container, session, options: any = {}) {
+export function renderDailyEvents(container, session, options: any = {}) {
+  if (!options.editing) {
+    renderJournalEvents(container, session, options);
+    return;
+  }
   const section = container.createEl("section", { cls: "mind-trace-event-section mind-trace-saved-event-section" });
   const heading = section.createDiv({ cls: "mind-trace-card-heading" });
   const copy = heading.createDiv();
-  copy.createDiv({ cls: "mind-trace-card-title", text: "今天发生了什么" });
+  copy.createDiv({ cls: "mind-trace-card-title", text: "整理事件" });
   copy.createEl("p", { text: "查看发生了什么、当时的体验与仍在继续的方向；系统推测不会写入这里。" });
   const headingActions = heading.createDiv({ cls: "mind-trace-event-heading-actions" });
   headingActions.createSpan({ text: session.eventState === "ready" ? `${session.events.length} 件事件` : "事件" });
-  if (!options.editing && session.eventState !== "invalid" && options.onEditEvents !== void 0) {
-    const edit = headingActions.createEl("button", { text: session.eventState === "ready" ? "整理事件" : "补充事件", attr: { type: "button", "aria-label": "编辑今天的事件" } });
-    edit.addEventListener("click", () => options.onEditEvents(null));
-  }
-  if (!options.editing && typeof options.error === "string" && options.error.length > 0) {
-    section.createDiv({ cls: "mind-trace-event-inline-state is-error", text: options.error, attr: { role: "alert" } });
-  }
   if (options.editing) {
     section.addClass("is-editing");
     const helper = copy.querySelector("p");
     if (helper !== null) {
-      helper.textContent = "只展开需要修正的事件；保存后事件账会立即更新。";
+      helper.textContent = options.draft ? "修改会随日记一起保存。" : "展开需要修改的事件，保存后更新这篇日记。";
     }
     if (typeof options.error === "string" && options.error.length > 0) {
       section.createDiv({ cls: "mind-trace-event-inline-state is-error", text: options.error, attr: { role: "alert" } });
     }
     const editorHost = section.createDiv({ cls: "mind-trace-event-editor mind-trace-saved-event-editor" });
-    const editor = new EventEditor(editorHost, session.events, null, { collapsible: true, focusIndex: options.focusIndex });
+    const editor = new EventEditor(editorHost, session.events, null, {
+      collapsible: true, focusIndex: options.focusIndex, resumeDraft: options.draft && options.resumeDraft
+    });
     const actions = section.createDiv({ cls: "mind-trace-actions mind-trace-event-edit-actions" });
     const cancel = actions.createEl("button", { text: "取消", attr: { type: "button" } });
     cancel.disabled = options.busy === true;
     cancel.addEventListener("click", () => options.onCancelEdit?.());
-    const save = actions.createEl("button", { cls: "mod-cta", text: options.busy ? "正在保存…" : "保存事件修改", attr: { type: "button" } });
+    const save = actions.createEl("button", { cls: "mod-cta", text: options.busy ? "正在保存…" : options.draft ? "应用到待保存日记" : "保存事件修改", attr: { type: "button" } });
     save.disabled = options.busy === true;
     save.addEventListener("click", () => {
       try {
@@ -1272,364 +1286,150 @@ function renderDailyEvents(container, session, options: any = {}) {
         showMindTraceNotice(errorMessage(error));
       }
     });
-    return;
-  }
-  if (session.eventState === "missing") {
-    const state = section.createDiv({ cls: "mind-trace-event-inline-state" });
-    state.createDiv({ cls: "mind-trace-event-empty-title", text: "这篇旧记录还没有结构化事件" });
-    state.createEl("p", { text: "可以在对应周报中按周提取，确认后再写回日记。" });
-    return;
-  }
-  if (session.eventState === "invalid") {
-    const state = section.createDiv({ cls: "mind-trace-event-inline-state is-error", attr: { role: "alert" } });
-    state.createDiv({ cls: "mind-trace-event-empty-title", text: "事件结构需要重新生成" });
-    state.createEl("p", { text: session.eventError ?? "原始 Markdown 未被修改。重新生成后会使用当前事件结构替换这一节。" });
-    if (options.onRegenerateEvents !== void 0) {
-      const regenerate = state.createEl("button", {
-        cls: "mod-cta",
-        text: options.busy ? "正在重新生成…" : "重新生成事件",
-        attr: { type: "button", "aria-label": "根据这次日记重新生成事件" }
-      });
-      regenerate.disabled = options.busy === true;
-      regenerate.addEventListener("click", () => options.onRegenerateEvents());
-    }
-    return;
-  }
-  if (session.events.length === 0) {
-    const state = section.createDiv({ cls: "mind-trace-event-inline-state" });
-    state.createDiv({ cls: "mind-trace-event-empty-title", text: "今天没有提取到明确事件" });
-    state.createEl("p", { text: "没有为了凑数而虚构事件、体验来源或旧事的延续。" });
-    return;
-  }
-  renderEventLedger(section, session.events);
-}
-function renderReviewMap(container, session) {
-  const map = container.createDiv({
-    cls: "mind-trace-review-map",
-    attr: { role: "list", "aria-label": "日记内容概览" }
-  });
-  for (const [label, value] of [
-    ["正文", "1 篇"],
-    ["今日事件", session.eventState === "ready" ? `${session.events.length} 件` : "待整理"],
-    ["今日切片", `${session.facets.length} 个`],
-    ["本次轻反思", `${session.insights.length} 条`],
-    ["明日行动", "1 步"]
-  ]) {
-    const item = map.createDiv({
-      cls: "mind-trace-review-map-item",
-      attr: { role: "listitem" }
-    });
-    item.createSpan({ text: label });
-    item.createEl("strong", { text: value });
+    return editor;
   }
 }
 function renderSession(container, session, options: any = {}) {
-  const article = container.createEl("article", {
-    cls: "mind-trace-saved-session"
+  const article = container.createEl("article", { cls: "mind-trace-saved-session" });
+  const eventSession = options.events?.editing && Array.isArray(options.events.values)
+    ? { ...session, events: options.events.values, eventState: "ready", eventError: void 0 }
+    : session;
+  renderJournalSurface(article, {
+    status: "saved",
+    original: session.source === "original",
+    time: session.time,
+    diary: options.reading ? readingCopy(session) : session.diary,
+    events: eventSession.events,
+    eventState: eventSession.eventState,
+    eventError: eventSession.eventError,
+    facets: session.facets,
+    insights: session.insights,
+    microAction: session.microAction,
+    selfQuestion: session.selfQuestion,
+    themes: session.themes,
+    ratings: session.ratings
+  }, {
+    editable: false,
+    reading: options.reading,
+    showEvents: options.events?.editing || options.events?.error,
+    eventEditing: options.events?.editing,
+    eventSaveError: options.events?.error,
+    onEditEvents: options.events?.onEditEvents,
+    onEventProgress: options.onEventProgress,
+    stateRankText: options.stateRankText,
+    printable: options.printable === true,
+    compactHeading: options.compactHeading ?? true,
+    hideSessionMeta: options.hideSessionMeta ?? true,
+    regenerationBusy: options.regenerationBusy === true,
+    regenerationDisabled: options.regenerationBusy === true || session.transcriptAnswers?.length === 0 || Boolean(session.transcriptError),
+    regenerateLabel: "重新整理这篇日记",
+    onRegenerateSession: options.onRegenerateSession,
+    renderEvents: (host) => renderDailyEvents(host, eventSession, options.events ?? {}),
+    renderThemeEditor: (host, themes) => {
+      for (const theme of themes) host.createSpan({ cls: "mind-trace-theme-pill", text: String(theme) });
+      return null;
+    }
   });
-  const sessionHeading = article.createDiv({
-    cls: "mind-trace-saved-session-heading"
-  });
-  sessionHeading.createSpan({ text: "今日记录" });
-  sessionHeading.createEl("time", { text: session.time });
-  if (options.onRegenerateSession !== void 0) {
-    const regenerate = sessionHeading.createEl("button", {
-      cls: "mind-trace-session-regenerate",
-      text: session.version >= JOURNAL_SCHEMA_VERSION ? "重新整理这次记录" : "更新这次记录",
-      attr: { type: "button", title: session.transcriptError || "根据原始问答生成最新版" }
-    });
-    regenerate.disabled = options.regenerationBusy === true || session.transcriptAnswers?.length === 0 || Boolean(session.transcriptError);
-    regenerate.addEventListener("click", options.onRegenerateSession);
+}
+function dailyEchoText(candidate) {
+  if (candidate.kind === "original") return "“" + candidate.summary + "”";
+  if (candidate.kind === "open_loop") {
+    return "你 " + candidate.date + " 提过「" + candidate.title + "」" + (candidate.loopState === "dormant" ? "，已经 " + candidate.silenceDays + " 天未关联新的后续记录" : "") + "。今天写到的，像是有了后续，后来怎么样了？";
   }
-  renderRatings(article, session.ratings);
-  renderReviewMap(article, session);
-  const diarySection = article.createEl("section", {
-    cls: "mind-trace-editor-card mind-trace-diary-card"
-  });
-  const diaryHeading = diarySection.createDiv({
-    cls: "mind-trace-card-heading mind-trace-diary-heading"
-  });
-  const diaryTitle = diaryHeading.createDiv();
-  diaryTitle.createDiv({
-    cls: "mind-trace-diary-kicker",
-    text: "今日 \xB7 已保存"
-  });
-  diaryTitle.createDiv({
-    cls: "mind-trace-card-title mind-trace-diary-title",
-    text: "今天的正文"
-  });
-  diaryHeading.createSpan({ text: "心迹日记" });
-  const eventSession = options.events?.editing && Array.isArray(options.events.values) ? { ...session, events: options.events.values, eventState: "ready", eventError: void 0 } : session;
-  const diaryWriting = diarySection.createDiv({
-    cls: "mind-trace-diary-writing"
-  });
-  diaryWriting.createDiv({
-    cls: "mind-trace-saved-copy mind-trace-saved-diary",
-    text: session.diary
-  });
-  const marginEvents = (Array.isArray(eventSession.events) ? eventSession.events : []).map((event) => String(event?.title ?? event?.summary ?? "").trim()).filter((title) => title.length > 0).slice(0, 2);
-  const marginThemes = (Array.isArray(session.themes) ? session.themes : []).map((theme) => String(theme ?? "").trim()).filter((theme) => theme.length > 0).slice(0, 3);
-  if (marginEvents.length > 0 || marginThemes.length > 0) {
-    const margin = diarySection.createDiv({ cls: "mind-trace-diary-margin mind-trace-diary-notes" });
-    margin.createDiv({ cls: "mind-trace-diary-margin-title", text: "正文线索" });
-    const list = margin.createEl("ul");
-    for (const title of marginEvents) list.createEl("li", { cls: "is-event", text: `事件 · ${title}` });
-    for (const theme of marginThemes) list.createEl("li", { cls: "is-theme", text: `主题 · ${theme}` });
+  if (candidate.kind === "entity") {
+    return "「" + candidate.entityName + "」今天又出现了。上次是 " + candidate.date + " 的「" + candidate.title + "」，这次有什么不一样吗？";
   }
-  renderDailyEvents(article, eventSession, options.events ?? {});
-  const facetsSection = article.createEl("section", {
-    cls: "mind-trace-facets-section"
-  });
-  const facetsHeading = facetsSection.createDiv({
-    cls: "mind-trace-card-heading"
-  });
-  facetsHeading.createDiv({
-    cls: "mind-trace-card-title",
-    text: "今天由这些组成"
-  });
-  facetsHeading.createSpan({ text: "智能切片" });
-  const facetsGrid = facetsSection.createDiv({
-    cls: "mind-trace-facets-grid"
-  });
-  for (const facet of session.facets) {
-    const card = facetsGrid.createDiv({
-      cls: "mind-trace-facet-card"
-    });
-    const facetHeader = card.createDiv({
-      cls: "mind-trace-facet-header"
-    });
-    facetHeader.createSpan({
-      cls: "mind-trace-facet-kind",
-      text: "今日切片"
-    });
-    card.createDiv({
-      cls: "mind-trace-facet-category",
-      text: facet.category
-    });
-    card.createDiv({
-      cls: "mind-trace-facet-divider",
-      attr: { "aria-hidden": "true" }
-    });
-    card.createDiv({
-      cls: "mind-trace-saved-copy mind-trace-facet-summary",
-      text: facet.summary
-    });
+  if (candidate.kind === "growth") {
+    return "你采纳过的小实验：" + candidate.summary + "。今天的情况看起来有帮助吗？";
   }
-  const reflectionGrid = article.createDiv({
-    cls: "mind-trace-reflection-grid"
-  });
-  const insightsSection = reflectionGrid.createEl("section", {
-    cls: "mind-trace-editor-card mind-trace-insights-card"
-  });
-  const insightsHeading = insightsSection.createDiv({
-    cls: "mind-trace-card-heading"
-  });
-  insightsHeading.createDiv({
-    cls: "mind-trace-card-title",
-    text: "本次轻反思"
-  });
-  insightsHeading.createSpan({ text: "只依据本次问答，不代表长期模式" });
-  for (const [index, insight] of session.insights.entries()) {
-    const row = insightsSection.createDiv({
-      cls: "mind-trace-insight-row"
-    });
-    row.createSpan({
-      cls: "mind-trace-insight-mark",
-      text: `观察 ${index + 1}`
-    });
-    row.createDiv({
-      cls: "mind-trace-saved-copy mind-trace-insight-editor",
-      text: insight
-    });
-  }
-  const nextColumn = reflectionGrid.createDiv({
-    cls: "mind-trace-next-column"
-  });
-  const actionSection = nextColumn.createEl("section", {
-    cls: "mind-trace-editor-card mind-trace-action-card"
-  });
-  const actionHeading = actionSection.createDiv({
-    cls: "mind-trace-card-heading"
-  });
-  actionHeading.createDiv({
-    cls: "mind-trace-card-title",
-    text: "明天最小的一步"
-  });
-  actionHeading.createSpan({ text: "只做这一小步" });
-  const actionBody = actionSection.createDiv({
-    cls: "mind-trace-action-body"
-  });
-  actionBody.createDiv({
-    cls: "mind-trace-saved-copy mind-trace-compact-editor",
-    text: session.microAction
-  });
-  const questionSection = nextColumn.createEl("section", {
-    cls: "mind-trace-editor-card mind-trace-question-card"
-  });
-  const questionHeading = questionSection.createDiv({
-    cls: "mind-trace-card-heading"
-  });
-  questionHeading.createDiv({
-    cls: "mind-trace-card-title",
-    text: "留给明天的一个问题"
-  });
-  questionHeading.createSpan({ text: "不急着回答" });
-  const questionBody = questionSection.createDiv({
-    cls: "mind-trace-question-body"
-  });
-  questionBody.createSpan({
-    cls: "mind-trace-question-mark",
-    text: "？",
-    attr: { "aria-hidden": "true" }
-  });
-  questionBody.createDiv({
-    cls: "mind-trace-saved-copy mind-trace-compact-editor",
-    text: session.selfQuestion
-  });
-  const themesSection = article.createEl("section", {
-    cls: "mind-trace-themes-section"
-  });
-  const themesHeading = themesSection.createDiv({
-    cls: "mind-trace-card-heading"
-  });
-  themesHeading.createDiv({
-    cls: "mind-trace-card-title",
-    text: "今天关于"
-  });
-  const themes = themesSection.createDiv({
-    cls: "mind-trace-theme-editor"
-  });
-  for (const theme of session.themes) {
-    themes.createSpan({
-      cls: "mind-trace-theme-pill",
-      text: theme
-    });
-  }
+  return "今天写到的，和 " + candidate.date + " 的「" + candidate.title + "」像是接着的。后来怎么样了？";
+}
+function renderDailyEcho(shell, candidate, options: any = {}) {
+  if (candidate === null || candidate === void 0) return;
+  const strip = shell.createEl("section", { cls: "mind-trace-daily-echo", attr: { "aria-label": "今日回想" } });
+  const heading = strip.createDiv({ cls: "mind-trace-daily-echo-heading" });
+  heading.createSpan({ cls: "mind-trace-daily-echo-mark", text: "今日回想" });
+  const original = candidate.kind === "original";
+  if (original) {
+    strip.addClass("mt-echo-original");
+    const open = heading.createEl("button", { cls: "mt-echo-date", attr: { type: "button",
+      "aria-label": "回到 " + candidate.date + " 的原话" } });
+    open.createEl("time", { text: candidate.date.replaceAll("-", "."), attr: { datetime: candidate.date } });
+    obsidian.setIcon(open.createSpan({ attr: { "aria-hidden": "true" } }), "arrow-up-right");
+    open.addEventListener("click", () => options.onOpenDailyEchoSource?.(candidate));
+    heading.createSpan({ cls: "mind-trace-observation-muted", text: "也写到了「" + candidate.title + "」" });
+  } else heading.createSpan({ cls: "mind-trace-observation-muted", text: "以前写到过的事" });
+  if (options.feedbackHost && candidate.refs) readingOptions(heading, options.feedbackHost, candidate.refs,
+    { onlyFirst: true, onDone: options.onReadingDismissed, onUndo: options.onReadingRestored });
+  const copy = strip.createDiv({ cls: "mind-trace-daily-echo-copy" });
+  copy.createSpan({ cls: "mind-trace-saved-copy", text: dailyEchoText(candidate) });
+  if (original) return;
+  const actions = strip.createDiv({ cls: "mind-trace-echo-actions" });
+  const reply = actions.createEl("button", { cls: "mod-cta", text: options.dailyEchoHasConversation ? "继续聊" : "聊聊近况", attr: { type: "button" } });
+  reply.addEventListener("click", () => options.onReplyDailyEcho?.(candidate));
+  const open = actions.createEl("button", { text: "回到那天的日记", attr: { type: "button" } });
+  open.addEventListener("click", () => options.onOpenDailyEchoSource?.(candidate));
+  if (options.feedbackHost?.setReadingRule && candidate.refs) return;
+  const dismiss = actions.createEl("button", { text: "不再提起", attr: { type: "button" } });
+  dismiss.addEventListener("click", () => options.onDismissDailyEcho?.(candidate));
 }
 function renderSavedJournal(container, document2, options: any = {}) {
   container.empty();
-  container.addClass("mind-trace-view", "mind-trace-saved-journal");
+    container.addClass("mind-trace-surface", "mind-trace-view", "mind-trace-saved-journal");
   const shell = container.createDiv({
     cls: "mind-trace-journal-shell mind-trace-saved-shell"
   });
+  const selectedSessionIndex = 0;
+  const selectedSession = document2.sessions[selectedSessionIndex];
   const header = shell.createEl("header", {
     cls: "mind-trace-saved-header"
   });
-  header.createDiv({
-    cls: "mind-trace-eyebrow",
-    text: "心迹日记 \xB7 已保存"
-  });
-  header.createEl("h1", {
+  shell.createDiv({ cls: "mt-task-slot" });
+  savedIconLabel(header.createDiv({ cls: "mind-trace-eyebrow" }), "notebook-pen", "心迹日记 \xB7 已保存");
+  const dateRow = header.createDiv({ cls: "mind-trace-saved-date-row" });
+  dateRow.createEl("h1", {
     cls: "mind-trace-journal-title",
-    text: document2.date
+    text: document2.date.replace(/^(\d{4})-0?(\d+)-0?(\d+)$/, "$1 年 $2 月 $3 日")
   });
-  header.createEl("p", {
-    text: `共 ${document2.sessions.length} 次记录`
-  });
-  if (options.onEditSource !== void 0 || options.onExportPdf !== void 0 || options.onDelete !== void 0 || options.onRegenerateDay !== void 0) {
+  const parsedDate = parseLocalDate(document2.date);
+  if (parsedDate !== null) {
+    dateRow.createSpan({ cls: "mind-trace-saved-weekday", text: parsedDate.toLocaleDateString("zh-CN", { weekday: "long" }) });
+  }
+  if (options.onEditSource !== void 0 || options.onExportPdf !== void 0 || options.onDelete !== void 0 || options.onRegenerateSession !== void 0) {
     const actions = header.createDiv({
       cls: "mind-trace-saved-header-actions"
     });
-    if (options.onRegenerateDay !== void 0 && document2.sessions.length > 1) {
-      const canRegenerateDay = document2.sessions.every((session) => session.transcriptAnswers?.length > 0 && !session.transcriptError);
-      const regenerateDay = actions.createEl("button", { cls: "mind-trace-journal-regenerate-day", text: document2.sessions.every((session) => session.version >= JOURNAL_SCHEMA_VERSION) ? "重新整理当天全部记录" : "更新当天全部记录", attr: { type: "button", title: canRegenerateDay ? "根据每次原始问答生成最新版" : "当天存在无法解析原始问答的记录" } });
-      regenerateDay.disabled = options.regenerationBusy === true || !canRegenerateDay;
-      regenerateDay.addEventListener("click", options.onRegenerateDay);
+    if (options.onRegenerateSession !== void 0 && selectedSession !== void 0) {
+      const sessionActions = actions.createDiv({ cls: "mind-trace-saved-session-actions" });
+      sessionActions.createEl("time", { cls: "mind-trace-saved-session-time", text: selectedSession.time });
+      const canRegenerateSession = selectedSession.transcriptAnswers?.length > 0 && !selectedSession.transcriptError;
+      const regenerateSession = savedButton(sessionActions, "mind-trace-journal-regenerate-session", "refresh-cw", "重新整理这篇日记", { title: canRegenerateSession ? "根据这次原始问答生成最新版" : "这篇日记缺少可用的原始问答" });
+      regenerateSession.disabled = options.regenerationBusy === true || !canRegenerateSession;
+      regenerateSession.addEventListener("click", () => options.onRegenerateSession(selectedSessionIndex));
     }
     if (options.onExportPdf !== void 0) {
-      const exportPdf = actions.createEl("button", {
-        cls: "mind-trace-export-pdf",
-        text: "导出 PDF",
-        attr: {
-          type: "button",
-          "aria-label": "将这篇心迹日记导出为 PDF"
-        }
-      });
+      const exportPdf = savedButton(actions, "mind-trace-export-pdf", "file-down", "导出 PDF", { "aria-label": "将这篇心迹日记导出为 PDF" });
       exportPdf.addEventListener("click", options.onExportPdf);
     }
     if (options.onEditSource !== void 0) {
-      const editSource = actions.createEl("button", {
-        cls: "mind-trace-edit-source",
-        text: "编辑 Markdown",
-        attr: {
-          type: "button",
-          "aria-label": "编辑原始 Markdown"
-        }
-      });
+      const editSource = savedButton(actions, "mind-trace-edit-source", "square-pen", "编辑 Markdown", { "aria-label": "编辑原始 Markdown" });
       editSource.addEventListener("click", options.onEditSource);
     }
     if (options.onDelete !== void 0) {
-      const deleteFile = actions.createEl("button", {
-        cls: "mind-trace-delete-file",
-        text: "删除",
-        attr: {
-          type: "button",
-          "aria-label": "删除这篇心迹日记"
-        }
-      });
+      const deleteFile = savedButton(actions, "mind-trace-delete-file", "trash-2", "删除", { "aria-label": "删除这篇心迹日记" });
       deleteFile.disabled = options.deleteDisabled === true;
       deleteFile.addEventListener("click", options.onDelete);
     }
   }
-  const selectedSessionIndex = Math.max(
-    0,
-    Math.min(
-      document2.sessions.length - 1,
-      options.selectedSessionIndex ?? document2.sessions.length - 1
-    )
-  );
-  if (document2.sessions.length > 1) {
-    const tabs = shell.createDiv({
-      cls: "mind-trace-session-tabs",
-      attr: { role: "tablist", "aria-label": `${document2.date} 的记录` }
-    });
-    const buttons = document2.sessions.map((session, index) => {
-      const selected = index === selectedSessionIndex;
-      const tabId = `mind-trace-session-tab-${document2.date}-${index}`;
-      const panelId = `mind-trace-session-panel-${document2.date}-${index}`;
-      const button = tabs.createEl("button", {
-        cls: `mind-trace-session-tab${selected ? " is-active" : ""}`,
-        text: `第 ${index + 1} 次 · ${session.time}`,
-        attr: {
-          type: "button",
-          role: "tab",
-          id: tabId,
-          "aria-selected": String(selected),
-          "aria-controls": panelId,
-          tabindex: selected ? "0" : "-1"
-        }
-      });
-      button.addEventListener("click", () => options.onSessionChange?.(index));
-      return button;
-    });
-    for (const [index, button] of buttons.entries()) {
-      button.addEventListener("keydown", (event) => {
-        let nextIndex = null;
-        if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-          nextIndex = (index - 1 + buttons.length) % buttons.length;
-        } else if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-          nextIndex = (index + 1) % buttons.length;
-        } else if (event.key === "Home") {
-          nextIndex = 0;
-        } else if (event.key === "End") {
-          nextIndex = buttons.length - 1;
-        }
-        if (nextIndex === null) {
-          return;
-        }
-        event.preventDefault();
-        options.onSessionChange?.(nextIndex);
-        mindTraceWindow(container).requestAnimationFrame(() => {
-          const activeTabs = container.querySelectorAll(".mind-trace-session-tab");
-          activeTabs[nextIndex]?.focus();
-        });
-      });
-    }
-  }
   const session = document2.sessions[selectedSessionIndex];
   if (session !== void 0) {
+    if (document2.shortNote) header.addClass("mt-original-heading");
+    renderReadingTitle(header, document2.shortNote ? "随手记" : document2.journalTitle, options.onReadingChange);
     renderSession(shell, session, {
+      reading: true,
+      onEventProgress: options.onEventProgress,
       regenerationBusy: options.regenerationBusy,
+      stateRankText: options.stateRankText,
       onRegenerateSession: options.onRegenerateSession === void 0 ? void 0 : () => options.onRegenerateSession(selectedSessionIndex),
       events: {
         date: document2.date,
@@ -1644,143 +1444,57 @@ function renderSavedJournal(container, document2, options: any = {}) {
         onSaveEvents: options.onSaveEvents
       }
     });
-    const panel = shell.querySelector(".mind-trace-saved-session");
-    if (panel instanceof mindTraceWindow(container).HTMLElement && document2.sessions.length > 1) {
-      const panelId = `mind-trace-session-panel-${document2.date}-${selectedSessionIndex}`;
-      const tabId = `mind-trace-session-tab-${document2.date}-${selectedSessionIndex}`;
-      panel.setAttribute("role", "tabpanel");
-      panel.setAttribute("id", panelId);
-      panel.setAttribute("aria-labelledby", tabId);
-      for (let index = 0; index < document2.sessions.length; index += 1) {
-        if (index === selectedSessionIndex) continue;
-        shell.createDiv({
-          cls: "mind-trace-session-panel-placeholder",
-          attr: {
-            role: "tabpanel",
-            id: `mind-trace-session-panel-${document2.date}-${index}`,
-            "aria-labelledby": `mind-trace-session-tab-${document2.date}-${index}`,
-            hidden: "true"
-          }
-        });
-      }
+    const reader = shell.querySelector(".mind-trace-saved-diary");
+    if (reader && session.diary) mountReadingHighlights(reader, session.highlights, options.onReadingChange);
+  }
+  if (typeof options.weekProgressText === "string" && options.weekProgressText.length > 0) {
+    shell.createEl("p", { cls: "mind-trace-week-progress-line", text: options.weekProgressText });
+  }
+  renderDailyEcho(shell, options.dailyEcho ?? null, options);
+}
+function renderPrintableJournal(container, document2, sourceHeader = null) {
+  container.empty();
+  container.addClass(
+    "mind-trace-surface",
+    "mind-trace-view",
+    "mind-trace-saved-file-view",
+    "mind-trace-saved-journal"
+  );
+  const shell = container.createDiv({
+    cls: "mind-trace-journal-shell mind-trace-saved-shell mind-trace-print-shell"
+  });
+  if (sourceHeader !== null && typeof sourceHeader.cloneNode === "function") {
+    const header = sourceHeader.cloneNode(true);
+    header.querySelector?.(".mind-trace-saved-header-actions")?.remove();
+    header.querySelector(".mt-title-form")?.remove();
+    header.querySelector(".mt-day-title")?.remove();
+    // Export an ordinary date heading, without the screen-only calendar layout.
+    const title = header.querySelector?.("h1");
+    if (title?.querySelector(".mt-day-number")) {
+      const weekday = title.querySelector(".mind-trace-saved-weekday");
+      if (weekday) title.after(weekday);
+      title.setText(document2.date);
+      header.querySelector(".mt-day-ordinal")?.remove();
+    }
+    shell.append(header);
+  } else {
+    const header = shell.createEl("header", { cls: "mind-trace-saved-header" });
+    savedIconLabel(header.createDiv({ cls: "mind-trace-eyebrow" }), "notebook-pen", "心迹日记 \xB7 已保存");
+    const dateRow = header.createDiv({ cls: "mind-trace-saved-date-row" });
+    dateRow.createEl("h1", { cls: "mind-trace-journal-title", text: document2.date });
+    const parsedDate = parseLocalDate(document2.date);
+    if (parsedDate !== null) {
+      dateRow.createSpan({ cls: "mind-trace-saved-weekday", text: parsedDate.toLocaleDateString("zh-CN", { weekday: "long" }) });
     }
   }
-}
-function renderPrintableJournal(container, document2) {
-  container.empty();
-  const header = container.createEl("header", {
-    cls: "mind-trace-print-header"
-  });
-  header.createDiv({
-    cls: "mind-trace-print-eyebrow",
-    text: "心迹日记"
-  });
-  header.createEl("h1", { text: document2.date });
-  header.createEl("p", {
-    text: `共 ${document2.sessions.length} 次记录`
-  });
+  if (document2.journalTitle) shell.createEl("h2", { text: document2.journalTitle });
   for (const session of document2.sessions) {
-    const article = container.createEl("article", {
-      cls: "mind-trace-print-session"
+    renderSession(shell, session, {
+      compactHeading: false,
+      printable: true,
+      hideSessionMeta: false,
+      events: {}
     });
-    const sessionHeading = article.createDiv({
-      cls: "mind-trace-print-session-heading"
-    });
-    sessionHeading.createSpan({ text: "今日记录" });
-    sessionHeading.createEl("time", { text: session.time });
-    const ratings = article.createEl("section", {
-      cls: "mind-trace-print-section"
-    });
-    ratings.createEl("h2", { text: "状态对照" });
-    const ratingRow = ratings.createDiv({
-      cls: "mind-trace-print-ratings"
-    });
-    for (const key of ["mood", "energy", "stress"]) {
-      const rating = session.ratings[key];
-      const card = ratingRow.createDiv({
-        cls: `mind-trace-print-rating mind-trace-print-rating-${key}`
-      });
-      card.createEl("h3", { text: RATING_LABELS[key] });
-      card.createEl("p", {
-        text: `我的感受 \xB7 ${rating.selfScore}/5 \xB7 ${ratingWord(key, rating.selfScore)}`
-      });
-      if (rating.aiScore !== void 0) {
-        card.createEl("p", {
-          text: `AI 观察 \xB7 ${rating.aiScore}/5 \xB7 ${ratingWord(key, rating.aiScore)}`
-        });
-      }
-      if (rating.reason !== void 0) {
-        card.createDiv({
-          cls: "mind-trace-print-rating-reason",
-          text: rating.reason
-        });
-      }
-    }
-    const diary = article.createEl("section", {
-      cls: "mind-trace-print-section mind-trace-print-diary"
-    });
-    diary.createEl("h2", { text: "今天的正文" });
-    diary.createDiv({ text: session.diary });
-    if (session.eventState === "ready" && session.events.length > 0) {
-      const events = article.createEl("section", { cls: "mind-trace-print-section mind-trace-print-events" });
-      events.createEl("h2", { text: "今天发生了什么" });
-      for (const event of session.events) {
-        const item = events.createDiv({ cls: "mind-trace-print-event" });
-        item.createEl("h3", { text: `${EVENT_TYPE_LABELS[event.type]}｜${event.title}` });
-        item.createEl("small", { text: `进展：${EVENT_STATUS_LABELS[event.status]}` });
-        item.createEl("p", { text: event.summary });
-        for (const trace of event.traces) {
-          item.createEl("p", { text: `${EVENT_TRACE_KIND_LABELS[trace.kind]}：${trace.text}` });
-        }
-        item.createEl("small", { text: event.arguments.map((argument) => `${argument.label}｜${EVENT_KIND_LABELS[argument.entity.kind]}：${argument.entity.name}`).join(" · ") });
-      }
-    }
-    if (session.facets.length > 0) {
-      const facets = article.createEl("section", {
-        cls: "mind-trace-print-section"
-      });
-      facets.createEl("h2", { text: "今天由这些组成" });
-      const facetList = facets.createDiv({
-        cls: "mind-trace-print-facets"
-      });
-      for (const facet of session.facets) {
-        const facetItem = facetList.createDiv({
-          cls: "mind-trace-print-facet"
-        });
-        facetItem.createEl("h3", { text: facet.category });
-        facetItem.createEl("p", { text: facet.summary });
-      }
-    }
-    if (session.insights.length > 0) {
-      const insights = article.createEl("section", {
-        cls: "mind-trace-print-section mind-trace-print-insights"
-      });
-      insights.createEl("h2", { text: "我从今天看见" });
-      const list = insights.createEl("ol");
-      for (const insight of session.insights) {
-        list.createEl("li", { text: insight });
-      }
-    }
-    const closing = article.createDiv({
-      cls: "mind-trace-print-closing"
-    });
-    const action = closing.createEl("section", {
-      cls: "mind-trace-print-note mind-trace-print-action"
-    });
-    action.createEl("h2", { text: "明天最小的一步" });
-    action.createEl("p", { text: session.microAction });
-    const question = closing.createEl("section", {
-      cls: "mind-trace-print-note mind-trace-print-question"
-    });
-    question.createEl("h2", { text: "留给明天的一个问题" });
-    question.createEl("p", { text: session.selfQuestion });
-    if (session.themes.length > 0) {
-      const themes = article.createDiv({
-        cls: "mind-trace-print-themes"
-      });
-      themes.createEl("strong", { text: "今天关于" });
-      themes.createSpan({ text: session.themes.join(" \xB7 ") });
-    }
   }
 }
 
@@ -1797,16 +1511,54 @@ function parseFrontmatter(content, documentLabel = "心迹日记") {
   }
   return Object.fromEntries(Object.entries(parsed));
 }
+function journalReferenceDate(document2) {
+  const date = parseLocalDate(document2?.date) ?? /* @__PURE__ */ new Date();
+  const times = (Array.isArray(document2?.sessions) ? document2.sessions : []).map((session) => typeof session?.time === "string" ? session.time : "").filter((time) => parseLocalTime(time) !== null).sort();
+  const latest = times[times.length - 1];
+  const parsed = parseLocalTime(latest);
+  if (parsed !== null) {
+    date.setHours(parsed.hours, parsed.minutes, 0, 0);
+  }
+  return date;
+}
+function callbackConversationContext(document2) {
+  const sessions = Array.isArray(document2?.sessions) ? document2.sessions : [];
+  return sessions.flatMap((session) => {
+    const events = Array.isArray(session?.events) ? session.events.map((event) => `${event.title ?? ""}：${event.summary ?? ""}`) : [];
+    return [`${session?.time ?? ""} 的日记：${session?.diary ?? ""}`, ...events];
+  }).filter((value) => value.trim().length > 0).join("\n").slice(-12000);
+}
+function callbackConversationAnswers(conversation) {
+  const answers = [];
+  let question = conversation.openingQuestion;
+  for (const message of conversation.messages) {
+    if (message.role === "assistant") {
+      question = message.content;
+      continue;
+    }
+    if (message.role !== "user") continue;
+    answers.push({
+      question,
+      answer: message.content,
+      kind: answers.length === 0 ? "core" : "adaptive"
+    });
+  }
+  return answers;
+}
 var SavedJournalView = class extends obsidian.TextFileView {
+  deliveryCard: ReportDeliveryCard | null = null;
+  private folioArt: PageLandscape | null = null;
+  private eventProgress: JournalProgress | null = null;
+  private laterReading: JournalLaterReading | null = null;
   declare plugin: any;
   constructor(leaf, plugin) {
     super(leaf);
+    watchPaneToolbar(this);
     this.plugin = plugin;
   }
   get ownerWindow() {
     return mindTraceWindow(this.contentEl);
   }
-  selectedSessionIndex = null;
   pendingEventFocus = null;
   editingEventSessionIndex = null;
   editingEventFocusIndex = null;
@@ -1815,6 +1567,15 @@ var SavedJournalView = class extends obsidian.TextFileView {
   eventSaveBusy = false;
   eventSaveError = "";
   journalRegenerationBusy = false;
+  private readingSaveBusy = false;
+  dailyEchoCandidate = null;
+  dailyEchoLoaded = false;
+  dailyEchoFileKey = "";
+  dailyEchoConversation = null;
+  dailyEchoConversationOpen = false;
+  dailyEchoConversationBusy = false;
+  dailyEchoConversationSaving = false;
+  dailyEchoConversationError: { title: string; error: string } | null = null;
   getViewType() {
     return SAVED_JOURNAL_VIEW_TYPE;
   }
@@ -1832,7 +1593,13 @@ var SavedJournalView = class extends obsidian.TextFileView {
     this.data = data;
     if (clear) {
       this.clear();
-      this.selectedSessionIndex = null;
+      if (this.dailyEchoConversation?.filePath !== this.file?.path) {
+        this.dailyEchoConversation = null;
+        this.dailyEchoConversationOpen = false;
+        this.dailyEchoConversationBusy = false;
+        this.dailyEchoConversationSaving = false;
+        this.dailyEchoConversationError = null;
+      }
       this.editingEventSessionIndex = null;
       this.editingEventFocusIndex = null;
       this.editingEventValues = null;
@@ -1850,11 +1617,14 @@ var SavedJournalView = class extends obsidian.TextFileView {
     this.render(!clear);
   }
   clear() {
+    if (this.laterReading) this.removeChild(this.laterReading);
+    this.laterReading = null;
     this.contentEl.empty();
     this.pendingEventFocus = null;
   }
   focusEvent(event) {
     this.pendingEventFocus = event;
+    if ((event.kind === "highlight" || event.kind === "pending-highlight" || event.kind === "answer") && this.dailyEchoConversationOpen) this.closeDailyEchoConversation();
     this.ownerWindow.requestAnimationFrame(() => this.applyEventFocus());
   }
   applyEventFocus() {
@@ -1862,8 +1632,53 @@ var SavedJournalView = class extends obsidian.TextFileView {
     if (focus === null) {
       return;
     }
+    if (focus.kind === "answer") {
+      this.pendingEventFocus = null;
+      if (!this.plugin.isPrivacyUnlocked()) return;
+      const reader = this.contentEl.querySelector<HTMLElement>(".mind-trace-saved-diary");
+      const ref = focus.reference;
+      this.contentEl.querySelector(".mt-source-original")?.remove();
+      try {
+        const doc = parseSavedJournal(this.data, parseFrontmatter(this.data));
+        const result = locateAnswer(doc, ref);
+        if (!reader || !result || ref.filePath !== this.file?.path) throw new Error();
+        const matches = Array.from(reader.querySelectorAll("p")).filter(p => p.textContent.includes(result.quote));
+        let target: HTMLElement;
+        if (matches.length === 1) {
+          target = matches[0];
+          target.tabIndex = -1;
+          target.addClass("mt-source-paragraph");
+          target.addEventListener("blur", () => {
+            target.removeClass("mt-source-paragraph");
+            target.removeAttribute("tabindex");
+          }, { once: true });
+        } else {
+          // A later rewrite may paraphrase this answer. Keep its exact words
+          // outside the diary and its highlight offsets.
+          target = reader.parentElement.createEl("aside", { cls: "mt-source-original", attr: { tabindex: "-1" } });
+          target.createEl("small", { text: "当时的原话" });
+          target.createEl("p", { text: result.quote });
+          const close = target.createEl("button", { text: "收起", attr: { type: "button" } });
+          close.addEventListener("click", () => target.remove());
+          reader.before(target);
+        }
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: "center" });
+      } catch { showMindTraceNotice("原话已改变，请在当天的日记里核对。"); }
+      return;
+    }
+    if (focus.kind === "highlight" || focus.kind === "pending-highlight") {
+      this.pendingEventFocus = null;
+      if (!this.plugin.isPrivacyUnlocked()) return;
+      const reader = this.contentEl.querySelector<HTMLElement>(".mind-trace-saved-diary");
+      if (focus.kind === "pending-highlight") {
+        if (reader) clearReadingHighlightFocus(reader);
+        if (!reader || !focusPendingHighlight(reader, focus)) showMindTraceNotice("待定位划线已改变，或日记正在编辑。请回到「我的划线」重试。");
+      } else if (!reader || !focusReadingHighlight(reader, focus)) showMindTraceNotice("这处划线已改变，请回到「我的划线」查看。");
+      return;
+    }
     let target = null;
-    for (const candidate of this.contentEl.querySelectorAll("article.mind-trace-event-ledger-item")) {
+    for (const candidate of this.contentEl.querySelectorAll(".mt-day-events button[data-event-index], .mind-trace-event-title-row, article.mind-trace-event-selected-detail, article.mind-trace-event-ledger-item")) {
       if (Number.isInteger(focus.eventIndex) && candidate.getAttribute("data-event-index") === String(focus.eventIndex)) {
         target = candidate;
         break;
@@ -1880,6 +1695,16 @@ var SavedJournalView = class extends obsidian.TextFileView {
     if (target === null) {
       return;
     }
+    if (target.closest(".mt-day-events")) {
+      this.pendingEventFocus = null;
+      target.click();
+      return;
+    }
+    const eventDetails = target.closest("details.mind-trace-daily-notes");
+    if (eventDetails) eventDetails.open = true;
+    if (target instanceof HTMLElement && target.classList.contains("mind-trace-event-title-row")) {
+      target.click();
+    }
     target.scrollIntoView({
       behavior: this.ownerWindow.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
       block: "center"
@@ -1889,20 +1714,55 @@ var SavedJournalView = class extends obsidian.TextFileView {
       target.removeClass("is-focused");
     }, 2400);
   }
-  selectSession(index) {
-    if (!Number.isInteger(index) || index < 0) {
-      return;
+  private async saveReadingChange(file: obsidian.TFile, source: string, change: ReadingChange) {
+    if (!this.plugin.isPrivacyUnlocked() || this.file !== file || this.data !== source || this.leaf.view !== this ||
+        this.editingEventSessionIndex !== null || this.journalRegenerationBusy || this.eventSaveBusy) {
+      throw new Error("当前日记已改变，请重新打开后再试");
     }
-    if (this.selectedSessionIndex !== index) {
-      this.cancelEventEditing(false);
+    if (this.readingSaveBusy) throw new Error("正在保存，请稍后再试");
+    this.readingSaveBusy = true;
+    try {
+      const path = file.path;
+      const updated = await this.plugin.repository.updateReading(file, source, change, () => {
+        if (!this.plugin.isPrivacyUnlocked() || this.leaf.view !== this || this.file !== file || this.data !== source || file.path !== path)
+          throw new Error("当前日记已改变，请重新打开后再试");
+      });
+      if (updated === source) return;
+      invalidateParsedJournal(file.path);
+      this.plugin.historyIndex.invalidate(file.path);
+      this.plugin.emitMetricsChanged([file.path]);
+      if (this.file !== file || this.leaf.view !== this || !this.plugin.isPrivacyUnlocked()) return;
+      if (this.data === source) this.setViewData(updated, false);
+      // Undo is a normal guarded write. It cannot overwrite subsequent edits,
+      // even if the notice outlives this reader or the file changes elsewhere.
+      if (this.data === updated && (("highlights" in change && change.undoLabel) || ("paragraph" in change && !change.undoFrom))) {
+        const reversal: ReadingChange = "paragraph" in change ? { paragraph: change.paragraph, undoFrom: source }
+          : { highlights: parseSavedJournal(source, parseFrontmatter(source)).sessions[0].highlights ?? [] };
+        const notice = showMindTraceNotice(("paragraph" in change ? "这一段已修改" : change.undoLabel) + "　", 12000);
+        const undo = notice.messageEl.createEl("button", { text: "撤销", attr: { type: "button" } });
+        undo.addEventListener("click", () => {
+          notice.hide();
+          void this.saveReadingChange(file, updated, reversal)
+            .catch(error => showMindTraceNotice(error.message));
+        }, { once: true });
+      } else if ("paragraph" in change && change.undoFrom) showMindTraceNotice("已撤销段落修改");
+    } finally {
+      this.readingSaveBusy = false;
     }
-    this.selectedSessionIndex = index;
-    this.render(true);
   }
   render(preserveContext = false) {
+    if (this.laterReading) this.removeChild(this.laterReading);
+    this.laterReading = null;
+    if (this.eventProgress) this.removeChild(this.eventProgress);
+    this.eventProgress = null;
+    if (this.folioArt) this.removeChild(this.folioArt);
+    this.folioArt = null;
+    if (this.deliveryCard) this.removeChild(this.deliveryCard);
+    this.deliveryCard = null;
     const context = preserveContext ? captureMindTraceContext(this.contentEl) : null;
     this.contentEl.empty();
     this.contentEl.addClass(
+      "mind-trace-surface",
       "mind-trace-view",
       "mind-trace-saved-file-view"
     );
@@ -1915,18 +1775,23 @@ var SavedJournalView = class extends obsidian.TextFileView {
     try {
       const frontmatter = parseFrontmatter(this.data);
       const document2 = parseSavedJournal(this.data, frontmatter);
-      const selectedSessionIndex = this.selectedSessionIndex ?? Math.max(0, document2.sessions.length - 1);
-      this.selectedSessionIndex = Math.min(selectedSessionIndex, Math.max(0, document2.sessions.length - 1));
-      renderSavedJournal(rendered, document2, {
-        selectedSessionIndex: this.selectedSessionIndex,
-        regenerationBusy: this.journalRegenerationBusy,
-        onRegenerateSession: (sessionIndex) => this.beginJournalRegeneration([sessionIndex]),
-        onRegenerateDay: () => this.beginJournalRegeneration(document2.sessions.map((_, index) => index)),
-        onSessionChange: (index) => {
-          this.cancelEventEditing(false);
-          this.selectedSessionIndex = index;
-          this.render(true);
+      if (this.dailyEchoConversationOpen && this.dailyEchoConversation?.filePath === this.file?.path) {
+        this.renderDailyEchoConversation(rendered, document2);
+      } else {
+        const file = this.file;
+        const source = this.data;
+        const canUpdate = file && this.editingEventSessionIndex === null && !this.journalRegenerationBusy && !this.eventSaveBusy;
+        if (canUpdate) {
+          this.eventProgress = this.addChild(new JournalProgress(this.plugin, file.path, document2.date, document2.sessions[0].time, 0));
+        }
+        renderSavedJournal(rendered, document2, {
+        onEventProgress: this.eventProgress?.show,
+        onReadingChange: !canUpdate ? undefined : async (change: ReadingChange) => {
+          if (!rendered.isConnected) throw new Error("当前日记已改变，请重新打开后再试");
+          await this.saveReadingChange(file, source, change);
         },
+        regenerationBusy: this.journalRegenerationBusy,
+        onRegenerateSession: () => this.beginJournalRegeneration(),
         editingEventSessionIndex: this.editingEventSessionIndex,
         editingEventFocusIndex: this.editingEventFocusIndex,
         editingEventValues: this.editingEventValues,
@@ -1944,6 +1809,34 @@ var SavedJournalView = class extends obsidian.TextFileView {
         onSaveEvents: (events) => {
           void this.saveEventChanges(events);
         },
+        dailyEcho: this.dailyEchoCandidate,
+        feedbackHost: this.plugin,
+        onReadingDismissed: () => {
+          this.dailyEchoCandidate = null;
+          if (this.plugin.isPrivacyUnlocked() && this.leaf?.view === this) this.render(true);
+        },
+        onReadingRestored: this.restoreEcho(this.dailyEchoCandidate, file, this.data),
+        dailyEchoHasConversation: this.dailyEchoConversation?.candidate?.sourceId === this.dailyEchoCandidate?.sourceId,
+        stateRankText: this.dailyStateRankText(document2.date),
+        weekProgressText: document2.date === localDateString(new Date()) ? this.weekProgressText(document2.date) : "",
+        onReplyDailyEcho: (candidate) => {
+          this.openDailyEchoConversation(candidate);
+        },
+        onOpenDailyEchoSource: (candidate) => {
+          if (candidate.original) { void openSeeingSource(this.plugin, candidate.original); return; }
+          if (candidate.kind === "growth" && typeof candidate.reportPath === "string" && candidate.reportPath.length > 0) {
+            void this.plugin.openWeeklyReportFile(candidate.reportPath);
+          } else if (typeof candidate.filePath === "string" && candidate.filePath.length > 0) {
+            void this.plugin.openSavedJournalFile(candidate.filePath, candidate.sessionIndex, { eventIndex: candidate.eventIndex });
+          }
+        },
+        onDismissDailyEcho: (candidate) => {
+          this.plugin.recordCallbackFeedback(candidate.sourceId, "rejected");
+          this.dailyEchoCandidate = null;
+          this.dailyEchoConversation = null;
+          this.dailyEchoConversationOpen = false;
+          this.render(true);
+        },
         onEditSource: () => {
           void this.openMarkdownSource();
         },
@@ -1954,7 +1847,58 @@ var SavedJournalView = class extends obsidian.TextFileView {
           confirmMindTraceFileDeletion(this, "日记");
         },
         deleteDisabled: this.eventSaveBusy
-      });
+        });
+        const time = rendered.querySelector(".mind-trace-saved-session-time");
+        if (time) rendered.querySelector(".mind-trace-saved-date-row")?.append(time);
+        const session = document2.sessions[0];
+        const art = composeFolio(rendered, {
+          app: this.app, entries: collectMetrics(this.app).entries, date: document2.date,
+          mode: "read", ratings: session.ratings,
+          answerTexts: session.transcriptError ? [] : session.transcriptAnswers.map(row => row.answer),
+          ruled: this.plugin.settings.journalRuledLines,
+          indent: this.plugin.settings.journalFirstLineIndent
+        });
+        if (art) this.folioArt = this.addChild(art);
+        if (canUpdate) mountParagraphEditing(rendered, this.plugin, source, document2.date, session,
+          change => this.saveReadingChange(file, source, change));
+        installReaderBar(rendered, this.plugin, rendered.querySelector(".mind-trace-saved-header-actions"), {
+          kind: "日记", date: document2.date, readerPath: file?.path, journalTitle: document2.journalTitle,
+          readTitle: async path => {
+            const neighbor = this.app.vault.getAbstractFileByPath(path);
+            if (!(neighbor instanceof obsidian.TFile)) return "";
+            const parsed = await readParsedJournal(this.app, neighbor, this.app.metadataCache.getFileCache(neighbor)?.frontmatter ?? {});
+            return parsed.journalTitle;
+          },
+          reader: this.dailyEchoConversation ? undefined : this.leaf,
+          editing: this.editingEventSessionIndex !== null || this.eventSaveBusy || this.journalRegenerationBusy
+        });
+        if (session.source === "original" && !session.events.length && session.eventState === "ready") {
+          if (canUpdate) {
+            const foot = rendered.querySelector(".mind-trace-saved-session")?.createDiv({ cls: "mt-original-actions" });
+            if (foot) {
+              savedButton(foot, "mt-original-link", "pen-line", "补一笔")
+                .addEventListener("click", () => this.plugin.openQuickEntry(document2.date, file.path));
+              savedButton(foot, "mt-original-link", "plus", "补充事件")
+                .addEventListener("click", () => this.beginEventEditing(0, null));
+              if (this.plugin.isProviderConfigured() && !session.transcriptError) {
+                savedButton(foot, "mt-original-link", "sparkles", "用 AI 整理")
+                  .addEventListener("click", () => this.beginJournalRegeneration());
+              }
+            }
+          }
+        } else {
+          const delivery = rendered.createDiv({ cls: "mind-trace-delivery" });
+          this.deliveryCard = this.addChild(new ReportDeliveryCard(this.plugin, delivery));
+        }
+        if (canUpdate && document2.date < localDateString(new Date()) && session.eventState !== "invalid" &&
+            !session.transcriptError && session.transcriptAnswers?.length) {
+          const reader = rendered.querySelector<HTMLElement>(".mind-trace-saved-diary");
+          if (reader) this.laterReading = this.addChild(new JournalLaterReading(this.plugin, reader, file,
+            () => this.leaf?.view === this && this.file === file && this.data === source));
+        }
+        // Unscored quick entries also qualify for a local, verifiable return.
+        void this.loadDailyEcho(document2);
+      }
     } catch (error) {
       this.renderError(
         rendered,
@@ -1966,8 +1910,323 @@ var SavedJournalView = class extends obsidian.TextFileView {
     }
     this.applyEventFocus();
   }
-  beginJournalRegeneration(sessionIndexes) {
-    if (this.file === null || this.journalRegenerationBusy || !Array.isArray(sessionIndexes) || sessionIndexes.length === 0) return;
+  openDailyEchoConversation(candidate) {
+    if (this.file === null) return;
+    if (this.dailyEchoConversation?.candidate?.sourceId !== candidate.sourceId || this.dailyEchoConversation.filePath !== this.file.path) {
+      this.dailyEchoConversation = {
+        filePath: this.file.path,
+        candidate,
+        openingQuestion: dailyEchoText(candidate),
+        messages: [],
+        draftText: ""
+      };
+    }
+    this.dailyEchoConversationOpen = true;
+    this.dailyEchoConversationError = null;
+    this.render(false);
+    this.ownerWindow.requestAnimationFrame(() => {
+      this.contentEl.querySelector<HTMLTextAreaElement>(".mind-trace-callback-reply-editor")?.focus();
+    });
+  }
+  closeDailyEchoConversation() {
+    if (this.dailyEchoConversationSaving) return;
+    this.dailyEchoConversationOpen = false;
+    this.render(false);
+  }
+  openDailyEchoSource(candidate) {
+    if (candidate.kind === "growth" && typeof candidate.reportPath === "string" && candidate.reportPath.length > 0) {
+      void this.plugin.openWeeklyReportFile(candidate.reportPath);
+    } else if (typeof candidate.filePath === "string" && candidate.filePath.length > 0) {
+      void this.plugin.openSavedJournalFile(candidate.filePath, candidate.sessionIndex, { eventIndex: candidate.eventIndex });
+    }
+  }
+  renderDailyEchoConversation(container, document2) {
+    const conversation = this.dailyEchoConversation;
+    if (conversation === null) return;
+    container.addClass("mind-trace-callback-reply-view");
+    const page = container.createEl("main", { cls: "mind-trace-callback-reply-page" });
+    const back = page.createEl("button", {
+      cls: "mind-trace-callback-reply-back",
+      attr: { type: "button", "aria-label": "返回日记" }
+    });
+    (0, obsidian.setIcon)(back.createSpan({ attr: { "aria-hidden": "true" } }), "arrow-left");
+    back.createSpan({ text: "返回日记" });
+    back.disabled = this.dailyEchoConversationSaving;
+    back.addEventListener("click", () => this.closeDailyEchoConversation());
+
+    const header = page.createEl("header", { cls: "mind-trace-callback-reply-header" });
+    header.createDiv({ cls: "mind-trace-callback-reply-kicker", text: "今日回想" });
+    header.createEl("h1", { text: "接着聊聊这件事" });
+    header.createEl("p", { text: "这里承接过去的回想，也补上今天还没写完整的部分。只聊你愿意继续说的内容。" });
+
+    const source = page.createEl("aside", { cls: "mind-trace-callback-reply-source", attr: { "aria-label": "这次回想的来源" } });
+    const sourceCopy = source.createDiv();
+    sourceCopy.createSpan({ cls: "mind-trace-callback-reply-source-date", text: `${conversation.candidate.date} 的记录` });
+    sourceCopy.createEl("strong", { text: conversation.candidate.title });
+    if (conversation.candidate.summary) sourceCopy.createEl("p", { text: conversation.candidate.summary });
+    const openSource = source.createEl("button", { text: "查看原记录", attr: { type: "button" } });
+    openSource.addEventListener("click", () => this.openDailyEchoSource(conversation.candidate));
+
+    const log = page.createDiv({
+      cls: "mind-trace-callback-reply-log",
+      attr: { role: "log", "aria-label": "今日回想对话", "aria-live": "polite" }
+    });
+    const renderMessage = (role, content, opening = false) => {
+      const item = log.createEl("article", { cls: `mind-trace-callback-reply-message is-${role}${opening ? " is-opening" : ""}` });
+      const meta = item.createDiv({ cls: "mind-trace-callback-reply-message-meta" });
+      meta.createSpan({ text: role === "user" ? "你" : opening ? "这次回想" : "心迹" });
+      item.createEl("p", { text: content });
+      return item;
+    };
+    renderMessage("assistant", conversation.openingQuestion, true);
+    for (const message of conversation.messages) renderMessage(message.role, message.content);
+    if (this.dailyEchoConversationBusy || this.dailyEchoConversationSaving) {
+      const waiting = log.createEl("article", { cls: "mind-trace-callback-reply-message is-assistant is-waiting" });
+      waiting.createDiv({ cls: "mind-trace-callback-reply-message-meta", text: "心迹" });
+      const status = readingStatus(waiting, "", true);
+      attachLlmActivityStatus(status, this.plugin, this.dailyEchoConversationSaving ? "正在保存到原日记" : "正在回应这段近况");
+    }
+
+    const form = page.createEl("form", { cls: "mind-trace-callback-reply-form" });
+    const editorId = `mind-trace-callback-reply-${document2.date}`;
+    form.createEl("label", { attr: { for: editorId }, text: "你的回复" });
+    const editor = form.createEl("textarea", {
+      cls: "mind-trace-callback-reply-editor",
+      text: conversation.draftText,
+      attr: {
+        id: editorId,
+        rows: "5",
+        placeholder: "这件事后来……",
+        "data-mind-trace-focus-key": "daily-echo-reply"
+      }
+    });
+    editor.disabled = this.dailyEchoConversationBusy || this.dailyEchoConversationSaving;
+    editor.addEventListener("input", () => {
+      conversation.draftText = editor.value;
+      editor.classList.remove("is-invalid");
+    });
+    form.createEl("p", { cls: "mind-trace-callback-reply-helper", text: "可以只回答一句，也可以多写一点。补充会写入原日记正文，不另建一篇。保存前只保留在本次回想中。" });
+    if (this.dailyEchoConversationError) readingProblem(form, { ...this.dailyEchoConversationError, inline: true });
+    const actions = form.createDiv({ cls: "mind-trace-callback-reply-actions" });
+    const save = actions.createEl("button", {
+      text: "补充到原日记",
+      attr: { type: "button" }
+    });
+    const hasReply = conversation.messages.some((message) => message.role === "user") || conversation.draftText.trim().length > 0;
+    save.disabled = !hasReply || this.dailyEchoConversationBusy || this.dailyEchoConversationSaving;
+    editor.addEventListener("input", () => {
+      save.disabled = editor.value.trim().length === 0 && !conversation.messages.some((message) => message.role === "user");
+    });
+    save.addEventListener("click", () => {
+      void this.saveDailyEchoConversation(document2, editor.value.trim());
+    });
+    const submit = actions.createEl("button", {
+      cls: "mod-cta",
+      text: "发送回复",
+      attr: { type: "submit" }
+    });
+    submit.disabled = this.dailyEchoConversationBusy || this.dailyEchoConversationSaving;
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const value = editor.value.trim();
+      if (value.length === 0) {
+        editor.addClass("is-invalid");
+        editor.focus();
+        return;
+      }
+      void this.submitDailyEchoReply(document2, value);
+    });
+    editor.addEventListener("keydown", (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+        event.preventDefault();
+        form.requestSubmit();
+      }
+    });
+    this.ownerWindow.requestAnimationFrame(() => {
+      log.scrollTop = log.scrollHeight;
+    });
+  }
+  async submitDailyEchoReply(document2, value) {
+    const conversation = this.dailyEchoConversation;
+    if (conversation === null || this.dailyEchoConversationBusy || this.dailyEchoConversationSaving) return;
+    if (!this.plugin.isProviderConfigured()) {
+      showMindTraceNotice("请先在心迹设置中配置模型与 API Key");
+      return;
+    }
+    const message = { role: "user", content: value };
+    conversation.messages.push(message);
+    conversation.draftText = "";
+    this.dailyEchoConversationBusy = true;
+    this.dailyEchoConversationError = null;
+    this.render(true);
+    try {
+      const reply = await generateCallbackConversationReply(
+        this.plugin.createProvider(),
+        conversation.candidate,
+        conversation.openingQuestion,
+        callbackConversationContext(document2),
+        conversation.messages,
+        this.plugin.preferences
+      );
+      if (this.dailyEchoConversation !== conversation) return;
+      conversation.messages.push({ role: "assistant", content: reply });
+      this.plugin.recordCallbackFeedback(conversation.candidate.sourceId, callbackCorrectionDetected(value) ? "rejected" : "engaged");
+    } catch (error) {
+      if (this.dailyEchoConversation !== conversation) return;
+      const index = conversation.messages.lastIndexOf(message);
+      if (index >= 0) conversation.messages.splice(index, 1);
+      conversation.draftText = value;
+      this.dailyEchoConversationError = { title: "暂时没能回应，你写的内容仍在输入框里", error: errorMessage(error) };
+    } finally {
+      this.dailyEchoConversationBusy = false;
+      if (this.leaf.view === this) this.render(true);
+    }
+  }
+  async saveDailyEchoConversation(document2, pendingText = "") {
+    const conversation = this.dailyEchoConversation;
+    const file = this.file;
+    if (conversation === null || file === null || this.dailyEchoConversationBusy || this.dailyEchoConversationSaving) return;
+    const trimmed = pendingText.trim();
+    if (trimmed.length > 0) {
+      conversation.messages.push({ role: "user", content: trimmed });
+      conversation.draftText = "";
+    }
+    const answers = callbackConversationAnswers(conversation);
+    if (answers.length === 0) return;
+    const expectedMtime = file.stat.mtime;
+    this.dailyEchoConversationSaving = true;
+    this.dailyEchoConversationError = null;
+    this.render(true);
+    try {
+      const updated = await this.plugin.repository.supplementDiary(file, answers, expectedMtime);
+      if (this.file === file) this.data = updated;
+      invalidateParsedJournal(file.path);
+      this.plugin.historyIndex.invalidate(file.path);
+      void this.plugin.markReviewStateDirty([file.path]);
+      this.plugin.emitMetricsChanged([file.path]);
+      this.plugin.refreshWeeklyEventViews();
+      this.plugin.recordCallbackFeedback(conversation.candidate.sourceId, callbackCorrectionDetected(answers[0]?.answer ?? "") ? "rejected" : "engaged");
+      if (this.dailyEchoConversation === conversation) {
+        this.dailyEchoConversation = null;
+        this.dailyEchoConversationOpen = false;
+        this.dailyEchoCandidate = null;
+      }
+      showMindTraceNotice("这段近况已补充到原日记");
+    } catch (error) {
+      if (this.dailyEchoConversation === conversation) this.dailyEchoConversationError = { title: "暂时没能补充到原日记", error: errorMessage(error) };
+    } finally {
+      this.dailyEchoConversationSaving = false;
+      if (this.leaf.view === this) this.render(true);
+    }
+  }
+  dailyStateRankText(date) {
+    const entries = collectMetrics(this.app).entries.filter((entry) => entry.date <= date).sort((left, right) => right.date.localeCompare(left.date)).slice(0, 30);
+    const today = entries.find((entry) => entry.date === date);
+    if (today === void 0 || entries.length < 3) return "";
+    const channel = (key, label) => {
+      const value = today[key];
+      const rated = entries.filter(entry => Number.isFinite(entry[key]));
+      if (!Number.isFinite(value) || rated.length < 3) return "";
+      const lower = rated.filter(entry => entry[key] < value).length;
+      return `${label} ${Number(value.toFixed(1))}/5，在最近 ${rated.length} 个评分日里排第 ${lower + 1} 低`;
+    };
+    const parts = [channel("mood", "心情"), channel("energy", "精力"), channel("stress", "压力")].filter((value) => value.length > 0);
+    return parts.length === 0 ? "" : `今天的位置：${parts.join("；")}。`;
+  }
+  weekProgressText(date) {
+    const all = collectMetrics(this.app).entries;
+    const weekStart = periodWeekStart(date) ?? date;
+    const weekEnd = localDateString(addLocalDays(parseLocalDate(weekStart) ?? parseLocalDate(date) ?? /* @__PURE__ */ new Date(), 6));
+    const days = new Set(all.filter((entry) => entry.date >= weekStart && entry.date <= weekEnd).map((entry) => entry.date)).size;
+    const minimum = Math.min(7, Math.max(4, Number(this.plugin.settings.weeklyReportMinimumDays) || 5));
+    const upTo = all.filter((entry) => entry.date <= date);
+    const streaks = calculateStreaks(upTo);
+    const parts = [];
+    if (days > 0) parts.push(`本周已有 ${days} 个记录日（周记门槛 ${minimum} 天）`);
+    if ((streaks.current ?? 0) >= 2) parts.push(`连续记录第 ${streaks.current} 天`);
+    return parts.join(" · ");
+  }
+  private restoreEcho(candidate, file, originalData) {
+    if (!candidate?.refs) return;
+    return () => {
+      if (this.leaf?.view !== this || this.file !== file || this.data !== originalData || this.dailyEchoCandidate ||
+          !this.plugin.isPrivacyUnlocked() || this.dailyEchoConversationOpen) return;
+      const snapshot = this.plugin.historyIndex.snapshot;
+      if (!snapshot || !snapshot.entries.some(e => e.filePath === file?.path && e.date === localDateString(new Date()))) return;
+      const safe = readingSnapshot(snapshot, this.plugin);
+      if (safe.blocked.has(candidate.sourceId) ||
+          !suggested(candidate.refs, { policy: safe.policy, dismissed: this.plugin.dismissedConnections })) return;
+      this.dailyEchoCandidate = candidate;
+      this.render(true);
+    };
+  }
+  refreshReadingFeedback() {
+    const candidate = this.dailyEchoCandidate;
+    if (!candidate?.refs) return;
+    const safe = readingSnapshot(this.plugin.historyIndex.snapshot ?? {}, this.plugin);
+    if (suggested(candidate.refs, { policy: safe.policy, dismissed: this.plugin.dismissedConnections }) &&
+      !safe.blocked.has(candidate.sourceId)) return;
+    this.dailyEchoCandidate = null;
+    if (!this.dailyEchoConversationOpen && this.plugin.isPrivacyUnlocked() && this.leaf?.view === this) this.render(true);
+  }
+  async loadDailyEcho(document2) {
+    if (this.file === null) return;
+    const fileKey = this.file.path;
+    if (this.dailyEchoFileKey !== fileKey) {
+      this.dailyEchoFileKey = fileKey;
+      this.dailyEchoLoaded = false;
+      this.dailyEchoCandidate = null;
+    }
+    if (this.dailyEchoLoaded || document2.date !== localDateString(new Date())) return;
+    this.dailyEchoLoaded = true;
+    if (callbackShownToday(this.plugin.callbackHistory)) return;
+    try {
+      const [snapshot, saved] = await Promise.all([this.plugin.historyIndex.load(), this.plugin.observationRepository.list()]);
+      if (this.file?.path !== fileKey || this.dailyEchoCandidate !== null || !this.plugin.isPrivacyUnlocked()) return;
+      const safe = readingSnapshot(snapshot, this.plugin, [], saved);
+      const options = { policy: safe.policy, dismissed: this.plugin.dismissedConnections, groups: this.plugin.longMemory?.groups };
+      const records = safe.eventRecords.filter(e => e.date < document2.date);
+      const todayEntries = safe.entries.filter(e => e.filePath === fileKey && e.date === document2.date);
+      const latest = todayEntries.at(-1);
+      if (!latest) return;
+      const text = todayEntries.map(e => e.diary).join("\n");
+      if (text.trim().length === 0) return;
+      const referenceDate = journalReferenceDate(document2);
+      const ranked = rankCallbackCandidates(text, callbackMemoryRecords(records, this.plugin.longMemory, document2.date), {
+        now: referenceDate,
+        dormantDays: this.plugin.settings.continuityDormantDays,
+        history: this.plugin.callbackHistory,
+        limit: 6
+      });
+      const growth = growthCandidates(text, this.plugin.userCalibratedMemory, viewpointSignalsFromRecords(records), { now: referenceDate });
+      const merged = [...ranked, ...growth].sort((left, right) => right.score - left.score);
+      let candidate = null;
+      for (const item of merged) {
+        if (item.date >= document2.date || safe.blocked.has(item.sourceId)) continue;
+        const refs = [{ eventId: item.sourceId, date: item.date }, entrySource(latest, item.entityName ?? "")];
+        if (suggested(refs, options)) { candidate = { ...item, refs }; break; }
+      }
+      if (!candidate) {
+        const related = relatedOriginal(latest, safe.entries.filter(e => e.date < latest.date && !e.events?.length), {
+          ...options, canReturn: sourceId => repetitionPenalty({ sourceId }, this.plugin.callbackHistory, referenceDate) === 0
+        });
+        if (related) {
+          const { entry, before, current, topic } = related;
+          candidate = { kind: "original", id: "cb-" + before.eventId, sourceId: before.eventId, date: entry.date,
+            title: topic, summary: before.text, filePath: entry.filePath, sessionIndex: entry.sessionIndex,
+            original: before, refs: [before, current] };
+        }
+      }
+      if (candidate !== null && !callbackShownToday(this.plugin.callbackHistory) && this.plugin.recordCallbackShown(candidate)) {
+        this.dailyEchoCandidate = candidate;
+        this.render(true);
+      }
+    } catch {
+      // 今日回响是尽力而为的旁注，任何失败都不影响日记阅读。
+    }
+  }
+  beginJournalRegeneration() {
+    if (this.file === null || this.journalRegenerationBusy) return;
     if (!this.plugin.isProviderConfigured()) {
       showMindTraceNotice("请先在心迹设置中配置模型与 API Key");
       return;
@@ -1980,30 +2239,43 @@ var SavedJournalView = class extends obsidian.TextFileView {
       showMindTraceNotice(errorMessage(error));
       return;
     }
-    const selected = [...new Set(sessionIndexes)].map((index) => ({ index, session: document2.sessions[index] })).filter((item) => item.session !== void 0);
-    if (selected.length !== sessionIndexes.length || selected.some((item) => item.session.transcriptAnswers?.length === 0 || item.session.transcriptError)) {
+    const session = document2.sessions[0];
+    if (session.transcriptAnswers?.length === 0 || session.transcriptError) {
       showMindTraceNotice("选中的记录缺少可解析的原始问答");
       return;
     }
-    const reviewedEventCount = selected.reduce((sum, item) => sum + (item.session.eventReviewed ? item.session.events.length : 0), 0);
+    const reviewedEventCount = session.eventReviewed ? session.events.length : 0;
+    const firstPass = session.source === "original" && !session.events.length;
+    const finish = () => {
+      if (this.file !== file) return;
+      this.journalRegenerationBusy = false;
+      this.render(true);
+    };
     openMindTraceOperation(this.app, this.plugin, {
-      eyebrow: "心迹日记 · 更新到最新版",
-      title: selected.length > 1 ? `更新当天 ${selected.length} 次记录？` : "更新这次记录？",
-      description: `将根据原始问答重新生成正文、全部事件、切片和轻反思。日期、自评、时间和原始问答保持不变${reviewedEventCount > 0 ? `；${reviewedEventCount} 件人工确认事件也会被替换` : ""}。生成后先显示校样，不会立即写回。`,
+      generationTarget: () => this.file === file ? this.contentEl.querySelector(".mind-trace-saved-shell > .mt-task-slot") : null,
+      runningHeading: "正在整理日记校样", errorTitle: "日记校样未完成",
+      previewOnCompletion: true,
+      eyebrow: firstPass ? "心迹日记 · 整理原话" : "心迹日记 · 更新到最新版",
+      title: firstPass ? "用 AI 整理这篇日记？" : "更新这篇日记？",
+      description: firstPass
+        ? "将当天的原话发给当前模型，按设置带上近期日记片段和已确认的偏好。先看校样，确认保存后才更新日记，原话会保留。"
+        : `将根据原始问答重新生成正文、全部事件、切片、回声、行动和问题。日期、自评、时间和原始问答保持不变${reviewedEventCount > 0 ? `。${reviewedEventCount} 件人工确认事件也会被替换` : ""}。生成后先显示校样，不会立即写回。`,
       confirmLabel: "生成校样",
       warning: reviewedEventCount > 0,
-      stages: ["读取原始问答", "生成最新版内容", "独立评估状态", "准备校样"],
+      stages: ["读取原始问答", "生成最新版内容", "核对来源", "准备校样"],
       run: async (update, { signal }) => {
+        if (this.file !== file) throw new Error("当前日记已切换，请打开原日记后再试。");
         this.journalRegenerationBusy = true;
         this.render(true);
         const expectedMtime = file.stat.mtime;
-        update({ stage: 1, total: 4, title: "读取原始问答", detail: `已确认 ${selected.length} 次记录可以安全恢复。` });
+        update({ stage: 1, total: 4, title: "读取原始问答", detail: "已确认原始问答可以安全恢复。" });
         const history = await this.plugin.repository.recentContext(this.plugin.settings, parseLocalDate(document2.date) ?? (/* @__PURE__ */ new Date()));
         update({ stage: 2, total: 4, title: "生成最新版内容", detail: "正在使用当前提示与事件结构重新整理。" });
-        const replacements = await mapWithConcurrency(selected, 2, async ({ index, session }) => {
+        const replacement = await (async () => {
           const draft = {
             createdAt: `${document2.date}T${session.time}:00`,
             entryDate: document2.date,
+            entryTime: session.time,
             step: session.transcriptAnswers.length,
             coreQuestions: session.transcriptAnswers.map((answer) => answer.question),
             adaptiveQuestionLimit: 0,
@@ -2013,29 +2285,21 @@ var SavedJournalView = class extends obsidian.TextFileView {
             adaptiveCount: 0,
             generated: null
           };
-          const [entry, assessment] = await Promise.all([
-            generateJournal(this.plugin.createProvider(signal), draft, history, this.plugin.settings),
-            generateRatingAssessment(this.plugin.createProvider(signal), draft)
-          ]);
+          const provider = this.plugin.createProvider(signal);
+          const entry = await generateJournal(provider, draft, history, this.plugin.settings, this.plugin.preferences);
+          const assessment = Object.fromEntries(Object.entries<any>(session.ratings).flatMap(([key, rating]) =>
+            rating.aiScore == null ? [] : [[key, { score: rating.aiScore, reason: rating.reason ?? "" }]]));
           if (signal.aborted) throw new Error("任务已取消");
-          return { sessionIndex: index, source: session, entry, assessment, generatedAt: (/* @__PURE__ */ new Date()).toISOString() };
-        });
-        update({ stage: 3, total: 4, title: "独立评估状态", detail: "已完成基于原始回答的状态对照。" });
+          return { sessionIndex: 0, source: session, entry, assessment: Object.keys(assessment).length ? assessment : undefined, generatedAt: (/* @__PURE__ */ new Date()).toISOString(), generation: llmGenerationFromProvider(provider) };
+        })();
+        const replacements = [replacement];
+        update({ stage: 3, total: 4, title: "核对来源", detail: "已从原回答整理这篇日记，原有标记保持不变。" });
         update({ stage: 4, total: 4, title: "准备校样", detail: "正在准备写回前的完整预览。" });
         return { file, expectedMtime, document: document2, replacements, reviewedEventCount };
       },
-      onSuccess: (payload) => {
-        this.journalRegenerationBusy = false;
-        this.render(true);
+      onSuccess: finish, onError: finish, onCancel: finish,
+      onViewResult: (payload) => {
         new JournalRegenerationPreviewModal(this.app, this.plugin, payload, (value) => this.commitJournalRegeneration(value)).open();
-      },
-      onError: () => {
-        this.journalRegenerationBusy = false;
-        this.render(true);
-      },
-      onCancel: () => {
-        this.journalRegenerationBusy = false;
-        this.render(true);
       },
       successTitle: "最新版校样已经生成",
       successDetail: "请核对后再确认替换原记录。",
@@ -2044,18 +2308,25 @@ var SavedJournalView = class extends obsidian.TextFileView {
     });
   }
   async commitJournalRegeneration(payload) {
-    this.journalRegenerationBusy = true;
-    this.render(true);
+    // A background preview belongs to the file it was produced for, even
+    // when Obsidian has reused this same leaf to display a different journal.
+    if (this.file === payload.file) {
+      this.journalRegenerationBusy = true;
+      this.render(true);
+    }
     try {
-      this.data = await this.plugin.repository.updateJournalSessions(payload.file, payload.document, payload.replacements, payload.expectedMtime);
+      const updated = await this.plugin.repository.updateJournalSessions(payload.file, payload.document, payload.replacements, payload.expectedMtime);
+      if (this.file === payload.file) this.data = updated;
       invalidateParsedJournal(payload.file.path);
       this.plugin.historyIndex.invalidate(payload.file.path);
       this.plugin.emitMetricsChanged([payload.file.path]);
       this.plugin.refreshWeeklyEventViews();
-      showMindTraceNotice(payload.replacements.length > 1 ? "当天记录已更新到最新版" : "这次记录已更新到最新版");
+      showMindTraceNotice("这篇日记已更新到最新版");
     } finally {
-      this.journalRegenerationBusy = false;
-      this.render(true);
+      if (this.file === payload.file) {
+        this.journalRegenerationBusy = false;
+        this.render(true);
+      }
     }
   }
   beginEventEditing(sessionIndex, focusIndex = null) {
@@ -2069,10 +2340,20 @@ var SavedJournalView = class extends obsidian.TextFileView {
     this.eventSaveError = "";
     this.render(true);
     this.ownerWindow.requestAnimationFrame(() => {
-      this.contentEl.querySelector<HTMLInputElement>(".mind-trace-saved-event-editor .mind-trace-event-title-input")?.focus();
+      const editor = this.contentEl.querySelector<HTMLElement>(".mind-trace-saved-event-editor");
+      if (!editor) return;
+      const field = editor.querySelector<HTMLInputElement>(".mind-trace-event-title-input");
+      (field ?? editor.querySelector("button"))?.focus({ preventScroll: true });
+      (field ?? editor).scrollIntoView({ block: field ? "center" : "start" });
     });
   }
+  returnToEvent(index: number | null) {
+    if (index === null) return;
+    const count = this.contentEl.querySelectorAll(".mt-day-events li button").length;
+    if (count) this.focusEvent({ eventIndex: Math.min(index, count - 1) });
+  }
   cancelEventEditing(render = true) {
+    const index = this.editingEventFocusIndex;
     this.editingEventSessionIndex = null;
     this.editingEventFocusIndex = null;
     this.editingEventValues = null;
@@ -2080,6 +2361,7 @@ var SavedJournalView = class extends obsidian.TextFileView {
     this.eventSaveError = "";
     if (render) {
       this.render(true);
+      this.returnToEvent(index);
     }
   }
   async saveEventChanges(events) {
@@ -2087,6 +2369,7 @@ var SavedJournalView = class extends obsidian.TextFileView {
       return;
     }
     this.eventSaveBusy = true;
+    const index = this.editingEventFocusIndex;
     this.eventSaveError = "";
     this.editingEventValues = events;
     this.render(true);
@@ -2108,6 +2391,7 @@ var SavedJournalView = class extends obsidian.TextFileView {
     } finally {
       this.eventSaveBusy = false;
       this.render(true);
+      if (this.editingEventSessionIndex === null) this.returnToEvent(index);
     }
   }
   regenerateSessionEvents(sessionIndex) {
@@ -2145,22 +2429,33 @@ var SavedJournalView = class extends obsidian.TextFileView {
       eventReviewed: false
     };
     const providerLabel = PROVIDER_LABELS[this.plugin.settings.activeProvider] ?? this.plugin.settings.activeProvider;
+    const finish = () => {
+      if (this.file !== file) return;
+      this.eventSaveBusy = false;
+      this.render(true);
+    };
     openMindTraceOperation(this.app, this.plugin, {
+      generationTarget: () => this.file === file ? this.contentEl.querySelector(".mind-trace-saved-shell > .mt-task-slot") : null,
+      runningHeading: "正在整理日记事件", errorTitle: "事件整理未完成",
       eyebrow: "心迹日记 · 事件重建",
-      title: "重新生成这次记录的事件？",
-      description: `将把这次记录的日记正文与切片发送给 ${providerLabel}，使用当前事件结构重新抽取；不会发送原始问答。原事件章节只在生成与校验成功后替换。`,
+      title: "重新生成这篇日记的事件？",
+      description: `将把这篇日记的日记正文与切片发送给 ${providerLabel}，使用当前事件结构重新抽取；不会发送原始问答。原事件章节只在生成与校验成功后替换。`,
       confirmLabel: "重新生成",
-      stages: ["读取这次记录", "重新抽取事件", "校验事件结构", "写回日记"],
+      stages: ["读取这篇日记", "重新抽取事件", "校验事件结构", "写回日记"],
       run: async (update, { signal }) => {
+        if (this.file !== file) throw new Error("当前日记已切换，请打开原日记后再试。");
         this.eventSaveBusy = true;
         this.eventSaveError = "";
         this.render(true);
-        update({ stage: 1, total: 4, title: "读取这次记录", detail: "正在确认日记没有在任务开始后被修改。" });
+        update({ stage: 1, total: 4, title: "读取这篇日记", detail: "正在确认日记没有在任务开始后被修改。" });
         if (file.stat.mtime !== source.fileMtime) {
           throw new Error("日记已经发生修改，请重新打开后再生成事件");
         }
         update({ stage: 2, total: 4, title: "重新抽取事件", detail: "正在提取事件事实、主观体验、目标与未决事项。" });
-        const results = await generateEventBackfill(this.plugin.createProvider(signal), [source], [], MAX_SESSION_EVENTS, []);
+        const provider = this.plugin.createProvider(signal);
+        const generated = await generateEventBackfill(provider, [source], [], MAX_SESSION_EVENTS, []);
+        const generation = llmGenerationFromProvider(provider);
+        const results = generated.map((result) => ({ ...result, generation }));
         if (signal.aborted) throw new Error("任务已取消");
         update({ stage: 3, total: 4, title: "校验事件结构", detail: `已生成 ${results[0]?.events.length ?? 0} 件记录，正在验证字段与证据边界。` });
         update({ stage: 4, total: 4, title: "写回日记", detail: "正在替换不匹配的事件章节。" });
@@ -2168,50 +2463,21 @@ var SavedJournalView = class extends obsidian.TextFileView {
         if (outcome.failed.length > 0) {
           throw new Error(outcome.failed.map((failure) => failure.message).join("；"));
         }
-        this.data = await this.app.vault.cachedRead(file);
+        const updated = await this.app.vault.cachedRead(file);
+        if (this.file === file) this.data = updated;
         return results[0]?.events ?? [];
       },
-      onSuccess: async () => {
-        this.eventSaveBusy = false;
-        this.eventSaveError = "";
-        this.render(true);
-      },
-      onError: async () => {
-        this.eventSaveBusy = false;
-        this.render(true);
-      },
-      onCancel: () => {
-        this.eventSaveBusy = false;
-        this.render(true);
-      },
+      onSuccess: finish, onError: finish, onCancel: finish,
       successTitle: "事件已经重新生成",
       successDetail: "新的事件结构已写回日记，并可继续手动校正。",
       successLabel: "查看事件",
+      onViewResult: () => this.plugin.openSavedJournalFile(file.path, 0, { eventIndex: 0 }),
       backgroundSuccess: "日记事件重新生成完成"
     });
   }
   renderError(container, message) {
-    const state = container.createDiv({
-      cls: "mind-trace-empty-state mind-trace-saved-error"
-    });
-    state.createDiv({
-      cls: "mind-trace-empty-mark",
-      text: "无法恢复布局"
-    });
-    state.createDiv({
-      cls: "mind-trace-empty-title",
-      text: message
-    });
-    state.createEl("p", {
-      text: "原始 Markdown 没有被修改，可以切换到源码继续查看。"
-    });
-    const button = state.createEl("button", {
-      text: "编辑原始 Markdown",
-      attr: { type: "button" }
-    });
-    button.addEventListener("click", () => {
-      void this.openMarkdownSource();
-    });
+    container.empty();
+    fileProblem(container, "这篇日记", message, () => this.openMarkdownSource());
   }
   async openMarkdownSource() {
     if (this.file === null || !this.plugin.isPrivacyUnlocked()) {
@@ -2231,7 +2497,11 @@ var SavedJournalView = class extends obsidian.TextFileView {
     const body = ownerDocument.body;
     const printDocument = ownerDocument.createElement("main");
     printDocument.addClass("mind-trace-print-document");
-    renderPrintableJournal(printDocument, journal);
+    renderPrintableJournal(
+      printDocument,
+      journal,
+      this.contentEl.querySelector(".mind-trace-saved-header")
+    );
     body.append(printDocument);
     const cleanup = () => {
       ownerDocument.title = previousTitle;

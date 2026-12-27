@@ -1,0 +1,56 @@
+/* Shared Obsidian-token mappings and the private .mind-trace-surface contract. */
+
+.theme-light .mind-trace-view {
+  --mind-trace-keyline: color-mix(in srgb, var(--text-muted) 54%, var(--background-primary));
+  --mind-trace-keyline-strong: color-mix(in srgb, var(--text-normal) 62%, var(--background-primary));
+  --mind-trace-rule: color-mix(in srgb, var(--text-muted) 38%, var(--background-primary));
+  --mind-trace-rule-strong: color-mix(in srgb, var(--text-normal) 48%, var(--background-primary));
+}
+
+.theme-light .mind-trace-settings {
+  --mind-trace-rule: color-mix(in srgb, var(--text-muted) 38%, var(--background-primary));
+  --mind-trace-rule-strong: color-mix(in srgb, var(--text-normal) 48%, var(--background-primary));
+}
+
+.mind-trace-surface {
+  --mind-trace-card-shadow: 0 1px 3px color-mix(in srgb, var(--background-modifier-border) 18%, transparent);
+  --mind-trace-role-record: var(--interactive-accent);
+  --mind-trace-role-trajectory: var(--interactive-accent);
+  --mind-trace-role-mood: var(--color-red);
+  --mind-trace-role-energy: var(--color-green);
+  --mind-trace-role-stress: var(--color-yellow);
+  --mind-trace-role-observation: var(--color-purple);
+  --mind-trace-readable-meta: color-mix(in srgb, var(--text-muted) 72%, var(--text-normal));
+  --mind-trace-readable-placeholder: color-mix(in srgb, var(--text-muted) 68%, var(--text-normal));
+  --mind-trace-keyline: var(--background-modifier-border);
+  --mind-trace-keyline-strong: var(--background-modifier-border-hover);
+  --mind-trace-transition: 180ms ease-out;
+  --mind-trace-tab-rail: color-mix(in srgb, var(--background-secondary) 76%, var(--background-primary));
+  --mind-trace-tab-border: var(--mind-trace-keyline);
+  --mind-trace-tab-accent: color-mix(in srgb, var(--interactive-accent) 68%, var(--text-normal));
+  --mind-trace-tab-selected: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-primary));
+  --mind-trace-role-foreground: var(--text-on-accent);
+  --mind-trace-heat-foreground: var(--text-on-accent-inverted);
+  --mind-trace-shadow-color: var(--background-modifier-border);
+  --mind-trace-cover: var(--background-modifier-active-hover);
+  --mind-trace-content-width: 1180px;
+  --mind-trace-content-padding: clamp(18px, 3vw, 36px);
+  --mind-trace-mood-level-1: color-mix(in srgb, var(--mind-trace-role-mood) 14%, var(--background-primary));
+  --mind-trace-mood-level-2: color-mix(in srgb, var(--mind-trace-role-mood) 30%, var(--background-primary));
+  --mind-trace-mood-level-3: color-mix(in srgb, var(--mind-trace-role-mood) 48%, var(--background-primary));
+  --mind-trace-mood-level-4: color-mix(in srgb, var(--mind-trace-role-mood) 68%, var(--background-primary));
+  --mind-trace-mood-level-5: color-mix(in srgb, var(--mind-trace-role-mood) 88%, var(--background-primary));
+  --mind-trace-mood-scale-text-soft: var(--text-normal);
+  --mind-trace-mood-scale-text-strong: var(--text-on-accent);
+}
+
+.theme-dark .mind-trace-view,
+.theme-dark .mind-trace-settings {
+  --mind-trace-mood: color-mix(in srgb, var(--mind-trace-role-mood) 90%, var(--text-normal));
+  --mind-trace-energy: color-mix(in srgb, var(--mind-trace-role-energy) 90%, var(--text-normal));
+  --mind-trace-stress: color-mix(in srgb, var(--mind-trace-role-stress) 90%, var(--text-normal));
+  --mind-trace-rule: color-mix(in srgb, var(--text-muted) 46%, var(--background-primary));
+  --mind-trace-rule-strong: color-mix(in srgb, var(--text-normal) 56%, var(--background-primary));
+  --mind-trace-mood-scale-text-soft: var(--text-normal);
+  --mind-trace-mood-scale-text-strong: var(--text-on-accent);
+}

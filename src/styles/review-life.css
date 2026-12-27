@@ -1,0 +1,119 @@
+/* A dated reading margin shared by the live preview and saved reports. */
+.mind-trace-view .mt-life-passages > h2 > span:nth-child(2) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mind-trace-view .mt-life-passages > h2 > small {
+  flex-shrink: 0;
+  font: var(--font-ui-small)/1.6 var(--font-interface);
+  color: var(--text-muted);
+}
+.mind-trace-view .mt-life-passages h2 .mt-reading-options { margin-inline-start: auto; flex-shrink: 0; }
+.mind-trace-view .mt-life-passages > ol.is-story {
+  --mt-story-gap: 18px;
+  gap: var(--mt-story-gap);
+}
+.mind-trace-view .mt-life-passages > .is-story > li {
+  position: relative;
+  padding-inline-start: 20px;
+}
+.mind-trace-view .mt-life-passages > .is-story > li::before {
+  content: "";
+  position: absolute;
+  inset-block-start: .7em;
+  inset-inline-start: 1px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text-accent) 60%, var(--background-primary));
+}
+.mind-trace-view .mt-life-passages > .is-story > li:last-child::before {
+  background: var(--text-accent);
+  box-shadow: 0 0 0 3px var(--mt-wash);
+}
+.mind-trace-view .mt-life-passages > .is-story > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 4px;
+  inset-block: calc(.7em + 10px) calc(3px - .7em - var(--mt-story-gap));
+  width: 1px;
+  background: var(--mt-rule);
+}
+.mind-trace-view .mt-life-passages .mt-life-date button { white-space: nowrap; }
+.mind-trace-view .mt-year-reading {
+  min-width: 0;
+  container: mt-life / inline-size;
+}
+.mind-trace-view .mt-year-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 23px;
+  margin-block-end: 15px;
+}
+.mind-trace-view .mt-year-switch button {
+  background: transparent;
+  box-shadow: none;
+  padding: 0 0 5px;
+  height: auto;
+  color: var(--text-muted);
+  font: var(--font-medium) var(--font-ui-medium)/1.7 var(--font-interface);
+  border: 0;
+  border-block-end: 2px solid transparent;
+  border-radius: 0;
+}
+.mind-trace-view .mt-year-switch button[aria-pressed="true"] {
+  color: var(--text-accent);
+  border-color: currentColor;
+}
+.mind-trace-view .mt-year-switch button:hover { color: var(--text-accent); }
+.mind-trace-view .mt-year-switch button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 4px;
+}
+.mind-trace-view .mt-year-reading .mt-year-stage:first-child { padding-block-start: 5px; border: 0; }
+.mind-trace-view .mt-year-span {
+  display: flex;
+  gap: 3px 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  margin-block-end: 6px;
+  color: var(--text-muted);
+  font: var(--font-ui-small)/1.75 var(--font-interface);
+  font-variant-numeric: tabular-nums;
+}
+.mind-trace-view .mt-year-span time { white-space: nowrap; }
+.mind-trace-view .mt-year-span small { font: inherit; margin-inline-start: 5px; }
+.mind-trace-view .mt-year-span button { margin-inline-start: auto; color: var(--text-accent); }
+.mind-trace-view .mt-year-reading .mt-year-stage > h2 {
+  display: block;
+  margin: 0 0 9px;
+  overflow-wrap: anywhere;
+  font-size: var(--mt-title, 1.18em);
+}
+.mind-trace-view .mt-year-reading .mt-year-shift {
+  padding: 0;
+  margin: 0 0 13px;
+  color: var(--text-muted);
+  font: var(--font-ui-medium)/1.8 var(--font-interface);
+  text-indent: 0;
+  overflow-wrap: anywhere;
+}
+.mind-trace-view .mt-year-stage .mt-life-date {
+  max-width: 8em;
+  min-width: 4em;
+  overflow-wrap: anywhere;
+}
+.mind-trace-view .mt-year-stage .mt-year-return {
+  grid-column: 2;
+  justify-self: start;
+  color: var(--text-accent);
+}
+@container mt-life (max-width: 475px) {
+  .mind-trace-view .mt-life-passages > ol.is-story { --mt-story-gap: 14px; }
+  .mind-trace-view .mt-year-stage .mt-life-date { max-width: none; }
+  .mind-trace-view .mt-year-stage .mt-year-return { grid-column: 1; }
+  .mind-trace-view .mt-year-span { gap: 1px 6px; }
+}
+@container mt-life (max-width: 350px) {
+  .mind-trace-view .mt-year-span small { display: none; }
+}

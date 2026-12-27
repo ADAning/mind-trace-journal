@@ -1,0 +1,269 @@
+/* Writing controls follow the active pane's width and the user's text size. */
+@media screen {
+  .mind-trace-view .mt-journal-folio.mt-record.is-question :is(.mt-writing-state,.mt-focus-ratings,.mt-writing-index,.mt-writing-index ol,button.mt-index-end)[hidden] {
+    display: none;
+  }
+  /* Keep each scale in its own hue family, even when scores differ. */
+  .mind-trace-view .mt-record :is(.mt-record-scale,.mt-focus-score).is-mood {
+    --mt-low: color-mix(in srgb, var(--color-blue) 55%, var(--color-purple));
+    --mt-mid: var(--color-purple);
+    --mt-high: color-mix(in srgb, var(--color-purple) 54%, var(--color-pink));
+  }
+  .mind-trace-view .mt-record :is(.mt-record-scale,.mt-focus-score).is-energy {
+    --mt-low: color-mix(in srgb, var(--color-cyan) 80%, var(--text-muted));
+    --mt-mid: color-mix(in srgb, var(--color-cyan) 65%, var(--color-green));
+    --mt-high: var(--color-green);
+  }
+  .mind-trace-view .mt-record :is(.mt-record-scale,.mt-focus-score).is-stress {
+    --mt-low: color-mix(in srgb, var(--color-orange) 60%, var(--color-yellow));
+    --mt-mid: color-mix(in srgb, var(--color-orange) 80%, var(--color-red));
+    --mt-high: var(--color-red);
+  }
+  .mind-trace-view .mt-record :is(.mt-record-scale,.mt-focus-score)[data-level="1"] { --mt-tone: var(--mt-low); }
+  .mind-trace-view .mt-record :is(.mt-record-scale,.mt-focus-score)[data-level="2"] { --mt-tone: color-mix(in srgb, var(--mt-low) 48%, var(--mt-mid)); }
+  .mind-trace-view .mt-record :is(.mt-record-scale,.mt-focus-score)[data-level="3"] { --mt-tone: var(--mt-mid); }
+  .mind-trace-view .mt-record :is(.mt-record-scale,.mt-focus-score)[data-level="4"] { --mt-tone: color-mix(in srgb, var(--mt-high) 46%, var(--mt-mid)); }
+  .mind-trace-view .mt-record :is(.mt-record-scale,.mt-focus-score)[data-level="5"] { --mt-tone: var(--mt-high); }
+  .mind-trace-view .mt-record :is(.mt-record-scale,.mt-focus-score)[data-level] {
+    --mt-ink: color-mix(in srgb, var(--mt-tone) 84%, var(--text-normal));
+  }
+  .mind-trace-view .mt-journal-folio.mt-record svg.mt-state-glyph {
+    display: block;
+    width: 1.24em;
+    height: 1.24em;
+    flex-shrink: 0;
+    color: var(--mt-ink);
+  }
+  .mind-trace-view .mt-record .mt-record-stop:nth-child(1) { --mt-stop-tint: 10%; }
+  .mind-trace-view .mt-record .mt-record-stop:nth-child(2) { --mt-stop-tint: 14%; }
+  .mind-trace-view .mt-record .mt-record-stop:nth-child(3) { --mt-stop-tint: 18%; }
+  .mind-trace-view .mt-record .mt-record-stop:nth-child(4) { --mt-stop-tint: 22%; }
+  .mind-trace-view .mt-record .mt-record-stop:nth-child(5) { --mt-stop-tint: 26%; }
+  .mind-trace-view .mt-record .mt-record-stop:has(input:disabled),
+  .mind-trace-view .mt-record .mt-record-stop input[type="radio"]:disabled { cursor: default; }
+  .mind-trace-view .mt-record .mt-record-stop:has(input:disabled) span { outline: none; }
+  .mind-trace-view .mt-record .mt-record-stop input:focus-visible + span { outline-offset: 2px; }
+  .mind-trace-view .mt-record .mt-record-word { font-variant-numeric: tabular-nums; }
+  .mind-trace-view .mt-record .mt-writing-actions {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    margin-inline-start: auto;
+  }
+  .mind-trace-view .mt-journal-folio.mt-record .mt-record-top button.mt-focus-toggle {
+    font: var(--font-ui-small)/1.5 var(--font-interface);
+    gap: 6px;
+    padding: 2px 5px;
+    min-height: 26px;
+  }
+  .mind-trace-view .mt-record button.mt-focus-toggle:is(:hover,[aria-pressed="true"]),
+  .mind-trace-view .mt-record button.mt-focus-summary:hover {
+    background: var(--background-modifier-hover);
+    color: var(--text-accent);
+    text-decoration: none;
+  }
+
+  /* Focus keeps the mounted textarea in the main column. Only the form moves. */
+  .mind-trace-view .mt-journal-folio.mt-record.is-writing-focus .mt-folio-layout {
+    max-width: 796px;
+    margin-inline: auto;
+    grid-template-columns: 100%;
+  }
+  .mind-trace-view .mt-journal-folio.mt-record.is-writing-focus :is(.mt-folio-margin,.mt-writing-state > .mt-margin-heading) {
+    display: none;
+  }
+  .mind-trace-view .mt-journal-folio.mt-record.is-writing-focus .mt-record-heading { margin-bottom: 13px; }
+  .mind-trace-view .mt-record .mt-focus-ratings {
+    margin: 0 0 16px;
+    border-block-end: 1px solid var(--mt-rule);
+    padding: 0 0 10px;
+  }
+  .mind-trace-view .mt-record .mt-focus-ratings button.mt-focus-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    font: var(--font-ui-small)/1.55 var(--font-interface);
+    padding-inline: 4px;
+    max-width: 100%;
+    width: fit-content;
+    height: auto;
+  }
+  .mind-trace-view .mt-record .mt-focus-summary[aria-expanded="true"] > .mt-folio-icon { transform: rotate(180deg); }
+  .mind-trace-view .mt-record .mt-focus-score {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .mind-trace-view .mt-record .mt-focus-score strong {
+    font-weight: var(--font-semibold);
+    color: var(--text-normal);
+  }
+  .mind-trace-view .mt-journal-folio.mt-record.is-writing-focus .mt-record-sheet textarea.mt-record-writing {
+    background: none;
+    --mt-leading: 2em;
+  }
+  .mind-trace-view .mt-record.is-writing-focus .mt-record-sheet .mt-record-footer {
+    border-top: 1px solid var(--mt-rule);
+    margin-top: 10px;
+  }
+  .mind-trace-view .mt-record.is-writing-focus .mt-focus-ratings .mt-writing-state { margin: 0 0 7px; }
+  @container mt-folio (min-width: 786px) {
+    .mind-trace-view .mt-journal-folio.mt-record.is-writing-focus .mt-record-scales {
+      grid-template-columns: repeat(3, minmax(0,1fr));
+      gap: 22px;
+    }
+  }
+  @container mt-folio (max-width: 570px) {
+    .mind-trace-view .mt-journal-folio.mt-record .mt-record-top button.mt-focus-toggle { padding-inline: 1px; }
+    .mind-trace-view .mt-record .mt-focus-ratings button.mt-focus-summary { gap: 4px 10px; }
+    .mind-trace-view .mt-journal-folio.mt-record .mt-record-word > strong { margin-inline-start: 4px; }
+    .mind-trace-view .mt-journal-folio.mt-record .mt-record-metric { gap: 4px; font-size: var(--font-ui-small); }
+  }
+  @container mt-folio (max-width: 420px) {
+    .mind-trace-view .mt-journal-folio.mt-record .mt-record-top { column-gap: 7px; }
+    .mind-trace-view .mt-journal-folio.mt-record .mt-record-top .mt-record-date {
+      letter-spacing: 0;
+      font-size: var(--font-ui-smaller);
+    }
+    .mind-trace-view .mt-record .mt-focus-toggle > span:last-child { display: none; }
+  }
+
+  .mind-trace-view .mt-record .mt-writing-measure {
+    box-sizing: border-box;
+    position: absolute;
+    inset: 0 auto auto 0;
+    visibility: hidden;
+    pointer-events: none;
+    margin: 0;
+    border: 0;
+    height: 0;
+    overflow: hidden;
+  }
+  .mind-trace-view .mt-record .mt-writing-index {
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .mind-trace-view .mt-record .mt-writing-index .mt-margin-heading { margin-bottom: 0; }
+  .mind-trace-view .mt-record .mt-writing-index .mt-margin-heading button.mt-index-toggle {
+    margin-inline-end: auto;
+    color: var(--text-muted);
+  }
+  .mind-trace-view .mt-record .mt-writing-index button.mt-index-toggle strong {
+    color: var(--text-normal);
+    font: var(--font-semibold) var(--font-ui-medium)/1.55 var(--font-interface);
+  }
+  .mind-trace-view .mt-record .mt-writing-index button.mt-index-toggle[aria-expanded="false"] .mt-folio-icon { transform: rotate(-90deg); }
+  .mind-trace-view .mt-record .mt-writing-index button.mt-index-toggle[aria-expanded="true"] svg { transform: none; }
+  .mind-trace-view .mt-record .mt-writing-index ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: clamp(82px, calc(100cqh - 655px), 300px);
+    overflow: auto;
+  }
+  .mind-trace-view .mt-record .mt-writing-index li { margin: 0; padding: 0; }
+  .mind-trace-view .mt-record .mt-writing-index li + li { border-top: 1px solid var(--mt-soft-rule); }
+  .mind-trace-view .mt-record .mt-writing-index ol button {
+    display: grid;
+    grid-template-columns: max-content minmax(0,1fr) auto;
+    align-items: center;
+    width: 100%;
+    text-align: start;
+    height: auto;
+    padding: 10px 3px;
+    gap: 10px;
+    border: 0;
+    border-radius: var(--radius-s);
+    color: var(--text-muted);
+    background: none;
+    box-shadow: none;
+    font: var(--font-ui-small)/1.6 var(--font-interface);
+  }
+  .mind-trace-view .mt-record .mt-writing-index ol button:is(:hover,:focus-visible) { background: var(--background-modifier-hover); }
+  .mind-trace-view .mt-record .mt-writing-index ol button small { min-width: 2ch; font-size: var(--font-ui-smaller); }
+  .mind-trace-view .mt-record .mt-index-excerpt {
+    color: var(--text-normal);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mind-trace-view .mt-record .mt-writing-index ol button .mt-folio-icon { opacity: .45; }
+  .mind-trace-view .mt-record .mt-writing-index ol button:is([aria-current],:hover) :is(small,.mt-folio-icon) {
+    color: var(--text-accent);
+    font-weight: var(--font-semibold);
+    opacity: 1;
+  }
+  @container mt-folio (max-width: 785px) {
+    .mind-trace-view .mt-journal-folio.mt-record.is-question:not(.is-writing-focus) .mt-folio-margin:has(.mt-writing-index) {
+      display: contents;
+    }
+    .mind-trace-view .mt-record .mt-writing-index ol { max-height: 145px; }
+    .mind-trace-view .mt-record .mt-writing-index { order: 3; margin: 24px 0 6px; }
+    .mind-trace-view .mt-journal-folio.mt-record.is-question :is(.mt-record-past,.mind-trace-skipped-questions) { order: 4; }
+  }
+
+  /* A keyboard submission may happen well above the end of a long page. */
+  .mind-trace-view .mt-record.is-awaiting-followup .mt-record-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    background: transparent;
+  }
+  /* The pane may be translucent. Fade only the part of the answer (or the
+     stacked ratings on narrow screens) that the sticky row passes over. */
+  .mind-trace-view .mt-record.is-awaiting-followup :is(.mt-record-writing,.mt-writing-state) {
+    mask-image: linear-gradient(to bottom, black calc(100% - var(--mt-wait-overlap, 0px)),
+      transparent calc(100% - var(--mt-wait-overlap, 0px) + 10px));
+  }
+  /* Reserve the same two lines before and after submitting in a split pane. */
+  .mind-trace-view .mt-record.is-question .mt-record-footer { container: mt-record-footer / inline-size; }
+  @container mt-record-footer (max-width: 530px) {
+    .mind-trace-view .mt-record.is-question .mt-record-actions { width: 100%; }
+  }
+  .mind-trace-view .mt-record.is-awaiting-followup .mt-record-clear { visibility: hidden; }
+  .mind-trace-view .mt-record.is-awaiting-followup textarea.mt-record-writing {
+    cursor: text;
+    caret-color: transparent;
+  }
+  .mind-trace-view .mt-record .mt-writing-wait {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 38px;
+    gap: 4px 10px;
+    flex-wrap: wrap;
+    color: color-mix(in srgb, var(--text-accent) 68%, var(--text-normal));
+    font: var(--font-semibold) var(--font-ui-medium)/1.5 var(--font-interface);
+  }
+  .mind-trace-view .mt-record .mt-writing-wait svg.mt-wait-landscape {
+    display: block;
+    flex: none;
+    width: 4em;
+    height: auto;
+    color: var(--text-accent);
+    overflow: visible;
+  }
+  :is(.mind-trace-view .mt-record,:is(.mind-trace-view,.mt-native-dialog) .mt-reading-status,.mind-trace-task-toast,.mt-task-view) .mt-wait-ripples { opacity: .5; }
+  .mind-trace-view .mt-record .mt-wait-elapsed:empty { display: none; }
+  .mind-trace-view .mt-record .mt-wait-elapsed {
+    font: var(--font-ui-small)/1.6 var(--font-interface);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  :is(.mind-trace-view .mt-record,:is(.mind-trace-view,.mt-native-dialog) .mt-reading-status,.mind-trace-task-toast,.mt-task-view) .mt-wait-boat { animation: mt-boat-drift 3.8s ease-in-out infinite; transform-origin: 34px 27px; }
+  :is(.mind-trace-view .mt-record,:is(.mind-trace-view,.mt-native-dialog) .mt-reading-status,.mind-trace-task-toast,.mt-task-view) .mt-wait-ripples { animation: mt-water-drift 3.8s ease-in-out infinite; }
+  .mind-trace-view .mt-record .mt-record-scale :is(.mt-state-glyph,.mt-record-word,.mt-record-stop span) {
+    transition: color .15s, border-color .15s, background-color .15s, box-shadow .15s;
+  }
+}
+@keyframes mt-boat-drift {
+  0%, 100% { transform: translate(-2px,0) rotate(-2deg); }
+  50% { transform: translate(3px,-2px) rotate(3deg); }
+}
+@keyframes mt-water-drift {
+  0%, 100% { transform: translateX(2px); opacity: .36; }
+  50% { transform: translateX(-3px); opacity: .66; }
+}

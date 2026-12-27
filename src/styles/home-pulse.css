@@ -1,0 +1,358 @@
+/* Keep the calendar in the hero's normal flow, including in narrow panes. */
+.mt-native-home .mt-home-trail,
+.mt-native-home .mt-home-pulse {
+  --mt-pulse-rule: var(--mt-rule, var(--background-modifier-border));
+  font-family: var(--font-interface);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-normal);
+}
+
+.mt-native-home .mt-home-trail {
+  position: static;
+  inline-size: clamp(226px, 34cqw, 308px);
+  max-inline-size: 100%;
+  margin-block-start: var(--size-4-6);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: 1.4;
+}
+
+.mt-native-home .mt-trail-caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: var(--size-4-2);
+}
+
+.mt-native-home .mt-trail-caption b {
+  color: var(--text-normal);
+  font-size: 1.17em;
+  font-weight: var(--font-semibold);
+}
+
+.mt-native-home .mt-trail-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-block-start: var(--size-4-2);
+  margin-inline: calc(-1 * var(--size-4-1));
+}
+
+.mt-native-home :is(.mt-home-trail, .mt-home-pulse) button {
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.mt-native-home :is(.mt-home-trail, .mt-home-pulse) button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
+.mt-native-home .mt-home-trail .mt-trail-day {
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1.4em auto 7px;
+  gap: var(--size-4-1);
+  padding-block: var(--size-2-1);
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.mt-native-home .mt-trail-weekday {
+  font-size: .92em;
+  color: var(--text-muted);
+}
+
+.mt-native-home .mt-trail-day time {
+  display: grid;
+  place-items: center;
+  width: min(1.86em, 100%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: var(--font-ui-medium);
+  transition: background-color 160ms ease;
+}
+
+.mt-native-home .mt-trail-day[aria-current="date"] :is(time, .mt-trail-weekday) {
+  color: color-mix(in srgb, var(--text-accent) 78%, var(--text-normal));
+  font-weight: var(--font-semibold);
+}
+
+.mt-native-home .mt-trail-day[aria-current="date"] time {
+  box-shadow: inset 0 0 0 1.5px var(--interactive-accent);
+}
+
+.mt-native-home .mt-trail-day.is-future time {
+  color: color-mix(in srgb, var(--text-muted) 54%, var(--text-faint));
+}
+
+.mt-native-home .mt-trail-day:is(.is-recorded, .is-missed)::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--interactive-accent);
+}
+
+.mt-native-home .mt-trail-day.is-missed::after {
+  width: 5px;
+  height: 5px;
+  background: var(--background-modifier-border-hover);
+}
+
+.mt-native-home button.mt-trail-day:is(:hover, :focus-visible) time {
+  color: color-mix(in srgb, var(--text-accent) 78%, var(--text-normal));
+  background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+}
+
+.mt-native-home .mt-home-pulse {
+  padding-block: 22px 23px;
+  margin: 0;
+  border-block: 1px solid var(--mt-pulse-rule);
+}
+
+.mt-native-home .mt-pulse-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.mt-native-home .mt-pulse-head h2 {
+  margin: 0;
+  color: var(--text-normal);
+  font: inherit;
+  font-size: 1.22em;
+  font-weight: var(--font-semibold);
+  white-space: nowrap;
+}
+
+.mt-native-home .mt-pulse-head > span {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.mt-native-home .mt-pulse-head button.mt-pulse-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  margin-inline-start: auto;
+  padding-block: var(--size-4-1);
+  flex-shrink: 0;
+  color: var(--text-accent);
+  font-size: var(--font-ui-small);
+}
+
+.mt-native-home .mt-pulse-toggle::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.mt-native-home .mt-pulse-toggle[aria-expanded="true"]::after {
+  transform: translateY(2px) rotate(225deg);
+}
+
+.mt-native-home .mt-pulse-head button.mt-pulse-toggle:hover {
+  color: var(--text-accent-hover);
+}
+
+.mt-native-home .mt-pulse-signals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2cqw;
+  margin-block: 18px 0;
+}
+
+.mt-native-home .mt-home-pulse [data-metric="mood"] { --mt-signal: var(--text-accent); }
+.mt-native-home .mt-home-pulse [data-metric="energy"] { --mt-signal: var(--mt-energy); }
+.mt-native-home .mt-home-pulse [data-metric="stress"] { --mt-signal: var(--mt-stress); }
+
+.mt-native-home .mt-pulse-signals button.mt-pulse-metric {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  padding-inline-end: 2cqw;
+  min-height: 45px;
+  font: var(--font-ui-medium)/1.3 var(--font-interface);
+  text-align: start;
+  gap: 10px;
+}
+
+.mt-native-home .mt-pulse-metric:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: 0;
+  height: 100%;
+  border-inline-end: 1px solid var(--mt-pulse-rule);
+}
+
+.mt-native-home .mt-home-trail button.mt-trail-count,
+.mt-native-home .mt-pulse-caption,
+.mt-native-home .mt-pulse-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.mt-native-home .mt-home-trail button.mt-trail-count { gap: 2px; }
+.mt-native-home .mt-home-trail button.mt-trail-count:hover { color: var(--text-accent); }
+.mt-native-home :is(.mt-trail-count, .mt-pulse-name) span:has(svg) { display: flex; }
+.mt-native-home .mt-trail-count svg { width: 13px; height: 13px; }
+.mt-native-home .mt-pulse-name { font-weight: 530; }
+.mt-native-home .mt-pulse-name svg { color: var(--mt-signal); height: 17px; width: 17px; }
+.mt-native-home .mt-pulse-caption { gap: 12px; white-space: nowrap; }
+.mt-native-home .mt-pulse-note:not([hidden]) { display: block; margin-top: 16px; }
+.mt-native-home .mt-pulse-note[hidden] { display: none; }
+.mt-native-home .mt-pulse-signals button.mt-pulse-metric:last-child { padding-inline-end: 0; }
+
+.mt-native-home .mt-pulse-metric:is(:hover, :focus-visible, [aria-pressed="true"]) .mt-pulse-caption > span:first-child {
+  color: var(--mt-signal);
+  text-decoration: underline;
+  text-underline-offset: var(--size-4-1);
+}
+
+.mt-native-home .mt-pulse-value {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+}
+
+.mt-native-home .mt-pulse-value strong {
+  font: 540 clamp(20px, 1.19em, 25px)/1.35 var(--font-text);
+  line-height: 1.25;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.mt-native-home .mt-home-pulse small,
+.mt-native-home .mt-pulse-note {
+  color: var(--text-muted);
+  font: var(--font-ui-smaller)/1.5 var(--font-interface);
+}
+
+.mt-native-home .mt-pulse-spark {
+  display: block;
+  width: 45%;
+  max-width: 161px;
+  height: 43px;
+  min-width: 0;
+  color: var(--mt-signal);
+  fill: currentColor;
+}
+
+.mt-native-home .mt-pulse-spark path {
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+.mt-native-home .mt-pulse-spark .mt-spark-gap {
+  stroke: var(--background-modifier-border-hover);
+  stroke-width: 1.5;
+}
+
+.mt-native-home .mt-pulse-plot {
+  margin-block-start: 17px;
+  padding-block: var(--size-4-4);
+  border-block-start: 1px solid var(--mt-rule);
+}
+
+.mt-native-home .mt-pulse-plot[hidden] { display: none; }
+
+.mt-native-home .mt-pulse-plot-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: .95em;
+}
+
+.mt-native-home .mt-pulse-bars {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  padding-block-start: 22px;
+  margin-block-end: 10px;
+}
+
+.mt-native-home .mt-pulse-bars .mt-pulse-bar {
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  gap: 6px;
+  text-align: center;
+  font-size: var(--font-ui-smaller);
+}
+
+.mt-native-home .mt-pulse-slot {
+  height: 100px;
+  display: flex;
+  justify-content: center;
+  align-items: end;
+  border-block-end: 1px solid var(--background-modifier-border);
+  background: repeating-linear-gradient(to top, transparent 0 19px, var(--mt-pulse-rule) 19px 20px);
+}
+
+.mt-native-home .mt-pulse-fill {
+  position: relative;
+  width: clamp(9px, 50%, 25px);
+  border-start-start-radius: var(--radius-s);
+  border-start-end-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--mt-signal) 68%, var(--background-primary));
+}
+
+.mt-native-home .mt-pulse-fill[data-score="1"] { height: 20%; }
+.mt-native-home .mt-pulse-fill[data-score="2"] { height: 40%; }
+.mt-native-home .mt-pulse-fill[data-score="3"] { height: 60%; }
+.mt-native-home .mt-pulse-fill[data-score="4"] { height: 80%; }
+.mt-native-home .mt-pulse-fill[data-score="5"] { height: 100%; }
+
+.mt-native-home .mt-pulse-fill > span {
+  position: absolute;
+  bottom: 100%;
+  inset-inline: 0;
+  line-height: 1.45;
+}
+
+.mt-native-home button.mt-pulse-bar:is(:hover, :focus-visible) .mt-pulse-fill { background: var(--mt-signal); }
+.mt-native-home button.mt-pulse-bar:is(:hover, :focus-visible) time { color: var(--mt-signal); }
+
+@container mt-pane (max-width: 960px) {
+  .mt-native-home .mt-pulse-caption { display: grid; gap: 4px; }
+  .mt-native-home .mt-pulse-name, .mt-native-home .mt-pulse-value { gap: 5px; }
+  .mt-native-home .mt-pulse-spark { width: 54%; }
+}
+@container mt-pane (max-width: 710px) {
+  .mt-native-home .mt-pulse-head { flex-wrap: wrap; gap: 5px; }
+  .mt-native-home .mt-pulse-head > span { order: 3; width: 100%; }
+  .mt-native-home .mt-pulse-signals { margin-block-start: 14px; }
+  .mt-native-home .mt-pulse-signals button.mt-pulse-metric {
+    flex-direction: column;
+    align-items: start;
+    gap: 4px;
+    padding-inline-end: 6px;
+  }
+  .mt-native-home .mt-pulse-value { flex-wrap: wrap; row-gap: 0; }
+  .mt-native-home .mt-pulse-name { font-size: var(--font-ui-small); }
+  .mt-native-home .mt-pulse-spark { width: 96%; height: 34px; }
+  .mt-native-home .mt-pulse-plot { padding: var(--size-4-3) var(--size-4-2); }
+}
+@container mt-pane (max-width: 400px) {
+  .mt-native-home .mt-pulse-bars { grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 24px; }
+  .mt-native-home .mt-pulse-value { flex-direction: column; }
+}

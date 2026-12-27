@@ -1,0 +1,71 @@
+.mind-trace-view .mind-trace-memory-workspace {
+  margin-block: 16px;
+  padding: 18px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+}
+.mind-trace-view .mind-trace-memory-workspace summary {
+  cursor: pointer;
+  font-weight: var(--font-semibold);
+}
+.mind-trace-view .mind-trace-memory-workspace button {
+  margin: 4px;
+  white-space: normal;
+  height: auto;
+  min-height: var(--input-height);
+}
+.mind-trace-view .mind-trace-memory-card {
+  margin-block: 14px;
+  padding: 14px;
+  background: var(--background-secondary);
+  border-radius: var(--radius-m);
+}
+.mind-trace-view .mind-trace-memory-evidence {
+  margin-block: 12px;
+  padding: 10px;
+  border-inline-start: 2px solid var(--background-modifier-border);
+  overflow-wrap: anywhere;
+}
+.mind-trace-view .mind-trace-memory-query {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mind-trace-view .mind-trace-memory-query input {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.mind-trace-memory-picker {
+  max-height: 45vh;
+  overflow-y: auto;
+  margin-block: 12px;
+}
+.mind-trace-memory-picker label {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  padding: 6px;
+}
+
+.mind-trace-memory-editor .mind-trace-memory-field {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.mind-trace-memory-editor .mind-trace-memory-field .setting-item-control {
+  width: 100%;
+}
+.mind-trace-memory-editor .mind-trace-memory-field textarea {
+  width: 100%;
+  min-height: 100px;
+  resize: vertical;
+}
+.mind-trace-memory-editor .mind-trace-memory-picker {
+  max-height: 35vh;
+}
+
+/* New weekly edition keeps the experience and its optional observation together. */
+.mind-trace-view .mind-trace-weekly-story-chapter-overview.mind-trace-weekly-living-overview {
+  grid-template-columns: minmax(0, 1fr);
+}

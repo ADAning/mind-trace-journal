@@ -1,0 +1,193 @@
+/* Supporting panels inside Home, Trajectory and Review. */
+.mind-trace-view .mt-native-pane :is(.mt-home-details,.mt-trajectory-browse,.mind-trace-review-extras,.mind-trace-trajectory-panel) {
+  --mind-trace-mood: var(--mind-trace-role-mood);
+  --mind-trace-energy: var(--mind-trace-role-energy);
+  --mind-trace-stress: var(--mind-trace-role-stress);
+  --mind-trace-keyline: var(--mt-rule);
+  --mind-trace-hairline: var(--mt-rule);
+}
+.mind-trace-view .mt-native-pane .mt-native-home .mt-home-details > .mind-trace-home-shell {
+  max-width: 100%;
+  padding: 0;
+  color: var(--text-normal);
+  font: var(--font-ui-medium)/1.6 var(--font-interface);
+}
+.mind-trace-view .mt-native-pane .mt-home-details .mind-trace-home-shell :is(.mind-trace-home-header,.mind-trace-home-state-band,.mind-trace-chart-section,.mind-trace-events-card,.mind-trace-home-overview-calendar,.mind-trace-home-overview-trend,.mind-trace-home-workspace-events),
+.mind-trace-view .mt-native-pane .mind-trace-trajectory-page :is(.mind-trace-trajectory-results,.mind-trace-heatmap-section) {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  padding-inline: 0;
+  min-width: 0;
+}
+.mind-trace-view .mt-native-pane .mt-home-details .mind-trace-home-shell :is(.mind-trace-home-state-band,.mind-trace-chart-section,.mind-trace-events-card) {
+  padding-block: 20px;
+  border-block-start: 1px solid var(--mt-rule);
+}
+.mind-trace-view .mt-native-pane .mt-home-details .mind-trace-home-shell .mind-trace-home-header {
+  display: block;
+  margin: 0;
+  padding-block: 22px;
+}
+.mind-trace-view .mt-home-details .mind-trace-home-header .mind-trace-home-header-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+}
+.mind-trace-view .mt-home-details .mind-trace-home-header .mind-trace-home-date-band {
+  display: flex;
+  align-items: baseline;
+  order: 1;
+  gap: 6px;
+  margin: 0;
+  margin-inline-start: auto;
+}
+.mind-trace-view .mt-home-details .mind-trace-home-header :is(.mind-trace-home-date-label,.mind-trace-home-date-value,.mind-trace-home-date-weekday) {
+  color: var(--mt-soft);
+  font: var(--font-ui-small)/1.6 var(--font-interface);
+  letter-spacing: normal;
+}
+.mind-trace-view .mt-home-details .mind-trace-home-header :is(.mind-trace-home-streak-summary,p) {
+  order: 2;
+  max-width: none;
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--mt-soft);
+  font: var(--font-ui-small)/1.7 var(--font-interface);
+}
+.mind-trace-view .mt-home-details .mind-trace-home-header .mind-trace-home-title,
+.mind-trace-view .mt-native-pane :is(.mt-home-details,.mind-trace-review-extras,.mt-trajectory-browse) :is(.mind-trace-home-section-title,.mind-trace-chart-title) {
+  color: var(--text-normal);
+  font: var(--font-semibold) var(--mt-reading)/1.55 var(--font-interface);
+  margin: 0;
+  letter-spacing: normal;
+}
+.mind-trace-view .mt-native-pane .mt-home-details .mind-trace-home-overview {
+  gap: clamp(20px, 3cqw, 44px);
+  margin: 0;
+}
+.mind-trace-view .mt-native-pane .mt-home-details .mind-trace-home-shell .mind-trace-cal-cell:not(.is-blank,.is-recorded) {
+  background-color: transparent;
+  border: 0;
+  box-shadow: none;
+  font: var(--font-ui-small)/1.5 var(--font-interface);
+  font-variant-numeric: tabular-nums;
+}
+.mind-trace-view .mt-native-pane .mt-home-details .mind-trace-home-shell button.mind-trace-cal-cell:not(:disabled,.is-recorded):hover { background-color: var(--background-modifier-hover); }
+.mind-trace-view .mt-native-pane .mt-home-details .mind-trace-home-shell .mind-trace-cal-cell.is-today {
+  outline: 1px solid var(--interactive-accent);
+  outline-offset: -1px;
+}
+.mind-trace-view .mt-native-pane .mt-home-details .mind-trace-range-controls,
+.mind-trace-view .mt-native-pane .mt-home-details .mind-trace-events-footer .mind-trace-home-support-link {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.mind-trace-view .mt-native-pane .mt-home-details .mind-trace-events-footer .mind-trace-home-support-link {
+  color: var(--text-accent);
+}
+.mind-trace-view .mt-native-pane .mt-home-details .mind-trace-range-button:is(.is-active,:hover),
+.mind-trace-view .mt-native-pane .mt-home-details .mind-trace-events-footer .mind-trace-home-support-link:hover {
+  color: var(--text-accent);
+  background: var(--background-modifier-active-hover);
+}
+.mind-trace-view .mt-native-pane .mt-home-details :is(.mind-trace-trend-foot-empty,.mind-trace-calendar-evidence-empty,.mind-trace-events-list > .mind-trace-empty) {
+  color: var(--text-muted);
+  margin: 10px 0 0;
+  padding: 0;
+  text-align: start;
+  font: var(--font-ui-medium)/1.7 var(--font-interface);
+}
+.mind-trace-view .mt-native-pane .mt-home-details .mind-trace-events-card:has(.mind-trace-events-list > .mind-trace-empty) .mind-trace-chart-heading > p {
+  display: none;
+}
+.mind-trace-view .mt-native-pane .mt-home-details .mind-trace-home-overview-trend .mind-trace-trend-mini {
+  border-top: 1px solid var(--mt-rule);
+  border-radius: 0;
+}
+.mind-trace-view .mt-native-pane .mt-home-details .mind-trace-home-overview-trend .mind-trace-trend-mini-mood { --mt-series: var(--mind-trace-mood); }
+.mind-trace-view .mt-native-pane .mt-home-details .mind-trace-home-overview-trend .mind-trace-trend-mini-energy { --mt-series: var(--mind-trace-energy); }
+.mind-trace-view .mt-native-pane .mt-home-details .mind-trace-home-overview-trend .mind-trace-trend-mini-stress { --mt-series: var(--mind-trace-stress); }
+.mind-trace-view .mt-native-pane .mt-home-details .mind-trace-trend-mini :is(.mind-trace-trend-mini-dot,.mind-trace-trend-legend-line.is-self) { background-color: var(--mt-series); }
+.mind-trace-view .mt-native-pane .mt-home-details .mind-trace-trend-mini .mind-trace-trend-mini-stat strong { color: var(--text-normal); }
+.mind-trace-view .mt-native-pane .mind-trace-reports-page .mind-trace-review-extras[open] > summary {
+  font-weight: var(--font-medium);
+  color: var(--text-normal);
+  margin-bottom: 15px;
+}
+.mind-trace-view .mt-native-pane .mind-trace-reports-page .mind-trace-review-extras {
+  padding-inline: 0;
+  overflow-wrap: anywhere;
+}
+.mind-trace-view .mt-native-pane .mind-trace-reports-page .mind-trace-home-date-week {
+  color: var(--mt-soft);
+  font: var(--font-ui-small)/1.6 var(--font-interface);
+}
+.mind-trace-view .mt-native-pane :is(.mind-trace-reports-page,.mt-trajectory-browse) .mind-trace-home-rows .mind-trace-home-row {
+  height: auto;
+  padding: 14px 4px;
+  white-space: normal;
+  border: 0;
+  border-bottom: 1px solid var(--mt-rule);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: start;
+  color: var(--text-normal);
+}
+.mind-trace-view .mt-native-pane :is(.mind-trace-reports-page,.mt-trajectory-browse) .mind-trace-home-rows .mind-trace-home-row:hover { background: var(--background-modifier-hover); }
+.mind-trace-view .mt-native-pane :is(.mind-trace-reports-page,.mt-trajectory-browse) .mind-trace-home-rows .mind-trace-home-rail { display: none; }
+@container mt-pane (max-width: 560px) {
+  .mind-trace-view .mt-native-pane .mt-trajectory-browse .mind-trace-home-row-main {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+  .mind-trace-view .mt-native-pane .mt-trajectory-browse .mind-trace-home-themes {
+    order: 1;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+  }
+  .mind-trace-view .mt-native-pane .mt-trajectory-browse .mind-trace-home-row-arrow { margin-inline-start: auto; }
+}
+.mind-trace-view .mt-native-pane .mind-trace-reports-page .mind-trace-home-row .mind-trace-home-row-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  min-width: 0;
+  flex: 1;
+  align-items: baseline;
+}
+.mind-trace-view .mt-native-pane .mind-trace-reports-page .mind-trace-home-row .mind-trace-home-date-day {
+  color: var(--text-normal);
+  font: var(--font-semibold) var(--font-ui-medium)/1.5 var(--font-interface);
+  font-variant-numeric: tabular-nums;
+}
+.mind-trace-view :is(.mt-native-pane,.mt-reader-page) .mind-trace-delivery .mind-trace-delivery-card {
+  color: var(--text-normal);
+  border: 0;
+  border-block: 1px solid var(--mt-rule);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding-inline: 0;
+}
+.mind-trace-view :is(.mt-native-pane,.mt-reader-page) .mind-trace-delivery .mind-trace-delivery-copy {
+  font: var(--mt-reading)/1.7 var(--font-text);
+  color: var(--text-normal);
+}
+@container mt-pane (max-width: 720px) {
+  .mind-trace-view .mt-native-pane .mt-home-details .mind-trace-home-shell .mind-trace-home-overview {
+    grid-template-columns: minmax(0,1fr);
+    gap: 12px;
+  }
+}
+
+
+.mind-trace-view .mt-native-pane .mt-home-details .mind-trace-home-shell :is(.mind-trace-home-overview-calendar,.mind-trace-home-overview-trend,.mind-trace-home-workspace-events) {
+  padding: 0;
+  margin: 0;
+}

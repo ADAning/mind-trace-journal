@@ -1,0 +1,694 @@
+/* Reduced-motion, container, narrow-pane, and print-layout adaptations. */
+@media (prefers-reduced-motion: reduce) {
+
+  .mind-trace-journal-shell.is-preview > .mind-trace-rating-comparison,
+.mind-trace-journal-shell.is-preview > .mind-trace-review-map,
+.mind-trace-journal-shell.is-preview > .mind-trace-diary-card,
+.mind-trace-journal-shell.is-preview > .mind-trace-facets-section,
+.mind-trace-journal-shell.is-preview > .mind-trace-reflection-grid,
+.mind-trace-journal-shell.is-preview > .mind-trace-themes-section,
+.mind-trace-journal-shell.is-preview > .mind-trace-preview-footer {
+    animation: none;
+  }
+  .mind-trace-observation-dashboard-card,
+.mind-trace-memory-argument-edge,
+.mind-trace-memory-relation-edge,
+.mind-trace-memory-role-label,
+.mind-trace-memory-relation-label,
+.mind-trace-memory-event-node,
+.mind-trace-memory-entity-node {
+    transition: none;
+  }
+}
+@container (max-width: 620px) {
+  .mind-trace-view .mind-trace-callback-reply-page {
+    min-height: 100dvh;
+    padding: var(--size-4-4) var(--size-4-3) var(--size-4-8);
+    gap: var(--size-4-4);
+  }
+
+  .mind-trace-view .mind-trace-callback-reply-header {
+    padding-block: var(--size-4-2);
+  }
+
+  .mind-trace-view .mind-trace-callback-reply-header h1 {
+    font-size: 30px;
+  }
+
+  .mind-trace-view .mind-trace-callback-reply-source {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--size-4-4);
+  }
+
+  .mind-trace-view .mind-trace-callback-reply-source > button {
+    justify-self: start;
+  }
+
+  .mind-trace-view .mind-trace-callback-reply-log {
+    max-height: 44dvh;
+    padding-inline: 0;
+  }
+
+  .mind-trace-view .mind-trace-callback-reply-message {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--size-2-2);
+    padding: var(--size-4-4) var(--size-4-3);
+  }
+
+  .mind-trace-view .mind-trace-callback-reply-form {
+    padding: var(--size-4-4);
+  }
+
+  .mind-trace-view .mind-trace-callback-reply-actions > button {
+    flex: 1 1 140px;
+  }
+
+  .mind-trace-view .mind-trace-daily-echo .mind-trace-echo-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .mind-trace-view .mind-trace-daily-echo .mind-trace-echo-actions button {
+    flex: 1 1 120px;
+  }
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  .mind-trace-print-document .mind-trace-print-shell {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .mind-trace-print-document .mind-trace-saved-header {
+    break-inside: avoid;
+  }
+
+  .mind-trace-print-document .mind-trace-saved-session + .mind-trace-saved-session {
+    break-before: page;
+  }
+
+  .mind-trace-view.mind-trace-print-document .mind-trace-journal-surface {
+    gap: 4mm;
+  }
+
+  .mind-trace-view.mind-trace-print-document .mind-trace-journal-surface > :where(
+    .mind-trace-rating-comparison,
+    .mind-trace-review-map,
+    .mind-trace-facets-section,
+    .mind-trace-themes-section
+  ),
+    .mind-trace-print-document .mind-trace-rating-comparison-card,
+    .mind-trace-print-document .mind-trace-facet-card,
+    .mind-trace-print-document .mind-trace-insight-row,
+    .mind-trace-print-document .mind-trace-action-card,
+    .mind-trace-print-document .mind-trace-question-card,
+    .mind-trace-print-document .mind-trace-event-entry,
+    .mind-trace-print-document .mind-trace-event-selected-detail {
+    break-inside: avoid;
+  }
+
+  .mind-trace-view.mind-trace-print-document .mind-trace-journal-surface-heading,
+  .mind-trace-view.mind-trace-print-document .mind-trace-card-heading {
+    break-after: avoid;
+  }
+
+  .mind-trace-print-document .mind-trace-diary-evidence-help {
+    display: none;
+  }
+
+  .mind-trace-print-document button,
+  .mind-trace-print-document mark[role="button"] {
+    cursor: default;
+  }
+
+  .mind-trace-print-document,
+  .mind-trace-print-document * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mind-trace-home-row-arrow,
+.mind-trace-history-result-arrow {
+    transition: none;
+  }
+
+  .mind-trace-saved-weekly-report .mind-trace-weekly-shell.is-entering > :not(.mind-trace-weekly-header) {
+    animation: none;
+  }
+  .mind-trace-trajectory-event-card,
+  .mind-trace-tab,
+.mind-trace-monthly-rhythm-bar {
+    transition: none;
+  }
+}
+@media screen {
+  .mind-trace-view :where(
+    .mind-trace-action-card,
+    .mind-trace-rating-comparison-card,
+    .mind-trace-diary-card,
+    .mind-trace-facet-card,
+    .mind-trace-weekly-fold,
+    .mind-trace-history-discovery-card
+  ),
+    .mind-trace-view :where(
+    .mind-trace-memory-inspector-argument
+  ) {
+    box-shadow: none;
+  }
+
+  .mind-trace-view .mind-trace-memory-inspector-argument {
+    border-left-width: 1px;
+    border-radius: 0;
+  }
+
+  .mind-trace-view .mind-trace-trajectory-ruler-label,
+.mind-trace-view .mind-trace-trajectory-filter-label,
+.mind-trace-view .mind-trace-trajectory-results-heading {
+    color: var(--mind-trace-readable-meta);
+  }
+
+  .mind-trace-view .mind-trace-trajectory-event-summary {
+    color: var(--mind-trace-readable-meta);
+    font-size: 14px;
+  }
+
+  .mind-trace-view .mind-trace-action-card {
+    border: 1px solid var(--mind-trace-keyline);
+    border-radius: 0;
+    background: var(--background-primary);
+  }
+
+  .mind-trace-view .mind-trace-rating-comparison-card {
+    border: 1px solid var(--mind-trace-keyline);
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .mind-trace-view .mind-trace-chart-heading p {
+    color: var(--mind-trace-readable-meta);
+    font-size: 14px;
+  }
+
+  .mind-trace-view .mind-trace-axis-label {
+    fill: var(--mind-trace-readable-meta);
+    font-size: 10px;
+  }
+
+  :where(.mind-trace-view, .mind-trace-settings, .mind-trace-task-toast, .mind-trace-dialog-shell) .mind-trace-llm-inline-status {
+    box-shadow: none;
+    border-left-width: 1px;
+    border-radius: 0;
+  }
+
+  .mind-trace-view .mind-trace-diary-card {
+    overflow: visible;
+    border: 1px solid var(--mind-trace-keyline);
+    border-radius: 0;
+    background: var(--background-primary);
+    box-shadow: none;
+  }
+
+  .mind-trace-view .mind-trace-facet-card {
+    border: 1px solid var(--mind-trace-keyline);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .mind-trace-view .mind-trace-saved-weekly-report .mind-trace-weekly-fold {
+    overflow: visible;
+    border: 1px solid var(--mind-trace-keyline);
+    border-radius: 0;
+    background: var(--background-primary);
+    box-shadow: none;
+  }
+
+  .mind-trace-view .mind-trace-event-meta {
+    color: var(--mind-trace-readable-meta);
+    font-size: 12px;
+  }
+
+  .mind-trace-view .mind-trace-event-title,
+.mind-trace-view .mind-trace-home-header p {
+    color: var(--mind-trace-readable-meta);
+    font-size: 14px;
+  }
+
+  .mind-trace-view .mind-trace-home-state-value {
+    font-size: 14px;
+  }
+
+  .mind-trace-view .mind-trace-home-state-source {
+    color: var(--mind-trace-readable-meta);
+    font-size: 12px;
+  }
+
+  .mind-trace-view .mind-trace-observation-evidence button,
+.mind-trace-view .mind-trace-observation-evidence time {
+    font-size: 12px;
+    color: var(--mind-trace-role-trajectory);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mind-trace-view :where(*) {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    scroll-behavior: auto;
+    transition-duration: 0.01ms;
+  }
+  .mind-trace-toast-pill-dot,
+.mind-trace-task-toast {
+    animation: none;
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    scroll-behavior: auto;
+    transition-duration: 0.01ms;
+  }
+}
+@container (max-width: 760px) {
+
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-detail {
+    padding: var(--size-4-3);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-diary-evidence-mark {
+    scroll-behavior: auto;
+    transition: none;
+  }
+}
+@container (max-width: 560px) {
+
+
+.mind-trace-view .mind-trace-observation-feedback-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+@container (max-width: 400px) {
+  .mind-trace-settings .mind-trace-settings-section .setting-item:not(.mind-trace-settings-section-heading) {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .mind-trace-settings .mind-trace-settings-section .setting-item-control {
+    width: 100%;
+    max-width: none;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .mind-trace-settings .mind-trace-model-setting .setting-item-control {
+    flex-wrap: wrap;
+  }
+}
+@container (max-width: 760px) {
+
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-reflection-grid {
+    grid-template-columns: 1fr;
+  }
+  .mind-trace-view .mind-trace-home-secondary {
+    grid-template-rows: auto;
+  }
+  .mind-trace-view .mind-trace-nav {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--size-4-3);
+  }
+
+
+  .mind-trace-view .mind-trace-nav-items.mind-trace-tabs {
+    justify-self: stretch;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .mind-trace-view .mind-trace-home-header {
+    grid-template-columns: 1fr;
+  }
+
+  .mind-trace-view .mind-trace-home-cta {
+    justify-self: start;
+  }
+
+  .mind-trace-view .mind-trace-home-overview,
+.mind-trace-view .mind-trace-home-secondary {
+    grid-template-columns: 1fr;
+  }
+
+  .mind-trace-view .mind-trace-home-secondary > :where(
+    .mind-trace-home-workspace-events,
+    .mind-trace-home-support-observation
+  ) {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .mind-trace-view .mind-trace-home-state-channels {
+    grid-template-columns: 1fr;
+  }
+
+  .mind-trace-view .mind-trace-home-state-channel {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding-inline: 0;
+  }
+
+  .mind-trace-view .mind-trace-home-state-channel + .mind-trace-home-state-channel {
+    padding-top: 10px;
+    border-inline-start: 0;
+    border-top: var(--border-width) solid var(--background-modifier-border);
+  }
+}
+@container (max-width: 900px) {
+  .mind-trace-view .mind-trace-trajectory-ruler {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mind-trace-view .mind-trace-trajectory-ruler-item:nth-child(odd) {
+    border-inline-start: 0;
+  }
+  .mind-trace-view .mind-trace-trajectory-ruler-item:nth-child(n + 3) {
+    margin-top: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--background-modifier-border);
+  }
+  .mind-trace-view .mind-trace-trajectory-layout {
+    grid-template-columns: 1fr;
+  }
+  .mind-trace-view .mind-trace-trajectory-controls {
+    position: static;
+  }
+}
+@container (max-width: 560px) {
+  .mind-trace-view .mind-trace-tabs.is-compact:not(.is-scrollable) {
+    display: flex;
+    width: 100%;
+  }
+  .mind-trace-view .mind-trace-tabs.is-compact:not(.is-scrollable) .mind-trace-tab {
+    flex: 1 1 0;
+    padding-inline: var(--size-4-2);
+  }
+  .mind-trace-view .mind-trace-trajectory-ruler {
+    padding: var(--size-4-3);
+  }
+  .mind-trace-view .mind-trace-trajectory-ruler-item {
+    padding-inline: var(--size-4-2);
+  }
+  .mind-trace-view .mind-trace-trajectory-filter-row.is-type,
+.mind-trace-view .mind-trace-trajectory-filter-row.is-date {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mind-trace-view .mind-trace-trajectory-event-card {
+    grid-template-columns: 58px minmax(0, 1fr);
+    column-gap: var(--size-4-2);
+    padding-right: var(--size-4-2);
+  }
+  .mind-trace-view .mind-trace-trajectory-event-marker {
+    width: 46px;
+    margin-inline-start: var(--size-4-2);
+  }
+  .mind-trace-view .mind-trace-trajectory-panel.is-journal > .mind-trace-trajectory-calendar,
+.mind-trace-view .mind-trace-trajectory-panel.is-journal > .mind-trace-history-center,
+.mind-trace-view .mind-trace-trajectory-panel.is-journal > .mind-trace-home-section:not(.mind-trace-trajectory-calendar):not(.mind-trace-history-center) {
+    padding: var(--size-4-3);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mind-trace-view .mind-trace-trajectory-event-card {
+    transition: none;
+  }
+}
+@container (max-width: 640px) {
+  .mind-trace-view .mind-trace-journal-shell {
+    padding-inline: var(--size-4-4);
+  }
+
+  .mind-trace-view .mind-trace-home-shell .mind-trace-home-draft {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mind-trace-view .mind-trace-home-shell .mind-trace-home-draft-actions {
+    width: 100%;
+  }
+
+  .mind-trace-view .mind-trace-home-shell .mind-trace-home-draft-actions > button {
+    flex: 1 1 0;
+  }
+  .mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-field-error {
+    margin-inline: var(--size-4-4);
+  }
+  .mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-context {
+    margin-inline: var(--size-4-4);
+    padding-inline: var(--size-4-4);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-popover {
+    transition: none;
+  }
+}
+@container (max-width: 760px) {
+  .mind-trace-view .mind-trace-journal-surface-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .mind-trace-view .mind-trace-journal-surface-meta {
+    justify-content: flex-start;
+  }
+
+  .mind-trace-view .mind-trace-diary-card,
+.mind-trace-view .mind-trace-event-section,
+.mind-trace-view .mind-trace-facets-section,
+.mind-trace-view .mind-trace-reflection-grid > :where(.mind-trace-insights-card, .mind-trace-next-column) {
+    padding: var(--size-4-4);
+  }
+
+  .mind-trace-view .mind-trace-reflection-grid,
+.mind-trace-view .mind-trace-diary-evidence-list {
+    grid-template-columns: 1fr;
+  }
+
+  .mind-trace-view .mind-trace-event-title-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .mind-trace-view .mind-trace-event-title-row .mind-trace-event-status {
+    grid-column: 2;
+  }
+  .mind-trace-view .mind-trace-rating-comparison-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .mind-trace-view .mind-trace-rating-comparison,
+.mind-trace-view .mind-trace-themes-section {
+    padding: var(--size-4-4);
+  }
+
+  .mind-trace-view .mind-trace-review-map {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mind-trace-view .mind-trace-review-map-item:nth-child(2n) {
+    border-inline-end: 0;
+  }
+
+  .mind-trace-view .mind-trace-review-map-item:nth-child(n + 3) {
+    border-top: var(--border-width) solid var(--background-modifier-border);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mind-trace-view .mind-trace-diary-evidence-mark,
+.mind-trace-view .mind-trace-event-ledger-item {
+    transition: none;
+  }
+}
+@container (max-width: 960px) {
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-reflection-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@container (max-width: 760px) {
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-facets-section {
+    padding: var(--size-4-4);
+  }
+
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-rating-comparison-grid,
+.mind-trace-view .mind-trace-journal-surface .mind-trace-facets-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-review-map {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mind-trace-view .mind-trace-saved-shell .mind-trace-saved-header {
+    grid-template-columns: 1fr;
+  }
+
+  .mind-trace-view .mind-trace-saved-shell .mind-trace-saved-date-row {
+    flex-wrap: wrap;
+  }
+
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-event-title-row .mind-trace-event-status {
+    grid-column: 3;
+  }
+
+  .mind-trace-view .mind-trace-saved-shell .mind-trace-saved-session-actions {
+    justify-content: flex-start;
+  }
+
+  .mind-trace-view .mind-trace-saved-shell .mind-trace-saved-header-actions {
+    grid-column: 1;
+    grid-row: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-content: flex-start;
+    width: 100%;
+    grid-template-areas:
+      "export edit"
+      "delete delete"
+      "session session"
+      "day day";
+    justify-self: stretch;
+  }
+
+  .mind-trace-view .mind-trace-saved-shell .mind-trace-saved-header-actions > button {
+    min-width: 0;
+  }
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-event-title-row {
+    grid-template-columns: var(--size-4-6) var(--size-4-4) minmax(0, 1fr);
+  }
+  .mind-trace-view .mind-trace-trajectory-panel.is-journal .mind-trace-home-row-main {
+    grid-template-columns: 6.75rem 8rem minmax(0, 1fr) max-content max-content;
+    column-gap: var(--size-4-3);
+  }
+
+  .mind-trace-view .mind-trace-trajectory-panel.is-journal .mind-trace-home-date {
+    grid-template-columns: 3.75rem 2.25rem;
+  }
+
+  .mind-trace-view .mind-trace-home-workspace-events .mind-trace-home-event-row {
+    grid-template-columns: 6.25rem 4.25rem minmax(0, 1fr) var(--size-4-6);
+    column-gap: var(--size-4-2);
+  }
+}
+@container (max-width: 560px) {
+  .mind-trace-view .mind-trace-trajectory-panel.is-journal .mind-trace-home-row-main {
+    grid-template-columns: 6.5rem 7.5rem minmax(0, 1fr) max-content max-content;
+  }
+
+  .mind-trace-view .mind-trace-trajectory-panel.is-journal .mind-trace-home-date {
+    grid-template-columns: 3.5rem 2.25rem;
+  }
+
+  .mind-trace-view .mind-trace-home-workspace-events .mind-trace-home-event-row {
+    grid-template-columns: 5.75rem 4rem minmax(0, 1fr) var(--size-4-6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mind-trace-view .mind-trace-history-result-arrow,
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-ledger-title,
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-status {
+    transition: none;
+  }
+}
+@container (max-width: 960px) {
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-diary-event-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-event-section {
+    min-height: auto;
+    border-inline-start: 0;
+    border-block-start: var(--border-width) solid var(--background-modifier-border);
+  }
+}
+@container (max-width: 760px) {
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-diary-card,
+.mind-trace-view .mind-trace-journal-surface .mind-trace-event-section {
+    padding: var(--size-4-4);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry {
+    transition: none;
+  }
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-event-title-row {
+    scroll-behavior: auto;
+    transition: none;
+  }
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-detail {
+    animation: none;
+    transition: none;
+  }
+}
+@container (max-width: 760px) {
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-event-section > .mind-trace-card-heading {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-event-heading-actions {
+    justify-content: flex-start;
+    padding-top: 0;
+  }
+
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-status {
+    grid-column: 3;
+    grid-row: 2;
+    justify-self: end;
+    margin-top: var(--size-4-1);
+  }
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry .mind-trace-event-ledger-index {
+    inset-inline-start: var(--size-4-2);
+  }
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-detail > .mind-trace-event-title-row {
+    grid-template-columns: max-content max-content minmax(0, 1fr) max-content;
+  }
+
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-detail > .mind-trace-event-title-row .mind-trace-event-ledger-index {
+    inset-inline-start: calc(-1 * (var(--size-4-4) + var(--border-width)) + var(--size-4-2));
+  }
+
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-event-selected-detail > .mind-trace-event-title-row .mind-trace-event-status {
+    max-width: 8ch;
+  }
+  .mind-trace-view .mind-trace-journal-surface .mind-trace-event-entry > .mind-trace-event-title-row {
+    grid-template-columns: minmax(2.5ch, var(--size-4-8)) minmax(0, 1fr) max-content;
+  }
+}
+
+@container (max-width: 560px) {
+  .mind-trace-review-comparison-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .mind-trace-review-feedback {
+    align-items: stretch;
+  }
+
+  .mind-trace-review-feedback-button {
+    flex: 1 1 100%;
+    text-align: start;
+  }
+
+  .mind-trace-evidence-drawer {
+    width: min(100%, 100vw);
+    max-width: none;
+  }
+}
+.mind-trace-view.mind-trace-saved-file-view.mind-trace-observation-file-view {
+  width: 100%;
+  max-width: none;
+  padding: 0;
+}
+@container (max-width: 620px) {
+  .mind-trace-view .mind-trace-observation-page {
+    padding-inline: var(--size-4-3);
+  }
+}

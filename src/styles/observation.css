@@ -1,0 +1,608 @@
+/* Observation evidence, calibration, viewpoints, and reflective summaries. */
+
+.mind-trace-observation-dashboard-card {
+  width: 100%;
+  margin: 0 0 clamp(24px, 4vw, 40px);
+  padding: 18px 0 20px;
+  border-top: 1px solid var(--mind-trace-hairline);
+  border-bottom: 1px solid var(--mind-trace-hairline);
+}
+
+.mind-trace-observation-dashboard-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.mind-trace-observation-dashboard-eyebrow {
+  color: var(--text-faint);
+  font-family: var(--font-monospace);
+  font-size: var(--font-smallest);
+}
+
+/* Unscoped fallback layout. The .mind-trace-view rules later in this file
+   intentionally override this with the current flex layout; keep this fallback
+   low-specificity instead of raising/lowering the scoped cascade contract. */
+.mind-trace-observation-dashboard-body {
+  display: grid;
+  grid-template-columns: minmax(170px, 0.75fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: 10px 22px;
+  margin-top: 10px;
+}
+
+.mind-trace-observation-dashboard-body > p {
+  grid-column: 1 / -1;
+  margin: -4px 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+
+.mind-trace-observation-dashboard-summary {
+  min-width: 0;
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  line-height: 1.55;
+}
+
+.mind-trace-observation-dashboard-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--text-faint);
+  font-family: var(--font-monospace);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-observation-dashboard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.mind-trace-observation-page {
+  --mind-trace-observation-tide: color-mix(in srgb, #587b8d 76%, var(--text-normal));
+  max-width: 980px;
+}
+
+.mind-trace-observation-evidence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  margin-top: 12px;
+  color: var(--text-faint);
+  font-family: var(--font-monospace);
+  font-size: var(--font-smallest);
+}
+
+.mind-trace-observation-evidence time {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mind-trace-observation-tide);
+  font: inherit;
+}
+
+.mind-trace-observation-evidence button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mind-trace-observation-tide);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.mind-trace-observation-muted {
+  margin: 20px 0;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+
+.mind-trace-observation-feedback-content {
+  width: min(100%, 500px);
+}
+
+.mind-trace-observation-feedback-content textarea {
+  width: 100%;
+  margin-top: 18px;
+  resize: vertical;
+}
+
+.mind-trace-view .mind-trace-observation-dashboard-card {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.mind-trace-view .mind-trace-observation-dashboard-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mind-trace-view .mind-trace-observation-dashboard-card .mind-trace-home-section-title {
+  margin: 0;
+  color: var(--text-normal);
+  font-size: 15px;
+  letter-spacing: 0;
+}
+
+.mind-trace-view .mind-trace-observation-dashboard-eyebrow {
+  color: var(--text-faint);
+  font-family: var(--font-monospace);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+.mind-trace-view .mind-trace-observation-evidence { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 7px; }
+.mind-trace-view .mind-trace-observation-evidence time { padding: 1px 4px; border: 1px solid var(--mind-trace-keyline); border-radius: 4px; background: transparent; color: var(--mind-trace-role-trajectory); font-family: var(--font-monospace); font-size: 12px; font-variant-numeric: tabular-nums; }
+.mind-trace-view .mind-trace-observation-dashboard-body {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  min-height: 0;
+  width: 100%;
+}
+
+.mind-trace-view .mind-trace-observation-dashboard-body > * {
+  min-width: 0;
+  max-width: 100%;
+  width: auto;
+  grid-column: auto;
+  grid-row: auto;
+  overflow-wrap: anywhere;
+}
+
+.mind-trace-view .mind-trace-observation-dashboard-body > p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.62;
+}
+
+.mind-trace-view .mind-trace-observation-dashboard-body > .mind-trace-observation-dashboard-meta,
+.mind-trace-view .mind-trace-observation-dashboard-body > .mind-trace-observation-dashboard-actions {
+  margin-top: 0;
+}
+
+.mind-trace-view .mind-trace-observation-dashboard-summary {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.62;
+  width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.mind-trace-view .mind-trace-observation-dashboard-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+  margin-top: 9px;
+  color: var(--text-faint);
+  font-family: var(--font-monospace);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.mind-trace-view .mind-trace-observation-dashboard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  justify-content: flex-start;
+  width: 100%;
+  min-width: 0;
+}
+
+.mind-trace-view .mind-trace-observation-dashboard-actions button {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+}
+
+.mind-trace-view .mind-trace-home-support-observation .mind-trace-observation-dashboard-card {
+  display: block;
+}
+
+.mind-trace-view .mind-trace-home-support-observation .mind-trace-observation-dashboard-actions {
+  margin-top: 12px;
+  padding-top: 0;
+}
+
+.mind-trace-view .mind-trace-observation-dashboard-clues {
+  display: grid;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--mind-trace-keyline);
+  color: var(--mind-trace-readable-meta);
+  font-family: var(--font-interface);
+  font-size: 12px;
+  font-variant-numeric: normal;
+}
+
+.mind-trace-view .mind-trace-observation-dashboard-clue {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mind-trace-view .mind-trace-observation-dashboard-clue-dimension {
+  color: var(--mind-trace-role-observation);
+  font-family: var(--font-monospace);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.mind-trace-view .mind-trace-observation-dashboard-clue-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.mind-trace-view :where(
+  .mind-trace-home-secondary,
+  .mind-trace-home-overview) {
+  align-items: start;
+}
+
+.mind-trace-view :where(
+  .mind-trace-home-workspace-events .mind-trace-events-card,
+  .mind-trace-home-support-observation .mind-trace-observation-dashboard-card,
+  .mind-trace-home-support-observation .mind-trace-observation-dashboard-body
+) {
+  display: block;
+  height: auto;
+}
+
+.mind-trace-view :where(
+  .mind-trace-home-support-observation .mind-trace-observation-dashboard-actions,
+  .mind-trace-home-support-link
+) {
+  margin-top: 12px;
+}
+
+.mind-trace-view :where(.mind-trace-home-chip, .mind-trace-trajectory-entity-chip, .mind-trace-observation-evidence time) {
+  border-radius: 5px;
+}
+
+.mind-trace-view .mind-trace-observation-dashboard-title {
+  color: var(--mind-trace-role-observation);
+}
+
+.mind-trace-observation-feedback-modal .mind-trace-observation-feedback-content {
+  padding: clamp(20px, 4vw, 28px);
+}
+
+.mind-trace-observation-feedback-choice {
+  min-height: 36px;
+  border: 1px solid var(--mind-trace-keyline);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: var(--font-small);
+  border-radius: var(--radius-s);
+}
+
+.mind-trace-observation-feedback-choice.is-selected {
+  border-color: var(--mind-trace-role-observation);
+  color: var(--mind-trace-role-observation);
+  box-shadow: inset 0 -2px 0 var(--mind-trace-observation-tide);
+  background: color-mix(in srgb, var(--mind-trace-role-observation) 11%, var(--background-primary));
+}
+
+.mind-trace-view .mind-trace-observation-evidence button { padding: 1px 4px; border: 1px solid var(--mind-trace-keyline); border-radius: 4px; background: transparent; color: var(--mind-trace-role-trajectory); font-family: var(--font-monospace); font-size: 12px; font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+}
+
+  .mind-trace-view .mind-trace-observation-page {
+    container: mind-trace-mirror / inline-size;
+    overflow-wrap: anywhere;
+    width: min(100%, var(--mind-trace-content-width));
+    max-width: var(--mind-trace-content-width);
+  background: transparent;
+  color: inherit;
+    box-sizing: border-box;
+    margin-inline: auto;
+    padding-inline: var(--mind-trace-content-padding);
+  }
+
+.mind-trace-view .mind-trace-home-secondary .mind-trace-observation-dashboard-card {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.mind-trace-view .mind-trace-home-secondary .mind-trace-observation-dashboard-body.is-state {
+  overflow: auto;
+}
+
+.mind-trace-view .mind-trace-home-secondary .mind-trace-observation-dashboard-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.mind-trace-view .mind-trace-home-secondary .is-copy-roomy .mind-trace-observation-dashboard-summary {
+  display: block;
+  font-size: 14px;
+  line-height: 1.72;
+}
+
+.mind-trace-view .mind-trace-home-secondary .is-copy-compact .mind-trace-observation-dashboard-summary {
+  -webkit-line-clamp: 3;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.mind-trace-view .mind-trace-home-secondary .mind-trace-observation-dashboard-clues {
+  flex-shrink: 0;
+}
+
+.mind-trace-view .mind-trace-home-secondary .mind-trace-observation-dashboard-clue-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mind-trace-view .mind-trace-observation-feedback-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px 12px;
+  margin-top: 18px;
+  padding-top: 15px;
+  border-top: 1px solid var(--mind-trace-keyline);
+}
+
+.mind-trace-view .mind-trace-observation-feedback-prompt {
+  margin-right: auto;
+  color: var(--text-normal);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.mind-trace-viewpoint-change-state {
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  font-weight: 650;
+}
+
+.mind-trace-viewpoint-change-experiment {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--size-2-2);
+  width: 100%;
+  margin-top: var(--size-2-2);
+}
+
+.mind-trace-viewpoint-change-experiment input {
+  flex: 1 1 240px;
+}
+
+.mind-trace-observation-feedback-choices {
+  display: flex;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--size-2-2);
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+
+.mind-trace-view :where(
+  .mind-trace-home-support-observation .mind-trace-observation-dashboard-actions button,
+  .mind-trace-preview-footer .mind-trace-actions button,
+  .mind-trace-saved-header-actions button) {
+  min-height: 32px;
+  padding: 7px 12px;
+  border-radius: var(--radius-s);
+  line-height: 1.25;
+}
+
+.mind-trace-view .mind-trace-home-secondary :is(
+  .mind-trace-observation-dashboard-actions
+) button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.mind-trace-view .mind-trace-home-secondary :is(
+  .mind-trace-observation-dashboard-actions
+) > button {
+  box-sizing: border-box;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 12px;
+  line-height: 1.2;
+}
+.mind-trace-view .mind-trace-home-secondary :is(
+  .mind-trace-events-card,
+  .mind-trace-observation-dashboard-card
+) {
+  background: transparent;
+  box-shadow: none;
+}
+
+.mind-trace-view .mind-trace-home-secondary .mind-trace-observation-dashboard-body {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  margin-top: 13px;
+}
+
+.mind-trace-view .mind-trace-home-secondary .mind-trace-observation-dashboard-meta {
+  flex-shrink: 0;
+  border-top-color: var(--background-modifier-border);
+}
+.mind-trace-view .mind-trace-home-secondary > :where(
+  .mind-trace-home-workspace-events,
+  .mind-trace-home-support-observation
+) > :where(
+  .mind-trace-events-card,
+  .mind-trace-observation-dashboard-card
+) {
+  border-top: 0;
+  box-shadow: none;
+}
+.mind-trace-view .mind-trace-home-support-observation .mind-trace-observation-dashboard-clues {
+  border-top: var(--border-width) solid var(--background-modifier-border);
+}
+.mind-trace-view .mind-trace-home-secondary .mind-trace-observation-dashboard-actions {
+  margin-top: var(--size-4-3);
+  flex-shrink: 0;
+  gap: var(--size-4-2);
+}
+.mind-trace-view .mind-trace-home-secondary :is(
+  .mind-trace-observation-dashboard-actions > button,
+  .mind-trace-events-footer .mind-trace-home-support-link
+) {
+  box-sizing: border-box;
+  display: inline-flex;
+  min-height: var(--size-4-8);
+  height: var(--size-4-8);
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--size-4-3);
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+}
+
+.mind-trace-view .mind-trace-home-secondary :is(
+  .mind-trace-observation-dashboard-actions > button:not(.mod-cta)
+) {
+  border: var(--border-width) solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  color: var(--text-normal);
+}
+
+.mind-trace-view .mind-trace-home-shell :where(
+  .mind-trace-home-date-value,
+  .mind-trace-home-state-source,
+  .mind-trace-event-meta,
+  .mind-trace-trend-mini-stat,
+  .mind-trace-trend-mini-delta,
+  .mind-trace-calendar-evidence-total,
+  .mind-trace-calendar-evidence-meta,
+  .mind-trace-trend-foot,
+  .mind-trace-observation-dashboard-meta
+) {
+  font-family: var(--font-monospace);
+  font-variant-numeric: tabular-nums;
+}
+.mind-trace-view .mind-trace-inquiry-field,
+.mind-trace-inquiry-dialog .mind-trace-inquiry-field:not([hidden]) {
+  display: grid;
+  gap: var(--size-4-2);
+  margin-block: var(--size-4-4);
+}
+.mind-trace-inquiry-dialog textarea {
+  width: 100%;
+  min-height: 5em;
+  resize: vertical;
+}
+.mind-trace-view .mind-trace-month-noticings p {
+  line-height: var(--line-height-normal);
+}
+
+/* Questions are edited in a native modal. An open report and the workspace share one chronology. */
+.mind-trace-inquiry-dialog {
+  display: grid;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-normal);
+}
+.mind-trace-inquiry-dialog :is(select, textarea) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  line-height: var(--line-height-normal);
+}
+.mind-trace-inquiry-dialog .mind-trace-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--size-4-2);
+  margin-block-start: var(--size-4-4);
+}
+.mind-trace-inquiry-dialog [role="alert"]:not(:empty) {
+  margin-block-start: var(--size-4-2);
+  color: var(--text-error);
+}
+.mind-trace-inquiry-dialog small,
+.mind-trace-inquiry-origin small {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
+}
+.mind-trace-inquiry-origin {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--size-4-2);
+  padding-block: var(--size-4-3);
+  border-block: var(--border-width) solid var(--background-modifier-border);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.mind-trace-inquiry-origin > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.mind-trace-inquiry-origin p {
+  margin: 0;
+  line-height: var(--line-height-normal);
+}
+.mind-trace-view .mind-trace-observation-page :is(button, summary, article):focus-visible,
+.mind-trace-inquiry-dialog :is(button, select, textarea):focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+@container mind-trace-mirror (width < 36rem) {
+  .mind-trace-view .mind-trace-observation-page :is(button, select, textarea) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .mind-trace-view .mind-trace-observation-page button {
+    block-size: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

@@ -1,0 +1,307 @@
+/* One period selector and a single line of actions on the reading page. */
+.mind-trace-view .mt-review-switches,
+.mind-trace-view .mt-period-actions,
+.mind-trace-view .mt-period-links,
+.mind-trace-view .mt-picker-head,
+.mind-trace-view .mt-picker-head > div,
+.mind-trace-view .mt-stats-head,
+.mind-trace-view .mt-stats-ranges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 18px;
+}
+.mind-trace-view .mt-review-switches {
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin-block-end: 8px;
+}
+.mind-trace-view .mind-trace-reports-page .mt-review-switches button.mt-rev-link {
+  justify-content: center;
+  min-width: 30px;
+  min-height: 32px;
+  color: var(--text-muted);
+}
+.mind-trace-view .mind-trace-reports-page .mt-review-switches button.mt-rev-link:is(:hover,[aria-expanded="true"]) {
+  color: var(--text-accent);
+}
+.mind-trace-view .mt-period-actions[hidden] { display: none; }
+.mind-trace-view .mt-period-actions {
+  justify-content: space-between;
+  margin-block-start: 12px;
+  min-height: 34px;
+  font: var(--font-ui-small)/1.6 var(--font-interface);
+  color: var(--mt-soft);
+  font-variant-numeric: tabular-nums;
+}
+.mind-trace-view .mt-period-actions > :empty { display: none; }
+.mind-trace-view .mt-period-links { flex-direction: row-reverse; }
+.mind-trace-view .mt-period-links button.mt-period-primary {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  padding: 5px 15px;
+  min-height: 34px;
+  width: auto;
+  height: auto;
+  font: var(--font-medium) var(--font-ui-small)/1.5 var(--font-interface);
+  border: 0;
+  border-radius: var(--button-radius, var(--radius-s));
+  box-shadow: none;
+}
+.mind-trace-view .mt-period-links button.mt-period-primary:hover { background: var(--interactive-accent-hover); }
+.mind-trace-view .mt-period-links button.mt-rev-link:is(:hover,:focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Local calendar. The dot marks a day with a journal, while the row selects a whole week. */
+.mind-trace-view .mt-rev-archive.has-period-picker:not([hidden]) {
+  grid-template-columns: minmax(0, 1.55fr) minmax(230px, 1fr);
+  gap: 18px clamp(24px, 5cqw, 60px);
+  padding-block: 18px 20px;
+  max-height: min(66vh, 460px);
+  overscroll-behavior: contain;
+  font: var(--font-ui-small)/1.6 var(--font-interface);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-normal);
+}
+.mind-trace-view .mt-picker-head {
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.mind-trace-view :is(.mt-picker-head,.mt-saved-issues) > strong {
+  font: var(--font-semibold) var(--font-ui-medium)/1.6 var(--font-interface);
+}
+.mind-trace-view .mt-picker-head > div { gap: 4px; }
+.mind-trace-view .mt-picker-head button.mt-rev-link {
+  min-width: 30px;
+  min-height: 30px;
+  justify-content: center;
+}
+.mind-trace-view .mt-picker-head button.mt-rev-link:disabled { color: var(--text-faint); }
+.mind-trace-view .mt-period-picker .mt-week-heading,
+.mind-trace-view .mt-period-picker button.mt-week-choice {
+  display: grid;
+  align-items: center;
+  grid-template-columns: repeat(7, minmax(0, 1fr)) minmax(5.4em, 1.55fr);
+  gap: 0;
+  padding: 0;
+  height: auto;
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  box-shadow: none;
+}
+.mind-trace-view .mt-period-picker .mt-week-heading {
+  min-height: 28px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+.mind-trace-view .mt-period-picker .mt-week-heading > span:last-child,
+.mind-trace-view .mt-period-picker .mt-week-choice > small { text-align: end; padding-inline-end: 6px; }
+.mind-trace-view .mt-period-picker button.mt-week-choice {
+  min-height: 42px;
+  border-radius: var(--radius-s);
+}
+.mind-trace-view .mt-week-choice > span {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+}
+.mind-trace-view .mt-week-choice > span::after {
+  content: "";
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+}
+.mind-trace-view .mt-week-choice > span.has-entry::after { background-color: var(--interactive-accent); }
+.mind-trace-view .mt-week-choice .is-outside { color: var(--text-muted); }
+.mind-trace-view .mt-week-choice [aria-current="date"] { color: var(--text-accent); font-weight: var(--font-bold); }
+.mind-trace-view .mt-period-picker :is(button.mt-week-choice,.mt-rev-link):disabled { opacity: .48; }
+.mind-trace-view .mt-period-picker button.mt-week-choice:not(:disabled):hover,
+.mind-trace-view .mt-month-picker button.mt-rev-link:not(:disabled):hover { background: var(--background-modifier-hover); }
+.mind-trace-view .mt-period-picker button.mt-week-choice[aria-pressed="true"],
+.mind-trace-view .mt-month-picker button.mt-rev-link[aria-pressed="true"] { background: var(--mt-wash); }
+.mind-trace-view .mt-period-picker button[aria-pressed="true"] > small { color: var(--text-accent); }
+.mind-trace-view .mt-rev-archive.has-period-picker small {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.mind-trace-view .mt-picker-note { display: block; margin-top: 10px; }
+.mind-trace-view .mt-month-picker {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.mind-trace-view .mt-month-picker button.mt-rev-link {
+  display: grid;
+  gap: 0;
+  min-height: 59px;
+  text-align: center;
+  align-content: center;
+  color: var(--text-normal);
+}
+.mind-trace-view .mt-saved-issues > strong { display: block; line-height: 30px; }
+.mind-trace-view .mt-saved-issues > div {
+  margin-block-start: 6px;
+  overflow-y: auto;
+  max-height: 240px;
+  padding-inline: 3px 8px;
+}
+.mind-trace-view .mt-saved-issues p { margin: 8px 0; color: var(--mt-soft); }
+.mind-trace-view .mt-saved-issues button.mt-rev-link {
+  width: 100%;
+  padding-block: 8px;
+  justify-content: space-between;
+  border-radius: 0;
+  color: var(--text-normal);
+}
+.mind-trace-view .mt-saved-issues button.mt-rev-link small { flex-shrink: 0; }
+.mind-trace-view .mt-saved-issues button.mt-rev-link + button.mt-rev-link { border-top: 1px solid var(--mt-rule); }
+.mind-trace-view .mt-saved-issues button.mt-rev-link:hover { color: var(--text-accent); }
+
+.mind-trace-view .mt-rev-chart .mt-rev-plot small {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.mind-trace-view .mt-rev-aside > .mt-rev-byline { gap: 2px 18px; }
+
+/* Monthly and annual comparisons share two explicitly dated columns. */
+.mind-trace-view :is(.mt-month-comparison,.mt-year-comparison) { margin-block: 0 6px; }
+.mind-trace-view :is(.mt-month-comparison,.mt-year-comparison) table {
+  width: 100%;
+  margin-block: 10px 4px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  background: transparent;
+  font: var(--font-ui-medium)/1.6 var(--font-interface);
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+}
+.mind-trace-view :is(.mt-month-comparison,.mt-year-comparison) table :is(th,td) {
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--mt-rule);
+  background: transparent;
+  font-weight: var(--font-normal);
+  text-align: end;
+}
+.mind-trace-view :is(.mt-month-comparison,.mt-year-comparison) th:first-child { text-align: start; width: 27%; }
+.mind-trace-view :is(.mt-month-comparison,.mt-year-comparison) table thead th,
+.mind-trace-view :is(.mt-month-comparison,.mt-year-comparison) > small { font: var(--font-ui-small)/1.6 var(--font-interface); color: var(--text-muted); }
+.mind-trace-view :is(.mt-month-comparison,.mt-year-comparison) td + td { color: var(--text-muted); }
+.mind-trace-view :is(.mt-month-comparison,.mt-year-comparison) td:first-of-type { position: relative; padding-inline-end: 1.5em; }
+.mind-trace-view :is(.mt-month-comparison,.mt-year-comparison) thead th:nth-child(2) { padding-inline-end: 1.5em; }
+.mind-trace-view :is(.mt-month-comparison,.mt-year-comparison) td span { color: var(--text-muted); position: absolute; inset-inline-end: 0; }
+.mind-trace-view .mt-month-comparison + .mt-rev-link { margin-block: 2px 26px; }
+.mind-trace-view .mt-viewpoint-pair { margin-block: 22px; }
+.mind-trace-view .mt-viewpoint-pair + .mt-viewpoint-pair { padding-top: 22px; border-top: 1px solid var(--mt-rule); }
+.mind-trace-view .mt-viewpoint-pair details > summary {
+  font: var(--font-ui-small)/1.8 var(--font-interface);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.mind-trace-view .mt-viewpoint-pair .mind-trace-observation-feedback-row { margin-block-start: 12px; }
+
+.mind-trace-view .mt-viewpoint-pair .mind-trace-observation-feedback-choices button {
+  padding: 3px 6px;
+  color: var(--text-accent);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  font: var(--font-ui-small)/1.65 var(--font-interface);
+}
+.mind-trace-view .mt-viewpoint-pair .mind-trace-observation-feedback-choices button:hover {
+  background: var(--mt-wash);
+}
+
+/* Statistics link to the same dates in journal search and in the timeline. */
+.mind-trace-view .mt-native-pane .mind-trace-trajectory-panel.is-stats:not([hidden]) {
+  display: block;
+  container: mt-stats / inline-size;
+}
+.mind-trace-view .mt-stats-head { justify-content: space-between; gap: 12px 24px; }
+.mind-trace-view .mt-stats-head h2 { margin: 0; font: var(--font-semibold) var(--mt-title)/1.5 var(--font-interface); }
+.mind-trace-view .mt-stats-head small,
+.mind-trace-view .mt-stats-grid small {
+  color: var(--text-muted);
+  font: var(--font-ui-small)/1.65 var(--font-interface);
+  font-variant-numeric: tabular-nums;
+}
+.mind-trace-view .mt-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 30px clamp(32px, 6cqw, 82px);
+  margin-top: 28px;
+}
+.mind-trace-view .mt-stats-grid h3 {
+  margin: 0 0 4px;
+  font: var(--font-semibold) var(--mt-reading)/1.65 var(--font-interface);
+}
+.mind-trace-view .mind-trace-trajectory-panel.is-stats button {
+  padding: 0;
+  min-width: 0;
+  min-height: 32px;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font: var(--font-ui-small)/1.65 var(--font-interface);
+  color: var(--text-muted);
+  box-shadow: none;
+}
+.mind-trace-view .mt-stats-grid section button:not(.mt-stats-more) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 16px;
+  gap: 12px;
+  width: 100%;
+  text-align: start;
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  min-height: 44px;
+  border-bottom: 1px solid var(--mt-rule);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.mind-trace-view .mt-stats-grid section button > span:last-child { color: var(--text-faint); display: flex; }
+.mind-trace-view .mt-stats-grid section button svg { width: 16px; height: 16px; }
+.mind-trace-view .mt-stats-ranges button[aria-pressed="true"],
+.mind-trace-view .mind-trace-trajectory-panel.is-stats button:hover,
+.mind-trace-view .mt-stats-grid section button.mt-stats-more { color: var(--text-accent); }
+.mind-trace-view .mt-stats-ranges button[aria-pressed="true"] { font-weight: var(--font-semibold); }
+.mind-trace-view .mind-trace-trajectory-panel.is-stats button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+@container mt-review (max-width: 675px) {
+  .mind-trace-view .mt-rev-archive.has-period-picker:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .mind-trace-view .mt-saved-issues > div { max-height: none; }
+  .mind-trace-view .mt-native-pane .mind-trace-reports-page .mt-reflect-bar { gap: 5px; }
+}
+@container mt-review (max-width: 420px) {
+  .mind-trace-view .mt-review-switches { gap: 1px; }
+  .mind-trace-view .mt-native-pane .mind-trace-reports-page .mt-reflect-bar .mt-reflect-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 12px;
+  }
+  .mind-trace-view :is(.mt-month-comparison,.mt-year-comparison) table thead th { font-size: var(--font-ui-smaller); }
+  .mind-trace-view :is(.mt-month-comparison,.mt-year-comparison) thead th:nth-child(2) { padding-inline-end: 0; }
+  .mind-trace-view .mt-month-picker { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mind-trace-view .mt-period-actions { gap: 6px; }
+}
+@container mt-stats (max-width: 645px) {
+  .mind-trace-view .mt-stats-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .mind-trace-view .mt-stats-ranges { gap: 2px 14px; }
+}

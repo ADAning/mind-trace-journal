@@ -1,10 +1,9 @@
 // src/defaults.ts
-import { normalizeObservationAnalysis } from "./conversation";
-import { localDateString } from "./date-utils";
-import { PASSWORD_KDF_ITERATIONS } from "./privacy";
-import { normalizeReportFolderValue } from "./weekly-report";
+import { localDateString, localTimeString } from "./date-utils";
+import { DEFAULT_PATH_SETTINGS, normalizePathSettings } from "./paths";
+import { autoLockMinutes, DEFAULT_AUTO_LOCK_MINUTES, PASSWORD_KDF_ITERATIONS } from "./privacy";
 
-export { CORE_QUESTIONS, DEFAULT_SETTINGS, configuredAdaptiveQuestionLimit, configuredCoreQuestions, createDraft, draftAdaptiveQuestionLimit, draftCoreQuestions, emptySelfObservation, normalizePluginSettings, normalizeSelfObservation };
+export { configuredCoreQuestionSkippable, CORE_QUESTIONS, DEFAULT_SETTINGS, configuredAdaptiveQuestionLimit, configuredCoreQuestions, createDraft, draftAdaptiveQuestionLimit, draftCoreQuestions, emptySelfObservation, normalizePluginSettings };
 var CORE_QUESTIONS = [
   "把今天从早到晚扫一遍，你记得哪些片段？",
   "这些片段里，什么让你有感觉？为什么？",
@@ -19,18 +18,21 @@ var DEFAULT_SETTINGS = {
       model: "gpt-5-mini",
       credentialSource: "secret-storage",
       secretId: "",
+      baseUrl: "https://api.openai.com/v1",
       thinkingMode: "auto"
     },
     anthropic: {
       model: "claude-sonnet-4-5",
       credentialSource: "secret-storage",
       secretId: "",
+      baseUrl: "https://api.anthropic.com/v1",
       thinkingMode: "auto"
     },
     gemini: {
       model: "gemini-3.1-flash",
       credentialSource: "secret-storage",
       secretId: "",
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta",
       thinkingMode: "auto"
     },
     kimi: {
@@ -63,22 +65,34 @@ var DEFAULT_SETTINGS = {
     }
   },
   coreQuestions: [...CORE_QUESTIONS],
+  coreQuestionSkippable: [false, true, true],
   adaptiveQuestionLimit: DEFAULT_ADAPTIVE_QUESTION_LIMIT,
-  journalFolder: "Mind Trace",
+  ...DEFAULT_PATH_SETTINGS,
+  journalRuledLines: true,
+  journalFirstLineIndent: true,
+  aiTasksInBackground: false,
+  autoLockMinutes: DEFAULT_AUTO_LOCK_MINUTES,
   historyDays: 7,
   reflectionTone: "gentle",
   customInstructions: "",
   dashboardRange: 30,
-  weeklyReportFolder: "",
   weeklyReportAutoGenerate: true,
   weeklyReportMinimumDays: 5,
+  weeklyReportExperience: {
+    maxThemeChapters: 4,
+    readingDensity: "balanced",
+    topicAnalysisDepth: "concise",
+    callbackRange: "adaptive",
+    guidanceMode: "none",
+    showAppendix: true
+  },
   weeklyEventLimit: 50,
   weeklyGraphEventLimit: 20,
-  monthlyReportFolder: "",
   monthlyReportAutoGenerate: true,
   monthlyReportMinimumWeeks: 4,
   monthlyGraphEventLimit: 100,
-  observationFolder: "",
+  continuityDormantDays: 21,
+  callbackHistoryCap: 500,
   security: {
     version: 1,
     salt: "",
@@ -105,35 +119,50 @@ function normalizePluginSettings(value) {
       thinkingMode: ["auto", "on", "off"].includes(candidate.thinkingMode) ? candidate.thinkingMode : defaults.thinkingMode
     };
   }
-  const questions = Array.isArray(source.coreQuestions) ? source.coreQuestions.filter((question) => typeof question === "string").map((question) => question.trim()).filter((question) => question.length > 0).slice(0, 8) : [];
+  const questionEntries = Array.isArray(source.coreQuestions) ? source.coreQuestions.map((question, index) => ({ question, index })).filter(({ question }) => typeof question === "string" && question.trim().length > 0).slice(0, 8) : [];
+  const questions = questionEntries.map(({ question }) => question.trim());
+  const skipFlags = configuredCoreQuestionSkippable(source);
   const activeProvider = providerKinds.includes(source.activeProvider) ? source.activeProvider : DEFAULT_SETTINGS.activeProvider;
   const rawHistoryDays = Number(source.historyDays);
   const historyDays = Number.isFinite(rawHistoryDays) ? Math.min(30, Math.max(0, Math.round(rawHistoryDays))) : DEFAULT_SETTINGS.historyDays;
   const dashboardRange = [7, 30, 90].includes(Number(source.dashboardRange)) ? Number(source.dashboardRange) : DEFAULT_SETTINGS.dashboardRange;
+  const weeklyExperienceSource = typeof source.weeklyReportExperience === "object" && source.weeklyReportExperience !== null && !Array.isArray(source.weeklyReportExperience) ? source.weeklyReportExperience : {};
   const securitySource = typeof source.security === "object" && source.security !== null && !Array.isArray(source.security) ? source.security : {};
   const iterations = Number.isInteger(securitySource.iterations) && securitySource.iterations >= 1e5 && securitySource.iterations <= 2e6 ? securitySource.iterations : PASSWORD_KDF_ITERATIONS;
-  const journalFolder = normalizeReportFolderValue(typeof source.journalFolder === "string" ? source.journalFolder : DEFAULT_SETTINGS.journalFolder);
+  const pathSettings = normalizePathSettings(source);
   return {
     activeProvider,
     credentialInitialized: source.credentialInitialized === true,
     providers,
     coreQuestions: questions.length > 0 ? questions : [...CORE_QUESTIONS],
+    coreQuestionSkippable: questions.length > 0 ? questionEntries.map(({ index }) => skipFlags[index]) : [false, true, true],
     adaptiveQuestionLimit: configuredAdaptiveQuestionLimit(source),
-    journalFolder,
+    ...pathSettings,
+    journalRuledLines: source.journalRuledLines !== false,
+    journalFirstLineIndent: source.journalFirstLineIndent !== false,
+    aiTasksInBackground: source.aiTasksInBackground === true,
+    autoLockMinutes: autoLockMinutes(source.autoLockMinutes),
     historyDays,
     reflectionTone: ["gentle", "direct", "companion"].includes(source.reflectionTone) ? source.reflectionTone : DEFAULT_SETTINGS.reflectionTone,
     customInstructions: typeof source.customInstructions === "string" ? source.customInstructions.trim() : "",
     dashboardRange,
-    weeklyReportFolder: normalizeReportFolderValue(source.weeklyReportFolder),
     weeklyReportAutoGenerate: source.weeklyReportAutoGenerate !== false,
     weeklyReportMinimumDays: Math.min(7, Math.max(4, Math.round(Number(source.weeklyReportMinimumDays) || DEFAULT_SETTINGS.weeklyReportMinimumDays))),
+    weeklyReportExperience: {
+      maxThemeChapters: [2, 3, 4].includes(Number(weeklyExperienceSource.maxThemeChapters)) ? Number(weeklyExperienceSource.maxThemeChapters) : DEFAULT_SETTINGS.weeklyReportExperience.maxThemeChapters,
+      readingDensity: ["compact", "balanced", "rich"].includes(weeklyExperienceSource.readingDensity) ? weeklyExperienceSource.readingDensity : DEFAULT_SETTINGS.weeklyReportExperience.readingDensity,
+      topicAnalysisDepth: ["off", "concise", "deep"].includes(weeklyExperienceSource.topicAnalysisDepth) ? weeklyExperienceSource.topicAnalysisDepth : DEFAULT_SETTINGS.weeklyReportExperience.topicAnalysisDepth,
+      callbackRange: ["previous-week", "four-weeks", "adaptive"].includes(weeklyExperienceSource.callbackRange) ? weeklyExperienceSource.callbackRange : DEFAULT_SETTINGS.weeklyReportExperience.callbackRange,
+      guidanceMode: ["none", "experiment", "suggestions", "question"].includes(weeklyExperienceSource.guidanceMode) ? weeklyExperienceSource.guidanceMode : DEFAULT_SETTINGS.weeklyReportExperience.guidanceMode,
+      showAppendix: weeklyExperienceSource.showAppendix !== false
+    },
     weeklyEventLimit: Math.min(100, Math.max(10, Math.round((Number(source.weeklyEventLimit) || 50) / 5) * 5)),
     weeklyGraphEventLimit: Math.min(50, Math.max(5, Math.min(Number(source.weeklyEventLimit) || 50, Math.round(Number(source.weeklyGraphEventLimit) || 20)))),
-    monthlyReportFolder: normalizeReportFolderValue(source.monthlyReportFolder),
     monthlyReportAutoGenerate: source.monthlyReportAutoGenerate !== false,
     monthlyReportMinimumWeeks: Math.min(5, Math.max(1, Math.round(Number(source.monthlyReportMinimumWeeks) || DEFAULT_SETTINGS.monthlyReportMinimumWeeks))),
     monthlyGraphEventLimit: Math.min(200, Math.max(50, Math.round((Number(source.monthlyGraphEventLimit) || 100) / 10) * 10)),
-    observationFolder: normalizeReportFolderValue(source.observationFolder),
+    continuityDormantDays: Math.min(90, Math.max(7, Math.round(Number(source.continuityDormantDays) || DEFAULT_SETTINGS.continuityDormantDays))),
+    callbackHistoryCap: Math.min(2000, Math.max(50, Math.round(Number(source.callbackHistoryCap) || DEFAULT_SETTINGS.callbackHistoryCap))),
     security: {
       version: 1,
       salt: typeof securitySource.salt === "string" ? securitySource.salt : "",
@@ -145,7 +174,7 @@ function normalizePluginSettings(value) {
 }
 function emptySelfObservation() {
   return {
-    version: 1,
+    version: 3,
     generatedAt: "",
     sources: [],
     maturity: null,
@@ -153,82 +182,18 @@ function emptySelfObservation() {
     feedback: {}
   };
 }
-function normalizeSelfObservation(value) {
-  const empty = emptySelfObservation();
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return empty;
-  }
-  const generatedAt = typeof value.generatedAt === "string" && !Number.isNaN(new Date(value.generatedAt).getTime()) ? value.generatedAt : "";
-  const sources = Array.isArray(value.sources) ? value.sources.map((source) => {
-    if (typeof source !== "object" || source === null || Array.isArray(source)) {
-      return null;
-    }
-    const type = source.type === "monthly" ? "monthly" : source.type === "weekly" ? "weekly" : "";
-    const periodStart = typeof source.periodStart === "string" ? source.periodStart : "";
-    const periodEnd = typeof source.periodEnd === "string" ? source.periodEnd : "";
-    const filePath = typeof source.filePath === "string" ? source.filePath : "";
-    if (type.length === 0 || periodStart.length === 0 || periodEnd.length === 0 || filePath.length === 0) {
-      return null;
-    }
-    return {
-      type,
-      periodStart,
-      periodEnd,
-      filePath,
-      generatedAt: typeof source.generatedAt === "string" ? source.generatedAt : "",
-      periodStatus: source.periodStatus === "partial" ? "partial" : "complete"
-    };
-  }).filter((source) => source !== null).slice(0, 11) : [];
-  const analysis = normalizeObservationAnalysis(value.analysis);
-  if (analysis !== null && [...analysis.changes, ...analysis.perspectives, ...analysis.hypotheses, ...analysis.roles].some((item) => item.evidenceDates.length === 0)) {
-    return empty;
-  }
-  const feedback = {};
-  if (typeof value.feedback === "object" && value.feedback !== null && !Array.isArray(value.feedback)) {
-    for (const [key, item] of Object.entries(value.feedback).slice(0, 120)) {
-      if (typeof item !== "object" || item === null || Array.isArray(item)) {
-        continue;
-      }
-      const feedbackItem = item as Record<string, unknown>;
-      if (!["confirmed", "partial", "rejected", "uncertain", "pending"].includes(feedbackItem.status as string)) {
-        continue;
-      }
-      const status = feedbackItem.status;
-      feedback[key] = {
-        status,
-        correction: typeof feedbackItem.correction === "string" ? feedbackItem.correction.slice(0, 800) : "",
-        updatedAt: typeof feedbackItem.updatedAt === "string" ? feedbackItem.updatedAt : ""
-      };
-    }
-  }
-  return {
-    version: 1,
-    generatedAt,
-    sources,
-    maturity: value.maturity && typeof value.maturity === "object" && ["initial", "cross_period", "continuous"].includes(value.maturity.stage) ? {
-      stage: value.maturity.stage,
-      eligibleReportCount: Number(value.maturity.eligibleReportCount) || 0,
-      independentPeriodCount: Number(value.maturity.independentPeriodCount) || 0,
-      uniqueEvidenceDateCount: Number(value.maturity.uniqueEvidenceDateCount) || 0,
-      allUniqueEvidenceDateCount: Number(value.maturity.allUniqueEvidenceDateCount ?? value.maturity.uniqueEvidenceDateCount) || 0,
-      evidenceSpanDays: Number(value.maturity.evidenceSpanDays) || 0,
-      remaining: {
-        crossPeriodPeriods: Number(value.maturity.remaining?.crossPeriodPeriods) || 0,
-        crossPeriodEvidenceDates: Number(value.maturity.remaining?.crossPeriodEvidenceDates) || 0,
-        continuousPeriods: Number(value.maturity.remaining?.continuousPeriods) || 0,
-        continuousEvidenceDates: Number(value.maturity.remaining?.continuousEvidenceDates) || 0,
-        continuousSpanDays: Number(value.maturity.remaining?.continuousSpanDays) || 0
-      }
-    } : null,
-    analysis,
-    feedback
-  };
-}
+
 function configuredCoreQuestions(settings) {
   if (!Array.isArray(settings.coreQuestions) || settings.coreQuestions.length === 0) {
     return [...CORE_QUESTIONS];
   }
   return [...settings.coreQuestions];
+}
+function configuredCoreQuestionSkippable(settings) {
+  return configuredCoreQuestions(settings).map((question, index) => {
+    const flag = settings.coreQuestionSkippable?.[index];
+    return typeof flag === "boolean" ? flag : CORE_QUESTIONS.slice(1).includes(question);
+  });
 }
 function configuredAdaptiveQuestionLimit(settings) {
   const limit = settings.adaptiveQuestionLimit;
@@ -257,13 +222,15 @@ function createDraft(settings) {
   return {
     createdAt: createdAt.toISOString(),
     entryDate: localDateString(createdAt),
+    entryTime: localTimeString(createdAt),
     step: 0,
     coreQuestions,
+    coreQuestionSkippable: configuredCoreQuestionSkippable(settings ?? {}),
     adaptiveQuestionLimit,
     ratings: {
-      mood: 3,
-      energy: 3,
-      stress: 3
+      mood: null,
+      energy: null,
+      stress: null
     },
     answers: [],
     pendingQuestion: null,

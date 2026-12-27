@@ -1,0 +1,284 @@
+/* Journal proof, editing, and contextual follow-up details. */
+
+.mind-trace-view .mind-trace-saved-render .mind-trace-journal-shell {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mind-trace-view :where(
+  .mind-trace-saved-render,
+  .mind-trace-saved-journal,
+  .mind-trace-saved-shell,
+  .mind-trace-saved-weekly-report,
+  .mind-trace-saved-monthly-report,
+  .mind-trace-saved-render .mind-trace-journal-shell
+) {
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-preview .mind-trace-rating-self {
+  border-inline-start: 0;
+}
+.mind-trace-view .mind-trace-journal-shell.is-preview > .mind-trace-diary-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-preview .mind-trace-diary-heading {
+  width: min(100%, 76ch);
+  max-width: 76ch;
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-preview .mind-trace-diary-editor {
+  min-height: 0;
+}
+
+.mind-trace-view .mind-trace-journal-shell {
+  width: min(100%, var(--mind-trace-content-width));
+  margin: 0 auto;
+  padding: var(--size-4-8) var(--mind-trace-content-padding) var(--size-4-16);
+  box-sizing: border-box;
+  max-width: var(--mind-trace-content-width);
+  background: transparent;
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-field-error {
+  box-sizing: border-box;
+  display: block;
+  margin: var(--size-4-2) var(--size-4-6) 0;
+  padding: var(--size-4-2) var(--size-4-3);
+  border: var(--border-width) solid var(--text-error);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  color: var(--text-error);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-context button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--background-primary);
+  color: var(--text-accent);
+  -webkit-text-fill-color: var(--text-accent);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
+  box-shadow: none;
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-context button:is(:hover, :focus-visible) {
+  color: var(--text-accent-hover);
+  -webkit-text-fill-color: var(--text-accent-hover);
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: var(--size-4-4);
+  height: var(--size-4-4);
+  color: var(--interactive-accent);
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-icon svg {
+  width: var(--size-4-4);
+  height: var(--size-4-4);
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-context {
+  box-sizing: border-box;
+  margin: var(--size-4-3) var(--size-4-6) 0;
+  padding: var(--size-4-3) 0;
+  border-top: var(--border-width) solid var(--background-modifier-border);
+  border-bottom: var(--border-width) solid var(--background-modifier-border);
+  background: var(--background-primary);
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
+  width: 100%;
+  margin-inline: 0;
+  padding-inline: var(--size-4-6);
+  position: relative;
+  z-index: 1;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-prefix {
+  color: var(--text-muted);
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  color: var(--text-accent);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
+  text-decoration: underline;
+  text-decoration-color: var(--text-accent);
+  text-underline-offset: var(--size-4-1);
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-link:is(:hover, :focus-visible) {
+  color: var(--text-accent-hover);
+  text-decoration-color: var(--text-accent-hover);
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-link:focus-visible {
+  outline: var(--border-width) solid var(--background-modifier-border-focus);
+  outline-offset: var(--size-4-1);
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-popover {
+  position: absolute;
+  inset-inline-start: 0;
+  top: calc(100% + var(--size-4-2));
+  display: grid;
+  width: 100%;
+  box-sizing: border-box;
+  gap: var(--size-4-2);
+  padding: var(--size-4-3);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(calc(var(--size-4-1) * -1));
+  transition: opacity 120ms ease, transform 120ms ease, visibility 120ms ease;
+  visibility: hidden;
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-context:hover .mind-trace-callback-popover,
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-context:focus-within .mind-trace-callback-popover {
+  opacity: 1;
+  transform: translateY(0);
+  visibility: visible;
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-popover-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-3);
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-popover-kind {
+  color: var(--text-accent);
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-popover-title {
+  color: var(--text-normal);
+  font-family: var(--font-text);
+  font-size: var(--font-ui-medium);
+  font-weight: 650;
+  line-height: var(--line-height-tight);
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-popover-status {
+  color: var(--text-accent);
+  margin: 0;
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-popover-summary {
+  margin: 0;
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
+  color: var(--text-muted);
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-popover-elements {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-popover-element {
+  padding: var(--size-4-2) var(--size-4-3);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: var(--line-height-normal);
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--size-4-1);
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-popover-element strong {
+  color: var(--text-normal);
+  font-weight: 650;
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-popover-relations {
+  padding: var(--size-4-2) var(--size-4-3);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: var(--line-height-normal);
+  display: grid;
+  gap: var(--size-4-1);
+  margin: 0;
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-popover-relations span {
+  color: var(--text-muted);
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-popover .mind-trace-event-traces {
+  gap: var(--size-4-2);
+  margin: 0;
+  padding-inline-start: var(--size-4-3);
+  border-inline-start: var(--border-width) solid var(--background-modifier-border);
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-popover .mind-trace-event-trace-heading {
+  gap: var(--size-4-1) var(--size-4-2);
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-popover .mind-trace-event-trace-heading > :first-child {
+  color: var(--text-accent);
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-popover .mind-trace-event-trace > p {
+  margin: var(--size-4-1) 0 0;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
+}
+
+.mind-trace-view .mind-trace-journal-shell.is-question .mind-trace-callback-popover .mind-trace-event-trace > small {
+  display: block;
+  margin-top: var(--size-4-1);
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  line-height: var(--line-height-normal);
+}
