@@ -1,5 +1,5 @@
 // Raw Evidence Index / Viewpoint Signal / Preference(Phase 3)
-// 全部派生自 historySnapshot,只存在内存,不持久化正文;偏好经用户确认后写入 data.json。
+// 正文索引只保留在内存中。用户确认的偏好单独保存在设备数据中。
 import { addLocalDays, localDateString, parseLocalDate } from "./date-utils";
 
 var VIEWPOINT_TRACE_KINDS = ["thought", "judgment", "intention", "goal"];

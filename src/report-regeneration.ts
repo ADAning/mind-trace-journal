@@ -75,7 +75,7 @@ export async function prepareReportRegeneration(host: any, path: string, signal:
   if (monthly) {
     source.memoryContext = await host.reportCoordinator.buildReportMemory(source, true);
     if (source.sharedMemory) {
-      source.sharedMemory = { ...source.sharedMemory, items: source.sharedMemory.items.filter(item => item.documentPath !== path) };
+      source.sharedMemory.items = source.sharedMemory.items.filter(item => item.documentPath !== path);
       source.memoryContext = memoryContext(source.sharedMemory);
     }
     source.narrativeMemoryContext = "";

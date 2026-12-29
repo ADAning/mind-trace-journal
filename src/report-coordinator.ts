@@ -2,6 +2,7 @@ import { unchangedPreview } from "./report-format";
 import { attachMonthHistory, attachWeekHistory } from "./month-source";
 import { knownBy } from "./report-state";
 import { memoryContext } from "./shared-memory";
+import { periodQuery } from "./memory-queries";
 import { TFile } from "obsidian";
 import { completedPeriod, periodWeekStart } from "./date-utils";
 import { generateEventBackfill, generateMonthlyReport, generateWeeklyReport } from "./generation";
@@ -117,10 +118,8 @@ export class ReportCoordinator {
     source.reconstructionHints = [];
     const lines = [];
     if (typeof this.host.querySharedMemory === "function") {
-      source.sharedMemory = await this.host.querySharedMemory({ purpose: monthly ? "monthly" : "weekly",
-        subjects: [...new Set<string>((source.events?.records ?? []).flatMap(record => [record.title, ...(record.elements ?? []).map(entity => entity.name)]).filter(Boolean))].slice(0, 12),
-        text: (source.events?.records ?? []).map(record => `${record.title} ${(record.elements ?? []).map(entity => entity.name).join(" ")}`).join("\n").slice(0, 12000),
-        asOf: source.period.end, currentPeriodStart: source.period.start, recentDays: monthly ? 31 : 7, historyDays: monthly ? 365 : this.host.settings.weeklyReportExperience?.callbackRange === "previous-week" ? 14 : this.host.settings.weeklyReportExperience?.callbackRange === "four-weeks" ? 35 : 365, limit: 24 });
+      source.sharedMemory = await this.host.querySharedMemory(periodQuery(monthly ? "monthly" : "weekly",
+        source.period.start, source.period.end, source.events?.records ?? [], this.host.settings.weeklyReportExperience?.callbackRange));
       lines.push(memoryContext(source.sharedMemory), "共享记忆中的用户修正、结束、搁置和否定优先于旧报告的描述。旧报告中的计划只是当时的快照，必须核对当前状态。");
     }
     if (monthly && this.host.reportReconstructionHints) source.reconstructionHints = await this.host.reportReconstructionHints(source);
@@ -233,7 +232,7 @@ export class ReportCoordinator {
   async prepareWeeklySource(source, excludePath = "") {
     source.memoryContext = await this.buildReportMemory(source, false);
     if (excludePath && source.sharedMemory) {
-      source.sharedMemory = { ...source.sharedMemory, items: source.sharedMemory.items.filter(item => item.documentPath !== excludePath) };
+      source.sharedMemory.items = source.sharedMemory.items.filter(item => item.documentPath !== excludePath);
       source.memoryContext = memoryContext(source.sharedMemory);
     }
     if (source.sharedMemory) {

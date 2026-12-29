@@ -19,6 +19,7 @@ view.leaf = { view };
 view.render = () => {};
 view.recallJournalMemory = async () => null;
 view.plugin = {
+  draft, isPrivacyUnlocked: () => true,
   setDraft: async () => { saved++; },
   createProvider: () => ({ generate: async () => {
     assert.equal(saved, 2, "persist both skips before asking for a follow-up");

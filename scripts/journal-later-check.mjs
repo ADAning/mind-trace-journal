@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { indexOriginalJournals, loadWeeklyTestModule, TestFile } from "./weekly-test-runtime.mjs";
 
-const [{ journalLater }, { verifyLater }, { readingSnapshot }, { feedbackRule, readingGroupId }, { periodLife }] =
+const [{ journalLater }, { verifyLater }, { readingSnapshot, writingMemoryScope }, { feedbackRule, readingGroupId }, { periodLife }] =
   await Promise.all(["journal-later", "journal-later-ui", "local-diary", "reading-feedback", "period-life"]
     .map(name => loadWeeklyTestModule("src/" + name + ".ts")));
 
@@ -161,6 +161,7 @@ const manual = linked([one, two], { followups: [link] });
 assert.equal(manual[0].points[0].ref.text, b.answerTexts[0]);
 assert.equal(manual[0].points[0].stage, "已关联");
 assert.equal(linked([one, two], { threads: [thread] })[0].title, thread.title);
+assert.equal(linked([one, two], { threads: [thread], followups: [link] })[0].title, thread.title);
 assert.equal(linked([one, two], { threads: [thread] }, [a,b], { readingFeedback: [pause({ date: b.date, eventId: two.id })] }).length, 0);
 assert.equal(linked([one, two], { followups: [{ ...link, status: "paused" }], threads: [thread] }).length, 0);
 assert.equal(linked([one, two], { followups: [{ ...link, date: "2027-01-01" }] }).length, 0);
@@ -171,6 +172,54 @@ assert.equal(linked([one, two, two], { threads: [thread] }).length, 0);
 assert.equal(linked([one, { ...two, traces: [], summary: "出现了很好的结果。" }], { threads: [thread] }).length, 0);
 assert.equal(linked([one, two], { threads: [thread] }, [a, { ...b, answerTexts: [...b.answerTexts, ...b.answerTexts] }]).length, 0);
 assert.equal(linked([one, two], { threads: [thread] }, [a, { ...b, transcriptError: true }]).length, 0);
+
+// The same two records are read backwards by journal writing and forwards
+// by Later. Only a dated confirmation or a manual thread permits an
+// otherwise anonymous outcome; a person or project is merely a cue.
+const personal = [one, two].map(row => ({ ...row, elements: [{ kind: "person", name: "阿禾" }] }));
+const campaign = [one, two].map(row => ({ ...row, elements: [{ kind: "project", name: "春季画展" }] }));
+assert.equal(linked(personal, {}).length, 0);
+assert.equal(linked(campaign, {}).length, 0);
+assert.equal(linked(campaign, { followups: [{ ...link, date: a.date }] }).length, 0, "a confirmation cannot precede its outcome");
+const eventRefs = [one, two].map(row => ({ eventId: row.id, date: row.date }));
+const split = feedbackRule("apart", eventRefs);
+assert.equal(linked(campaign, { threads: [thread], followups: [link] }, [a,b], { readingFeedback: [split] }).length, 0);
+const indexed = { entries: [a,b], eventRecords: [one,two] };
+const through = (asOf, plugin = {}, memories = [], observations = [], privacyThrough = asOf) =>
+  readingSnapshot(indexed, plugin, memories, observations, new Set(), asOf, privacyThrough);
+assert.deepEqual(Array.from(through(a.date).entries, e => e.date), [a.date]);
+assert.deepEqual(Array.from(through(a.date).eventRecords, e => e.id), [one.id]);
+assert.equal(through("2026-02-30").entries.length, 0);
+const undated = { filePath: b.filePath, answerTexts: b.answerTexts };
+const fallback = (records, rules = []) => readingSnapshot({ entries: [undated], eventRecords: records },
+  { readingFeedback: rules }, [], [], new Set(), b.date);
+assert.equal(fallback([two]).entries[0].date, b.date);
+assert.ok(!JSON.stringify(fallback([two]).entries).includes(b.answerTexts[0]));
+assert.equal(fallback([two], [pause(manual[0].points[0].ref)]).entries.length, 0);
+assert.equal(fallback([two, { ...two, id: "conflict", date: a.date }]).entries.length, 0);
+assert.equal(undated.date, undefined);
+const rejected = { callbackHistory: [{ id: "event:" + one.id, feedback: "rejected", date: b.date }] };
+assert.equal(through(a.date, rejected).entries.length, 1);
+assert.equal(through(a.date, rejected, [], [], b.date).entries.length, 0, "today's privacy choices still apply to older reading");
+assert.equal(through(a.date, {}, [], [{ generatedAt: b.date, inquiry: { id: "later", status: "closed" },
+  evidence: [{ eventId: one.id }] }]).entries.length, 1, "a later decision cannot rewrite an earlier snapshot");
+const correction = { memoryId: "event:" + one.id, effectiveDate: a.date, at: b.date, status: "confirmed",
+  text: "后来更正", original: { text: a.answerTexts[0] } };
+const edits = { sharedMemory: { revisions: [correction] } };
+assert.equal(through(a.date, edits).entries.length, 1);
+assert.equal(through(b.date, edits).entries.length, 1);
+edits.sharedMemory.revisions.push({ ...correction, text: correction.original.text });
+const restored = { id: correction.memoryId, status: "active", revision: "undo", text: correction.original.text, retrievalText: correction.original.text };
+assert.equal(through(b.date, edits, [restored]).entries.length, 2, "undo restores direct and projected reading");
+assert.equal(through(b.date, edits, [{ ...restored, status: "needs-review" }]).entries.length, 1, "a stale source still requires review");
+const quiet = writingMemoryScope(indexed, [], [pause(manual[0].points[0].ref)], b.date);
+assert.deepEqual(Array.from(quiet.blockedEvidenceIds), ["evidence:event:" + two.id], "a quote pause also covers the event in report handoffs");
+const replacedSource = { id: "event:" + one.id, revision: "amended", sources: [{ id: "event:" + two.id }], counterSources: [] };
+assert.equal(writingMemoryScope(indexed, [replacedSource], [split], b.date).items.length, 0,
+  "changing the support list cannot reunite separated sources");
+assert.equal(writingMemoryScope(indexed, [], [split], b.date).blockedEvidenceIds.length, 0);
+assert.equal(writingMemoryScope(indexed, [], [pause(eventRefs[1])], a.date).blockedEvidenceIds.length, 0);
+assert.equal(indexed.entries.length, 2);
 
 const anchor = make("2026-02-01", first);
 const target = make("2026-02-02", done);

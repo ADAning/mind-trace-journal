@@ -6,6 +6,7 @@ import { errorMessage, showMindTraceFieldError } from "./journal-view";
 import { AUTO_LOCK_MINUTES, autoLockLabel, autoLockMinutes } from "./privacy";
 import { moveFolderContents } from "./path-migration";
 import { pendingDrafts } from "./dated-drafts";
+import { openDeviceSync } from "./device-sync-ui";
 import { DEFAULT_PATH_SETTINGS, normalizeChildFolderValue, normalizeVaultFolderValue, resolveJournalFolder, resolveMindTraceRoot, resolveObservationFolder, resolveReportRootFolder, validatePathSettings } from "./paths";
 import { attachLlmActivityStatus, captureMindTraceContext, isBaseUrlProvider, openMindTraceOperation, restoreMindTraceContext } from "./providers";
 import { mindTraceWindow, showMindTraceNotice } from "./runtime-preamble";
@@ -461,7 +462,7 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
     }
     const privacySection = this.createSection(
       "隐私与草稿",
-      "心迹密码可选：设置后保护插件界面，不会加密 Vault 中的 Markdown 原文；未完成问答保存在插件 data.json 中。"
+      "心迹密码只保护插件界面。日记原文和同步目录里的草稿仍以明文保存。"
     );
     new obsidian.Setting(privacySection).setName("心迹密码").setDesc(
       this.plugin.isPasswordConfigured() ? this.plugin.isPrivacyUnlocked() ? "已设置 · 当前已解锁" : "已设置 · 当前已锁定" : "可选：未设置时可直接进入，首次进入时也可以选择暂不设置"
@@ -494,6 +495,10 @@ var MindTraceSettingTab = class extends obsidian.PluginSettingTab {
         }
       });
     });
+    new obsidian.Setting(privacySection).setName("多设备同步").setDesc(this.plugin.isPrivacyUnlocked() ?
+      "换设备时可检查更新，比较同一天的不同草稿。" : "解锁心迹后可检查更新和比较草稿。")
+      .addButton(button => button.setButtonText("查看同步").setDisabled(!this.plugin.isPrivacyUnlocked())
+        .onClick(() => openDeviceSync(this.plugin)));
     const drafts = pendingDrafts(this.plugin);
     if (!drafts.length || !this.plugin.isPrivacyUnlocked()) {
       new obsidian.Setting(privacySection).setName("未完成草稿").setDesc(this.plugin.isPrivacyUnlocked() ? "当前没有未完成草稿" : "解锁心迹后可按日期管理草稿");

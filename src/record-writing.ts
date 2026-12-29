@@ -6,6 +6,7 @@ const states = [
 ] as const;
 type Metric = typeof states[number][0];
 export type WritingPreferences = { focus: boolean; outline: boolean };
+export type FollowUpPause = { startedAt: number; skipped: boolean; skip: () => void };
 
 const words = {
   mood: ["低落", "偏低", "平稳", "不错", "明亮"],
@@ -273,9 +274,8 @@ export function mountWritingTools(scope: Component, root: HTMLElement, prefs: Wr
   applyMode();
 }
 
-/** Keep the live page, including its scroll position, reference and outline.
- * Only the controls for moving between questions give way to the boat. */
-export function renderFollowUpPause(scope: Component, root: HTMLElement, started: number) {
+/** Keep the submitted answer and let the writer finish without waiting for the next question. */
+export function renderFollowUpPause(scope: Component, root: HTMLElement, wait: FollowUpPause) {
   const actions = root.querySelector<HTMLElement>(".mt-record-actions");
   if (!actions) return;
   const win = root.ownerDocument.defaultView;
@@ -293,8 +293,24 @@ export function renderFollowUpPause(scope: Component, root: HTMLElement, started
   actions.empty();
   const pause = actions.createDiv({ cls: "mt-writing-wait", attr: { role: "status", "aria-live": "polite" } });
   waitingBoat(pause);
-  pause.createSpan({ text: "正在准备追问" });
+  const status = pause.createSpan({ text: "正在准备追问" });
   const time = pause.createSpan({ cls: "mt-wait-elapsed", attr: { "aria-hidden": "true" } });
+  const finish = actions.createEl("button", {
+    cls: "mod-cta mt-finish-writing", text: "跳过并整理",
+    attr: { type: "button", title: "停止等待追问，用已提交的内容整理日记" }
+  });
+  const showSkipped = () => {
+    status.setText("已跳过追问");
+    time.setText("");
+    finish.disabled = true;
+    finish.setText("正在整理…");
+  };
+  if (wait.skipped) showSkipped();
+  finish.addEventListener("click", () => {
+    if (finish.disabled || !finish.isConnected) return;
+    wait.skip();
+    if (wait.skipped) showSkipped();
+  });
   const pane = root.closest<HTMLElement>(".mind-trace-view");
   const footer = actions.closest<HTMLElement>(".mt-record-footer");
   if (pane && footer) {
@@ -317,7 +333,8 @@ export function renderFollowUpPause(scope: Component, root: HTMLElement, started
     avoidOverlap();
   }
   const tick = () => {
-    const seconds = Math.floor((Date.now() - started) / 1000);
+    if (wait.skipped) return;
+    const seconds = Math.floor((Date.now() - wait.startedAt) / 1000);
     if (seconds >= 12) time.setText("已等待 " + seconds + " 秒");
   };
   tick();

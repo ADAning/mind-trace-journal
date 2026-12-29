@@ -1,4 +1,5 @@
-import { journalLines, linkedLineIds, pendingQuotes, readingSnapshot } from "./local-diary";
+import { journalLines, linkedLineIds, pendingQuotes, readingSnapshot, suppressOriginal } from "./local-diary";
+import { eventRelations } from "./memory-relations";
 import { factClause } from "./later-language";
 import { readingGroupId, type QuietRule } from "./reading-feedback";
 import { addLocalDays, localDateString, parseLocalDate, periodWeekStart } from "./date-utils";
@@ -82,20 +83,21 @@ function exclusions({ reviewState: state = {}, memories = [], snapshots = [] }: 
 
   const memoriesById = new Map<string, MemoryItem>();
   for (const m of memories) {
-    if (!m?.id || m.knownAt > today) continue;
+    if (!m?.id || m.knownAt && !knownBy(m.knownAt, today)) continue;
     memoriesById.set(m.id, m);
     const revised = m.revision && m.retrievalText && m.retrievalText !== m.text;
     if (revised) mute(m.retrievalText);
-    if (m.id.startsWith("event:") && (isHidden(m) || revised || (m.revision && m.status === "resolved"))) eventsOff.add(m.id.slice(6));
+    if (m.id.startsWith("event:") && (isHidden(m) || suppressOriginal(m))) eventsOff.add(m.id.slice(6));
     if (!isHidden(m)) continue;
     ids.add(m.id);
     mute(m.text, m.retrievalText);
     together([...list(m.sources), ...list(m.counterSources)].map(eventId));
   }
   const evidence = new Map(list(state.evidence).map(e => [e.id, e.eventId]));
-  for (const claim of list(state.rejectedClaims)) mute(claim.statement);
+  for (const claim of list(state.rejectedClaims)) if (!claim.rejectedAt || knownBy(claim.rejectedAt, today)) mute(claim.statement);
   for (const row of [...list(state.narrativeCallbacks), ...list(state.observations), ...list(state.lightChanges), ...list(state.narrativeAttributions)]) {
-    if (!isHidden(row)) continue;
+    if (!isHidden(row) || row.updatedAt && !knownBy(row.updatedAt, today) ||
+        row.feedback?.updatedAt && !knownBy(row.feedback.updatedAt, today)) continue;
     ids.add(row.id);
     mute(row.text, row.statement, row.judgment, row.changeText);
     together([...list(row.evidenceIds), ...list(row.previousEvidenceIds), ...list(row.currentEvidenceIds)]
@@ -172,30 +174,31 @@ export function seeingReading(reports: any[], history: any, options: SeeingOptio
   const now = parseLocalDate(today);
   const limit = Math.max(0, Math.min(3, Math.floor(options.limit ?? 3)));
   if (!now) return result;
+  const source = list(history?.eventRecords);
+  const relations = history?.relations?.matches?.(source, options.longMemory, today)
+    ? history.relations : eventRelations(source, options.longMemory, today);
+  const duplicate = relations.ambiguous;
   const events = new Map<string, any>();
-  const duplicate = new Set<string>();
-  for (const e of list(history?.eventRecords)) {
-    if (!e?.id || !e.filePath || !parseLocalDate(e.date) || e.date > today || !clean(e.summary || e.title)) continue;
-    if (events.has(e.id)) duplicate.add(e.id);
-    events.set(e.id, e);
+  for (const [id, e] of relations.events) {
+    if (e.filePath && parseLocalDate(e.date) && e.date <= today && clean(e.summary || e.title)) events.set(id, e);
   }
-  for (const id of duplicate) events.delete(id);
-  const answers = new Map<string, string[]>(list(history?.entries).map(e => [e.filePath + "#" + (e.sessionIndex ?? 0), list(e.answerTexts)]));
-  const snippet = (e, ref = monthEvidence(e)) => sourceSnippet(e, ref, answers);
   const constraints = exclusions(options, options.privacyThrough ?? today, events);
   const since = localDateString(addLocalDays(now, -89));
   const recent = options.periodStart && parseLocalDate(options.periodStart) && options.periodStart <= today
     ? options.periodStart : localDateString(addLocalDays(now, -27));
   const { eventsOff, restingSources, paused } = constraints;
-  for (const follow of options.longMemory?.followups ?? []) {
-    if (follow.date <= (options.privacyThrough ?? today) && ["paused", "abandoned"].includes(follow.status)) eventsOff.add(follow.eventId);
-  }
-  const safe = readingSnapshot(history ?? {}, options, options.memories, options.snapshots, eventsOff, options.privacyThrough ?? today);
+  const safe = readingSnapshot(history ?? {}, options, options.memories, options.snapshots, eventsOff, today, options.privacyThrough);
+  const answers = new Map<string, string[]>(safe.entries.map(e => [e.filePath + "#" + (e.sessionIndex ?? 0), list(e.answerTexts)]));
+  const snippet = (e, ref = monthEvidence(e)) => sourceSnippet(e, ref, answers);
   for (const id of safe.blocked) eventsOff.add(id);
+  // Reuse the local index, never its visibility decisions. A later pause
+  // or a hidden file can invalidate a row even if the index is unchanged.
+  const visible = new Set(safe.eventRecords);
+  for (const [id, e] of events) if (!visible.has(e)) eventsOff.add(id);
   const oldSkip = constraints.skip;
   constraints.skip = ids => oldSkip(ids) || safe.policy.separated(ids) || ids.some(safe.policy.isPaused);
   const records = [...events.values()].filter(e => !isHidden(e) && !eventsOff.has(e.id)).sort(dateOrder);
-  const linked = linkedReadings(records.filter(e => e.date >= since || restingSources.has(e.id)), options.longMemory, names);
+  const linked = linkedReadings(records.filter(e => e.date >= since || restingSources.has(e.id)), relations, names);
   const muted = new Set(linked.filter(r => restingSources.has(r.event.id)).flatMap(r => r.links.map(l => l.key)));
   for (const id of restingSources) eventsOff.add(id);
   for (const row of linked) {
@@ -272,6 +275,7 @@ export function seeingReading(reports: any[], history: any, options: SeeingOptio
       const memory = constraints.memoriesById.get(key);
       const supplied = list(item.evidenceRefs);
       const blocked = isHidden(item) || constraints.ids.has(item.id) || constraints.ids.has(key)
+        || memory?.revision && memory.knownAt && !knownBy(memory.knownAt, today)
         || constraints.matches(item.observation, item.text, item.question) && !memory?.revision;
       if (blocked && supplied.length) {
         constraints.together(supplied.map(eventId));
@@ -318,7 +322,7 @@ export function seeingReading(reports: any[], history: any, options: SeeingOptio
     .filter(e => e && (isHidden(e) || duplicate.has(e.id) || eventsOff.has(e.id)))
     .map(e => e.filePath + "#" + (e.sessionIndex ?? 0)));
   const safeEntries = [...eventsOff].some(id => !safe.blocked.has(id))
-    ? readingSnapshot(history ?? {}, options, options.memories, options.snapshots, eventsOff, options.privacyThrough ?? today).entries
+    ? readingSnapshot(history ?? {}, options, options.memories, options.snapshots, eventsOff, today, options.privacyThrough).entries
     : safe.entries;
   const duplicateFiles = new Set(list(history?.eventRecords).filter(e => duplicate.has(e?.id)).map(e => e.filePath));
   for (const entry of safeEntries) {

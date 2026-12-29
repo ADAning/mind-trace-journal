@@ -11,15 +11,16 @@
     "check:paths": "node scripts/path-settings-check.mjs",
     "check:providers": "node scripts/provider-contract-check.mjs",
     "check:review": "node scripts/review-engine-check.mjs && node scripts/week-story-check.mjs && node scripts/month-review-check.mjs",
-    "check:ui": "node scripts/ui-contract-check.mjs && node scripts/period-reading-check.mjs && node scripts/home-pulse-check.mjs && node scripts/thumbnail-check.mjs && node scripts/landscape-check.mjs && node scripts/life-map-check.mjs",
+    "check:ui": "node scripts/ui-contract-check.mjs && node scripts/period-reading-check.mjs && node scripts/home-pulse-check.mjs && node scripts/thumbnail-check.mjs && node scripts/landscape-check.mjs && node scripts/landscape-album-check.mjs && node scripts/landscape-lanterns-check.mjs && node scripts/landscape-modal-check.mjs && node scripts/life-map-check.mjs",
     "lint": "eslint .",
-    "check": "npm run lint && npm run check:source && npm run check:paths && npm run check:providers && npm run check:review && npm run check:ui && npm run check:calendar && npm run check:daily && npm run check:memory && npm run check:shared-memory && npm run check:delivery && npm run check:life && npm run build && npm run audit:css && node --check main.js",
+    "check": "npm run lint && npm run check:source && npm run check:paths && npm run check:providers && npm run check:review && npm run check:ui && npm run check:calendar && npm run check:daily && npm run check:sync && npm run check:memory && npm run check:shared-memory && npm run check:delivery && npm run check:life && npm run build && npm run audit:css && node --check main.js",
+    "check:sync": "node scripts/sync-fields-check.mjs && node scripts/device-sync-check.mjs && node scripts/device-sync-ui-check.mjs",
     "check:life": "node scripts/life-review-check.mjs && node scripts/mirror-inquiry-check.mjs && node scripts/seeing-discoveries-check.mjs && node scripts/seeing-history-check.mjs && node scripts/seeing-page-check.mjs",
     "check:calendar": "node scripts/weekly-calendar-check.mjs && node scripts/review-period-check.mjs",
     "check:daily": "node scripts/journal-single-entry-check.mjs && node scripts/core-question-skip-check.mjs && node scripts/record-writing-check.mjs && node scripts/dated-drafts-check.mjs && node scripts/journal-title-check.mjs && node scripts/proof-draft-check.mjs && node scripts/quick-entry-check.mjs && node scripts/journal-highlights-check.mjs && node scripts/journal-later-check.mjs && node scripts/journal-care-check.mjs",
     "check:memory": "node scripts/long-memory-check.mjs && node scripts/event-progress-check.mjs",
     "check:delivery": "node scripts/report-delivery-check.mjs",
-    "check:shared-memory": "node scripts/shared-memory-check.mjs && node scripts/history-recall-check.mjs"
+    "check:shared-memory": "node scripts/shared-memory-check.mjs && node scripts/history-recall-check.mjs && node scripts/follow-up-memory-check.mjs && node scripts/unified-memory-check.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",

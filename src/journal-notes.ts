@@ -38,13 +38,15 @@ function control(parent: HTMLElement, cls: string, text: string, glyph?: string)
   return el;
 }
 
-function disclosure(parent: HTMLElement, label: string, target: HTMLElement, close = "收起") {
+function disclosure(parent: HTMLElement, label: string, target: HTMLElement,
+  { close = "收起", preview }: { close?: string; preview?: HTMLElement } = {}) {
   const el = control(parent, "mt-note-disclose", label);
   icon(el, "chevron-down");
   target.id = "mt-extra-" + crypto.randomUUID();
   el.setAttribute("aria-controls", target.id);
   const toggle = (open: boolean) => {
     target.hidden = !open;
+    if (preview) preview.hidden = open;
     el.setAttribute("aria-expanded", String(open));
     el.firstElementChild.setText(open ? close : label);
   };
@@ -128,35 +130,68 @@ function renderFacets(panel: HTMLElement, tools: HTMLElement, options: NotesOpti
   panel.addEventListener("mt-reveal-field", () => editing(true));
 }
 
+// A reflection is sometimes copied verbatim to the end of the summary.
+// Only move intact sentences into the reading margin. Keep partial matches,
+// attribution, uncertainty and the original event used by the editor/index.
+export function eventReadingSummary(summary: string, traces: readonly { text: string }[]) {
+  const sentence = (text: string) => text.trim().replace(/([^…。．.])[。．.]$/u, "$1").trimEnd();
+  const remaining = traces.map(t => sentence(t.text)).filter(Boolean).sort((a, b) => b.length - a.length);
+  let result = summary.trim();
+  while (remaining.length) {
+    const body = sentence(result);
+    const match = remaining.findIndex(text => {
+      if (!body.endsWith(text)) return false;
+      const before = body.slice(0, -text.length);
+      return !before || /(?:[。！？!?][”’」』"]?\s*|\.\s+)$/u.test(before);
+    });
+    if (match < 0) break;
+    result = body.slice(0, -remaining[match].length).trimEnd();
+    remaining.splice(match, 1);
+  }
+  return result;
+}
+
 function renderDetail(host: HTMLElement, item: JournalEvent, index: number, options: NotesOptions) {
   host.empty();
   const heading = host.createDiv({ cls: "mt-note-heading", attr: { "aria-live": "polite" } });
   heading.createEl("h3", { text: item.title });
   const status = eventStatus(item.status);
   if (status) heading.createSpan({ cls: "mt-note-status", text: status });
-  if (item.summary?.trim()) host.createEl("p", { cls: "mt-note-summary", text: item.summary });
-  options.onEventProgress?.(host, item, index);
-  for (const trace of item.traces ?? []) {
+  const traces = item.traces ?? [];
+  const copy = eventReadingSummary(item.summary ?? "", traces);
+  if (copy && copy !== item.title.trim()) host.createEl("p", { cls: "mt-note-summary", text: copy });
+  for (const trace of traces) {
     const row = host.createDiv({ cls: "mt-note-trace" });
     const line = row.createDiv({ cls: "mt-note-line" });
     const kind = EVENT_TRACE_KIND_LABELS[trace.kind] ?? "线索";
     line.createEl("strong", { text: kind });
-    line.createEl("p", { text: trace.text });
+    const words = row.createDiv({ cls: "mt-note-words", attr: { "aria-live": "polite", "aria-atomic": "true" } });
+    const text = trace.text.trim();
+    const evidence = trace.evidence?.trim();
+    const preview = text && text !== evidence ? words.createEl("p", { text }) : null;
     const meta = [EVENT_TRACE_LAYER_LABELS[trace.layer], EVENT_TRACE_CERTAINTY_LABELS[trace.certainty]].filter(Boolean).join(" · ");
-    if (trace.evidence?.trim()) {
-      const quote = row.createEl("blockquote");
-      quote.createEl("p", { text: trace.evidence });
+    if (evidence) {
+      const quote = words.createEl("blockquote");
+      quote.createEl("p", { text: evidence });
       if (meta) quote.createEl("footer", { text: meta });
-      const { el } = disclosure(line, "原话", quote);
-      el.setAttribute("aria-description", kind + "的原话");
+      if (preview) {
+        const { el } = disclosure(line, "原话", quote, { preview });
+        el.setAttribute("aria-description", kind + "的原话");
+      }
     } else if (meta) {
-      row.createEl("small", { text: meta });
+      words.createEl("small", { text: meta });
     }
   }
   const facts = (item.arguments ?? []).filter(a => a.entity?.name);
   const links = (item.relations ?? []).filter(r => r.subject?.name && r.object?.name);
-  if (!facts.length && !links.length) return;
-  const details = host.createEl("details", { cls: "mt-note-related" });
+  if (!facts.length && !links.length && !options.onEventProgress) return;
+  const footer = host.createDiv({ cls: "mt-note-footer" });
+  if (facts.length || links.length) renderRelated(footer, facts, links);
+  options.onEventProgress?.(footer, item, index);
+}
+
+function renderRelated(footer: HTMLElement, facts: JournalEvent["arguments"], links: JournalEvent["relations"]) {
+  const details = footer.createEl("details", { cls: "mt-note-related" });
   const summary = details.createEl("summary", { text: "人物与关联" });
   icon(summary, "chevron-down");
   if (facts.length) {
@@ -213,7 +248,7 @@ export function mountJournalNotes(surface: HTMLElement, options: NotesOptions) {
   const next = control(step, "mt-note-arrow", "", "chevron-right");
   next.setAttribute("aria-label", "下一件");
   const picker = event.panel.createDiv({ cls: "mt-notes-picker" });
-  const choose = disclosure(pager, "全部事件", picker, "关闭列表");
+  const choose = disclosure(pager, "全部事件", picker, { close: "关闭列表" });
   const locate = control(pager, "mt-note-locate", "对应正文", "book-open");
   const detail = event.panel.createDiv({ cls: "mt-note-detail" });
   const empty = event.panel.createDiv({ cls: "mt-notes-empty" });

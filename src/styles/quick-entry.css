@@ -151,6 +151,18 @@
   background: var(--interactive-accent-hover);
 }
 .modal.mt-quick-modal .mt-quick-actions button:disabled { opacity: .52; }
+.modal.mt-native-dialog.mt-quick-modal.mt-rating-modal { width: min(450px, calc(100vw - 28px)); }
+.modal.mt-rating-modal .mind-trace-view {
+  height: auto;
+  overflow: visible;
+  scrollbar-gutter: auto;
+  background: transparent;
+  --mt-forest: var(--color-green);
+  --mt-ember: var(--color-orange);
+}
+.modal.mt-rating-modal .mind-trace-view .mt-record .mt-record-scales { gap: 16px; padding-top: 6px; }
+.modal.mt-rating-modal .mt-record .mt-clear-state { justify-self: start; }
+.modal.mt-rating-modal .mt-rating-error:not(:empty) { color: var(--text-error); margin-top: 10px; }
 @container mt-dialog (min-width: 390px) {
   .modal.mt-quick-modal .mt-quick-actions button.mod-cta[data-shortcut]::after {
     content: attr(data-shortcut);

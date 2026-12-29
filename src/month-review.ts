@@ -99,6 +99,10 @@ export function monthReview(source) {
   const priors = new Map<string, { prior: Prior; targets: string[] }>();
   const selected = new Map<string, any>((source.sharedMemory?.reviewEvidence ?? []).map(e => [e.id, e]));
   const allowed = source.sharedMemory?.items && new Set(source.sharedMemory.items.flatMap(m => [...(m.sources ?? []), ...(m.counterSources ?? [])].map(s => s.id)));
+  const explicit = new Map<string, string>();
+  for (const item of source.sharedMemory?.items ?? []) {
+    if (item.linkedTo && ["thread", "outcome"].includes(item.linkedTo.via)) explicit.set(item.id, item.linkedTo.eventId);
+  }
   const seen = new Set<string>();
   for (const record of [...(source.comparisonEvents?.records ?? []), ...(source.monthHistory ?? [])]) {
     const evidence = monthEvidence(record);
@@ -109,7 +113,8 @@ export function monthReview(source) {
     if (ref?.fingerprint && !referenceMatches(ref, record)) continue;
     if (!offered && (!ref || (allowed && !allowed.has("event:" + evidence.eventId)))) continue;
     const comparison = { record, topics: subjects(record), evidence, ref: "" };
-    const targets = current.filter(e => related(e, comparison)).map(e => e.ref);
+    const anchor = ref && explicit.get("event:" + evidence.eventId);
+    const targets = current.filter(e => anchor ? e.record.id === anchor : related(e, comparison)).map(e => e.ref);
     if (!targets.length || !priorText(record)) continue;
     seen.add(evidence.eventId);
     priors.set("P" + String(priors.size + 1).padStart(3, "0"), { prior: { ...evidence, text: priorText(record) }, targets });

@@ -11,10 +11,11 @@ const api = { setIcon: (host, icon) => { host.icon = icon; }, TFile: TestFile, T
   getFrontMatterInfo: content => { const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content); return { exists: !!match, from: match ? match[0].indexOf("\n") + 1 : 0, to: match ? match[0].lastIndexOf("---") : 0, frontmatter: match?.[1] ?? "", contentStart: match?.[0].length ?? 0 }; },
   ...Object.fromEntries(["ItemView", "MarkdownView", "TextFileView", "Modal", "Notice", "Plugin", "PluginSettingTab", "SecretComponent", "Setting", "MarkdownRenderChild", "Component"].map(key => [key, class {}])) };
 
-export async function loadWeeklyTestModule(entry) {
+export async function loadWeeklyTestModule(entry, overrides = {}) {
   const bundle = await build({ entryPoints: [entry], bundle: true, platform: "node", format: "cjs", external: ["obsidian"], write: false });
   const module = { exports: {} };
-  const context = { module, exports: module.exports, require: id => { if (id === "obsidian") return api; throw new Error(`Unexpected test import ${id}`); }, console, structuredClone, setTimeout, clearTimeout, AbortController, crypto: webcrypto };
+  const host = { ...api, ...overrides };
+  const context = { module, exports: module.exports, require: id => { if (id === "obsidian") return host; throw new Error(`Unexpected test import ${id}`); }, console, structuredClone, setTimeout, clearTimeout, AbortController, crypto: webcrypto };
   vm.runInNewContext(bundle.outputFiles[0].text, context, { filename: entry });
   return module.exports;
 }

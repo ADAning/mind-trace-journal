@@ -1,5 +1,6 @@
 import { localDateString, parseLocalDate } from "../date-utils";
-import { memoryEntityKey, normalizeLongMemory, type LongMemory } from "../long-memory";
+import { normalizeLongMemory, type LongMemory } from "../long-memory";
+import { memoryAliases } from "../memory-relations";
 import { buildLibrary, type HistorySource, type JournalSource, type MapLibrary, type Trace } from "./model";
 
 type Mention = { kind: string; name: string };
@@ -121,16 +122,15 @@ export function literalMentions(text: string, add: (kind: string, name: string, 
  * Keep exact session objects: raw answers and resolved highlights are deliberately
  * non-enumerable and must not be copied into model input or persistent state. */
 export function stageLibrary(snapshot: HistorySource, memory?: LongMemory, today = localDateString(new Date())): StageLibrary {
-  const groups = normalizeLongMemory(memory).groups;
-  const aliases = new Map(groups.flatMap(group => group.members.map(key => [group.kind + "/" + key, group] as const)));
+  const aliases = memoryAliases(normalizeLongMemory(memory));
   const sessions = new Map<string, JournalSource>();
   const events: StageLibrary["events"] = new Map();
   const traces = new Map<string, Mention[]>();
   const projects = new Set<string>();
   const cues = new Map<string, Set<string>>();
   const canonical = (kind: string, name: string) => {
-    const alias = aliases.get("entity/" + memoryEntityKey({ name, kind }));
-    return { label: alias?.label ?? name, type: alias?.members[0]?.split(":")[0] ?? kind };
+    const alias = aliases.entity({ name, kind });
+    return { label: alias?.title ?? name, type: alias?.kind ?? kind };
   };
   const noteCue = (kind: string, name: string, cue: string) => {
     const id = subjectId(kind, name);
@@ -177,7 +177,7 @@ export function stageLibrary(snapshot: HistorySource, memory?: LongMemory, today
     };
     for (const e of traces.get(key) ?? []) add(e.kind, e.name);
     const themes = (source.themes ?? []).filter(t => typeof t === "string" && t.trim()).map(theme => {
-      const label = aliases.get("theme/" + theme)?.label ?? theme;
+      const label = aliases.themes.get(theme)?.title ?? theme;
       noteCue("theme", label, theme);
       return label;
     });
@@ -185,13 +185,13 @@ export function stageLibrary(snapshot: HistorySource, memory?: LongMemory, today
     if (!tagged.size || !traces.get(key)?.length) {
       const text = source.answerTexts?.length ? source.answerTexts.join("\n") : source.diary ?? "";
       known.find(text, ({ name, kind }) => {
-        const label = kind === "theme" ? aliases.get("theme/" + name)?.label ?? name : name;
+        const label = kind === "theme" ? aliases.themes.get(name)?.title ?? name : name;
         add(kind, label, name);
         tagged.add(normalizeName(label));
       });
       literalMentions(text, (kind, name, cue = name) => {
         if (known.ambiguous.has(normalizeName(name))) return;
-        const label = kind === "person" || kind === "project" ? name : aliases.get("theme/" + name)?.label ?? name;
+        const label = kind === "person" || kind === "project" ? name : aliases.themes.get(name)?.title ?? name;
         if (!tagged.has(normalizeName(label))) add(kind, label, cue);
       });
     }

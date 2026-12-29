@@ -20,7 +20,7 @@ export function writingField(root: HTMLElement, label: string, value = "") {
   return field;
 }
 
-export function writingActions(modal: Modal, input: HTMLTextAreaElement, label: string, save: () => void) {
+export function writingActions(modal: Modal, input: HTMLElement, label: string, save: () => void) {
   const actions = modal.contentEl.createDiv({ cls: "mt-quick-actions" });
   const cancel = actions.createEl("button", { text: "取消", attr: { type: "button" } });
   const submit = actions.createEl("button", { cls: "mod-cta", text: label, attr: {

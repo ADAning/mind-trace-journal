@@ -1,3 +1,4 @@
+import { dailyInk, drawDailyInk } from "./daily";
 import { drawHills, HEIGHT, WIDTH } from "./hills";
 import type { Season } from "./seasons";
 
@@ -41,6 +42,10 @@ export function landscapeSeason(date: Date): string {
   return { spring: "春", summer: "夏", autumn: "秋", winter: "冬" }[seasonAt(date)];
 }
 
+export function landscapeDetail(days: number, date: Date, seed?: number): string {
+  return dailyInk(days, seasonAt(date), seed)?.description ?? "";
+}
+
 // Two 1416 × 660 RGBA prints (~7.1 MiB) cover a theme switch. Retaining only
 // their pixels avoids holding a detached pane or pop-out window alive.
 const prints = new Map<string, ImageData>();
@@ -50,7 +55,7 @@ export function clearLandscapeCache(): void {
 }
 
 /** Paint the same field of view at both card and modal size. CSS handles layout. */
-export function renderLandscape(canvas: HTMLCanvasElement, days: number, dark: boolean, date = new Date()): void {
+export function renderLandscape(canvas: HTMLCanvasElement, days: number, dark: boolean, date = new Date(), seed?: number): void {
   const context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) return;
   if (canvas.width !== WIDTH) canvas.width = WIDTH;
@@ -76,4 +81,7 @@ export function renderLandscape(canvas: HTMLCanvasElement, days: number, dark: b
   }
   prints.set(key, pixels);
   context.putImageData(pixels, 0, 0);
+  // Keep the date-dependent accents out of the shared milestone print.
+  const detail = dailyInk(days, season, seed);
+  if (detail) drawDailyInk(context, dark, detail);
 }

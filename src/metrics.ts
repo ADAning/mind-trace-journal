@@ -2,18 +2,25 @@
 import { addLocalDays, localDateString, localDayOrdinal, parseLocalDate, startOfLocalDay } from "./date-utils";
 
 export { average, calculateStreaks, clearMetricsIndex, collectMetrics, filterMetrics, metricsFileTracked, metricsFromFrontmatter, removeMetricsFile, renameMetricsFile, themeFrequency, updateMetricsFile };
-function validScores(value) {
-  if (!Array.isArray(value) || value.length > 1 || value.some(
-    (item) => typeof item !== "number" || !Number.isInteger(item) || item < 1 || item > 5
-  )) {
-    return null;
-  }
-  return value.filter((item) => typeof item === "number");
+export type SelfRatings = Record<"mood" | "energy" | "stress", number | null>;
+
+export function isSelfScore(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 5;
+}
+
+// Obsidian's list property editor can quote a number. Read the same value in
+// the journal and the index without rewriting a note just because it was opened.
+export function validScores(value: unknown): number[] | null {
+  if (!Array.isArray(value) || value.length > 1) return null;
+  if (!value.length) return [];
+  const item = value[0];
+  const score = typeof item === "string" && /^[1-5]$/.test(item) ? Number(item) : item;
+  return isSelfScore(score) ? [score] : null;
 }
 export function recordedScores(values) {
   return [["mood", "心情"], ["energy", "精力"], ["stress", "压力"]].flatMap(([key, name]) => {
     const value = values?.[key]?.selfScore ?? values?.[key];
-    return Number.isInteger(value) && value >= 1 && value <= 5 ? [name + " " + value + "/5"] : [];
+    return isSelfScore(value) ? [name + " " + value + "/5"] : [];
   }).join("，");
 }
 function validThemes(value) {
@@ -62,10 +69,9 @@ function buildMetricsIndex(app) {
 function metricsFileTracked(app, filePath) {
   return metricsIndexes.get(app)?.has(filePath) === true;
 }
-function updateMetricsFile(app, file) {
+function updateMetricsFile(app, file, frontmatter = app.metadataCache.getFileCache(file)?.frontmatter) {
   const index = metricsIndexes.get(app);
   if (index === void 0) return;
-  const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter;
   if (frontmatter?.["mind-trace"] !== true) {
     index.delete(file.path);
     return;

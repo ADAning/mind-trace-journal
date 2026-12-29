@@ -73,7 +73,8 @@ export function readingBreaks(text: string, evidence: { start: number; end: numb
 }
 
 export { readingHighlights, type Highlight } from "./reading-highlights";
-export type ReadingChange = import("./paragraph-edit").ParagraphChange | { title: string } | {
+export type ReadingChange = import("./paragraph-edit").ParagraphChange | { title: string } |
+  { ratings: import("./metrics").SelfRatings } | {
   highlights: import("./reading-highlights").SavedHighlight[];
   undoLabel?: string;
 };

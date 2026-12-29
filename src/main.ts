@@ -1,6 +1,8 @@
 import { JournalInspection, type InspectionOptions } from "./journal-inspection-ui";
 import { journalMetadata, rememberDays } from "./journal-days";
-import { writingMemories } from "./local-diary";
+import { writingMemoryScope } from "./local-diary";
+import { eventRelations } from "./memory-relations";
+import { writingMaterials } from "./follow-up-context";
 import { normalizeQuietRules, type QuietRule } from "./reading-feedback";
 import { mirrorReadingEvidence } from "./mirror";
 import { clearLandscapeCache } from "./landscape";
@@ -11,10 +13,13 @@ import { applyMirrorCorrections, mirrorMemoryContext, reportsForInquiry } from "
 import { mergeReportState } from "./review-engine";
 import { WeekTrialModal } from "./week-trial-ui";
 import { ReportRegenerationModal } from "./report-regeneration-ui";
-import { SharedMemoryState, MemoryItem, MemoryQuery, normalizeSharedMemory, projectMemory, applyMemoryRevisions, queryMemory, memoryContext, reviseMemory } from "./shared-memory";
+import { SharedMemoryState, MemoryItem, MemoryQuery, normalizeSharedMemory, projectMemory, applyMemoryRevisions, queryMemory, memoryContext, preferenceRecall, reviseMemory } from "./shared-memory";
 import { MemoryDocumentIndex, projectDocumentMemory, applyReportMemoryConstraints, invalidateReplacedReportMemory, retrospectiveWeeklyHints } from "./document-memory";
 import { ReportDelivery, normalizeReportReceipts } from "./report-delivery";
 import { DraftDataWriter } from "./draft-autosave";
+import { DeviceSync, type SyncConflict, type SyncStatus } from "./device-sync";
+import { BaselineChanged, SyncUnavailable } from "./sync-files";
+import { openDeviceSync } from "./device-sync-ui";
 import { restoreDrafts, selectDraftDay, withoutDraft } from "./dated-drafts";
 import { addQuickAnswer, quickDestination, QuickEntryModal, type QuickAnswer, type QuickTarget } from "./quick-entry";
 import { originalJournal } from "./original-journal";
@@ -52,7 +57,23 @@ var MindTracePlugin = class extends obsidian.Plugin {
   settings: any = structuredClone(DEFAULT_SETTINGS);
   draft: any = null;
   otherDrafts: Record<string, any> = {};
-  private dataWriter = new DraftDataWriter((data) => this.saveData(data));
+  private supersededDrafts = new WeakSet<object>();
+  private deviceSync: DeviceSync | null = null;
+  private deviceQueue: Promise<void> = Promise.resolve();
+  private syncListeners = new Set<() => void>();
+  private syncReadProblem = "";
+  private syncWriteProblem = "";
+  private get syncProblem() { return this.syncWriteProblem || this.syncReadProblem; }
+  private syncChecking = false;
+  private syncGeneration = 0;
+  private dataWriter = new DraftDataWriter(
+    snapshot => {
+      if (this.deviceSync) return this.queueDevice(async () => { await this.deviceSync.write(snapshot); }, true);
+      if (this.manifest?.id) return Promise.reject(new SyncUnavailable());
+      return this.saveData(snapshot);
+    },
+    data => this.deviceSync ? this.deviceSync.capture(data) : JSON.parse(JSON.stringify(data))
+  );
   longMemory: LongMemory = normalizeLongMemory(null);
   sharedMemory: SharedMemoryState = normalizeSharedMemory(null);
   private sharedMemoryWrite: Promise<void> = Promise.resolve();
@@ -92,7 +113,37 @@ var MindTracePlugin = class extends obsidian.Plugin {
   async onload() {
     this.unloading = false;
     this.lifecycleAbortController = new AbortController();
-    await this.loadPluginData();
+    let loading = false;
+    let retry: number | null = null;
+    const start = async (manual: boolean) => {
+      if (loading || this.unloading || this.privacyController) return;
+      loading = true;
+      this.cancelTimeout(retry);
+      const waiting = retry !== null;
+      try {
+        await this.loadPluginData();
+      } catch (error) {
+        if (this.unloading) return;
+        if (!(error instanceof SyncUnavailable)) throw error;
+        // iCloud may deliver the head before its analysis or another head.
+        // Do not mount a partial journal or let a stale privacy gate open.
+        if (manual) showMindTraceNotice("心迹暂未打开。" + error.message + "将自动重试，也可以运行「检查多设备同步」。", 9000);
+        retry = this.scheduleTimeout(() => { void start(false); }, 30_000);
+        return;
+      } finally {
+        loading = false;
+      }
+      if (this.unloading) return;
+      this.startWorkspace();
+      if (waiting) showMindTraceNotice("同步文件已就绪，可以打开心迹。");
+    };
+    this.addCommand({ id: "check-device-sync", name: "检查多设备同步", callback: () => {
+      if (this.privacyController) openDeviceSync(this);
+      else void start(true);
+    } });
+    await start(true);
+  }
+  private startWorkspace() {
     const assertOperational = () => this.assertOperational();
     this.repository = new JournalRepository(this.app, assertOperational);
     this.weeklyReportRepository = new WeeklyReportRepository(this.app, assertOperational);
@@ -185,6 +236,7 @@ var MindTracePlugin = class extends obsidian.Plugin {
     );
     this.app.workspace.onLayoutReady(() => {
       if (this.unloading) return;
+      this.watchDeviceSync();
       this.rememberJournalDays();
       void this.protectOpenMindTraceFiles();
     });
@@ -243,6 +295,7 @@ var MindTracePlugin = class extends obsidian.Plugin {
     clearMetricsIndex(this.app);
     this.metricsListeners.clear();
     this.draftListeners.clear();
+    this.syncListeners.clear();
     this.llmActivities.clear();
     this.sourceEditLeaves = /* @__PURE__ */ new WeakMap();
   }
@@ -295,6 +348,7 @@ var MindTracePlugin = class extends obsidian.Plugin {
       const previous = this.longMemory;
       this.longMemory = normalizeLongMemory(next);
       try { await this.persist(); } catch (error) { this.longMemory = previous; throw error; }
+      this.reportCoordinator?.clearSourceCaches();
       this.emitMetricsChanged([]);
     });
     this.memoryWrite = task.catch(() => {});
@@ -305,16 +359,20 @@ var MindTracePlugin = class extends obsidian.Plugin {
     this.assertOperational();
     if (!this.isPrivacyUnlocked()) throw new Error("请先解锁心迹");
     const snapshot = preferencesOnly ? { entries: [], eventRecords: [], ignoredFiles: 0 } : { ...await this.historyIndex.load() };
+    const historyVersion = preferencesOnly ? undefined : this.historyIndex.version;
     this.assertOperational();
     if (!this.isPrivacyUnlocked()) throw new Error("请先解锁心迹");
     const documents = preferencesOnly ? { documents: [], versions: [], ignored: 0 } : await (this.memoryDocumentIndex ??= new MemoryDocumentIndex(this.app)).load();
     this.assertOperational();
     if (!this.isPrivacyUnlocked()) throw new Error("请先解锁心迹");
-    Object.defineProperty(snapshot, "recallGroups", { value: this.longMemory.groups });
-    const base = projectMemory(snapshot, { ...this.longMemory, calibrated: this.userCalibratedMemory }, invalidateReplacedReportMemory(this.reviewState, documents.documents), this.preferences, asOf);
+    if (historyVersion !== undefined && this.historyIndex.version !== historyVersion) throw new Error("日记已变化，请重新读取记忆。");
+    const relations = eventRelations(snapshot.eventRecords ?? [], this.longMemory, asOf);
+    Object.defineProperties(snapshot, { recallGroups: { value: this.longMemory.groups }, relations: { value: relations } });
+    const base = projectMemory(snapshot, { ...this.longMemory, calibrated: this.userCalibratedMemory }, invalidateReplacedReportMemory(this.reviewState, documents.documents), this.preferences, asOf, relations);
     base.push(...projectDocumentMemory(documents.documents, snapshot, base, asOf, this.reviewState.narrativeCallbacks));
     snapshot.ignoredFiles = (snapshot.ignoredFiles ?? 0) + documents.ignored;
-    return { snapshot, base, items: applyMemoryRevisions(base, this.sharedMemory, asOf), revision: this.sharedMemory.revision, documentVersions: documents.versions };
+    return { snapshot, base, items: applyMemoryRevisions(base, this.sharedMemory, asOf), revision: this.sharedMemory.revision,
+      historyVersion, documentVersions: documents.versions };
   }
   async reportReconstructionHints(source) {
     this.assertOperational();
@@ -327,22 +385,49 @@ var MindTracePlugin = class extends obsidian.Plugin {
     return hints;
   }
   async querySharedMemory(query: MemoryQuery) {
-    const { snapshot, items, revision, documentVersions } = await this.sharedMemorySnapshot(query.asOf, query.preferencesOnly);
+    const syncGeneration = this.syncGeneration;
+    if (query.purpose !== "history" && this.deviceSync?.recallChanged) throw new Error("其他设备已更新记忆或偏好，请先返回首页接收更新。");
     const writing = query.purpose === "follow-up" || query.purpose === "journal";
-    const available = writing ? writingMemories(snapshot, items, this.readingFeedback) : items;
-    const result = { ...queryMemory(available, snapshot, query), revision, documentVersions };
-    if (writing) Object.defineProperty(result, "readingFeedback", { value: this.readingFeedback });
+    const historyDays = writing ? this.settings.historyDays : undefined;
+    if (historyDays === 0) query = { ...query, preferencesOnly: true };
+    const { snapshot, items, revision, historyVersion, documentVersions } = await this.sharedMemorySnapshot(query.asOf, preferenceRecall(query));
+    if (writing && historyDays !== this.settings.historyDays) throw new Error("记忆偏好已修改，请重新整理。");
+    // User-initiated search can still find a quiet record. Automatic recall
+    // never routes it back through a report, a diary summary or an alias.
+    const automatic = query.purpose !== "history";
+    const available = automatic ? writingMemoryScope(snapshot, items, this.readingFeedback, query.asOf) :
+      { items, policy: undefined, blockedEvidenceIds: [] };
+    const result = { ...queryMemory(available.items, snapshot, query, available.policy), revision, historyVersion, documentVersions };
+    result.blockedEvidenceIds = [...new Set([...(result.blockedEvidenceIds ?? []), ...available.blockedEvidenceIds])];
+    if (available.policy) {
+      const allowed = new Set(available.items.map(m => m.id));
+      result.excludedIds.push(...items.filter(m => !allowed.has(m.id)).map(m => m.id));
+    }
+    if (automatic) Object.defineProperties(result, {
+      syncGeneration: { value: syncGeneration },
+      readingFeedback: { value: this.readingFeedback }, longMemory: { value: this.longMemory },
+      historyDays: { value: historyDays }, preferences: { value: this.preferences }
+    });
     return result;
   }
-  assertSharedMemoryCurrent(result: { revision?: number; readingFeedback?: QuietRule[]; documentVersions?: { path: string; mtime: number }[] } | null) {
+  assertSharedMemoryCurrent(result: { revision?: number; syncGeneration?: number; readingFeedback?: QuietRule[]; longMemory?: LongMemory; historyVersion?: number;
+    historyDays?: number; preferences?: unknown[]; documentVersions?: { path: string; mtime: number }[] } | null) {
+    if (result?.syncGeneration !== undefined && (result.syncGeneration !== this.syncGeneration || this.deviceSync?.recallChanged)) {
+      throw new Error("其他设备已更新记忆，请重新整理。");
+    }
     if (result?.readingFeedback && result.readingFeedback !== this.readingFeedback) throw new Error("回望偏好已修改，请重新整理。");
+    if (result?.longMemory && result.longMemory !== this.longMemory) throw new Error("事情关联或进展已修改，请重新整理。");
+    if (result?.historyVersion !== undefined && this.historyIndex.version !== result.historyVersion) throw new Error("生成期间日记已修改，请重新整理。");
+    if (result?.historyDays !== undefined && result.historyDays !== this.settings.historyDays ||
+        result?.preferences && result.preferences !== this.preferences) throw new Error("记忆偏好已修改，请重新整理。");
     if (result?.documentVersions?.some(version => { const file = this.app.vault.getAbstractFileByPath(version.path); return !(file instanceof obsidian.TFile) || file.stat.mtime !== version.mtime; })) throw new Error("生成期间回顾或照见记录已修改，请重试");
     this.assertOperational();
     if (!this.isPrivacyUnlocked()) throw new Error("请先解锁心迹");
     if (result?.revision !== undefined && result.revision !== this.sharedMemory.revision) throw new Error("生成期间记忆已更新，请重新整理以使用最新修正");
   }
   async sharedMemoryContext(query: MemoryQuery) {
-    return memoryContext(await this.querySharedMemory(query));
+    const result = await this.querySharedMemory(query);
+    return query.purpose === "follow-up" || query.purpose === "journal" ? writingMaterials(result).history : memoryContext(result);
   }
   async reviseSharedMemory(current: MemoryItem, patch: Parameters<typeof reviseMemory>[2], expectedRevision: number) {
     const task = this.sharedMemoryWrite.then(async () => {
@@ -397,7 +482,17 @@ var MindTracePlugin = class extends obsidian.Plugin {
   }
   markReviewStateDirty(changedPaths: string[]) {
     if (this.unloading || !Array.isArray(changedPaths) || changedPaths.length === 0) return Promise.resolve();
-    return this.updateReviewState((state) => markReviewStateDirty(state, changedPaths, new Date()));
+    const task = this.updateReviewState((state) => markReviewStateDirty(state, changedPaths, new Date()));
+    this.observeBackgroundSave(task);
+    return task;
+  }
+  private observeBackgroundSave(task: Promise<void>) {
+    // Metadata events and callback feedback have no owning dialog. Keep the
+    // original rejection for callers that await it, and handle fire-and-forget
+    // invocations without publishing raw file errors in the console.
+    void Promise.resolve(task).catch(() => {
+      if (!this.unloading && this.isPrivacyUnlocked()) showMindTraceNotice(this.syncProblem || "心迹的本次修改未能保存，请检查存储空间。");
+    });
   }
   prepareReviewAnalysis(source: any): ReviewAnalysisInput {
     return prepareReviewAnalysis(source, this.reviewState, new Date());
@@ -568,26 +663,45 @@ var MindTracePlugin = class extends obsidian.Plugin {
     }
   }
   async saveDraftSilently(draft) {
-    if (draft && this.draft !== draft && (this.draft || this.otherDrafts[draft.entryDate])) {
+    if (draft && (this.supersededDrafts.has(draft) || this.draft !== draft && (this.draft || this.otherDrafts[draft.entryDate]))) {
       throw new Error("正在编辑的草稿已切换，请返回原日期继续记录");
     }
     if (draft) delete draft.untouched;
     this.draft = draft;
     await this.persist();
   }
+  private retireDrafts(next: { draft: any; otherDrafts?: Record<string, any> }) {
+    // A late autosave can outlive a deletion, a move or a selected version.
+    // Track object identity so a genuinely new draft on that day is allowed.
+    const live = new Set([next.draft, ...Object.values(next.otherDrafts ?? {})]);
+    const retired = [this.draft, ...Object.values(this.otherDrafts)].filter(draft => draft && !live.has(draft));
+    for (const draft of retired) this.supersededDrafts.add(draft);
+    return retired;
+  }
   private async changeDraftSelection(next: { draft: any; otherDrafts?: Record<string, any> }) {
     const previous = { draft: this.draft, otherDrafts: this.otherDrafts };
+    const retired = this.retireDrafts(next);
     this.draft = next.draft;
-    this.otherDrafts = next.otherDrafts ?? {};
+    const others = this.otherDrafts = next.otherDrafts ?? {};
     try {
       await this.persist();
     } catch (error) {
-      if (this.otherDrafts === next.otherDrafts && this.draft === next.draft) Object.assign(this, previous);
+      if (this.otherDrafts === others && this.draft === next.draft) {
+        Object.assign(this, previous);
+        for (const draft of retired) this.supersededDrafts.delete(draft);
+      }
       throw error;
     }
     for (const listener of this.draftListeners) listener();
   }
   async selectDraftDate(day: string, move = false, time?: string) {
+    if (this.deviceSync && (move || time)) {
+      const previous = this.draft;
+      await this.assertDaySynced(day);
+      if (this.draft !== previous) throw new Error("草稿已切换，请重新选择日期");
+    }
+    this.requireCurrentDraft(day);
+    if (move && this.draft) this.requireCurrentDraft(this.draft.entryDate);
     if (!time && this.draft?.entryDate === day) return;
     if (!time && !this.draft && !this.otherDrafts[day] && day === localDateString(new Date())) return;
     if (time) entryDateWithTime(day, time);
@@ -602,6 +716,7 @@ var MindTracePlugin = class extends obsidian.Plugin {
   }
   async discardDraft(draft) {
     if (!this.isPrivacyUnlocked()) throw new Error("请先解锁心迹");
+    if (this.deviceSync && draft) await this.assertDaySynced(draft.entryDate);
     await this.changeDraftSelection(withoutDraft(this, draft));
   }
   private rememberJournalDays() {
@@ -628,6 +743,7 @@ var MindTracePlugin = class extends obsidian.Plugin {
       throw new Error("当天的日记已变化，请重新选择日期确认保存位置");
     }
     if (!file) {
+      if (this.deviceSync) await this.assertDaySynced(target.day);
       const writing = this.app.workspace.getLeavesOfType(JOURNAL_VIEW_TYPE);
       if (writing.some(({view}) => view instanceof JournalView && (view.busy || view.contentEl.querySelector(".mind-trace-history-edit-form")))) {
         throw new Error("记录页还有操作未完成，请稍后再试");
@@ -828,7 +944,7 @@ var MindTracePlugin = class extends obsidian.Plugin {
     return this.privacyController.isGateEnabled();
   }
   isPrivacyUnlocked() {
-    return this.privacyController.isUnlocked();
+    return this.privacyController?.isUnlocked() ?? false;
   }
   verifyPrivacyPassword(password) {
     return this.privacyController.verifyPassword(password);
@@ -1123,16 +1239,209 @@ var MindTracePlugin = class extends obsidian.Plugin {
       listener();
     }
   }
+  onDeviceSyncChange(listener: () => void) {
+    this.syncListeners.add(listener);
+    return () => { this.syncListeners.delete(listener); };
+  }
+  syncStatus(): SyncStatus {
+    const store = this.deviceSync;
+    const visible = !!store && !this.unloading && this.isPrivacyUnlocked();
+    const conflicts = visible ? store.conflicts.map(item => ({
+      ...item,
+      versions: item.versions.map(version => {
+        const value = version.value;
+        // The dialog only needs writing, simple settings and the state of
+        // the privacy gate. In particular never expose a verifier or secret id.
+        return { ...version, value: item.kind === "draft" ? structuredClone(value)
+          : item.key === "setting:security" ? { enabled: value?.enabled !== false }
+          : typeof value === "boolean" || typeof value === "number" ? value : undefined };
+      })
+    })) : [];
+    return { enabled: !!store, devices: store?.devices ?? 0, pending: visible && store.pending,
+      problem: visible ? this.syncProblem : "", conflicts };
+  }
+  private syncIndicator() {
+    const store = this.deviceSync;
+    return JSON.stringify([this.syncProblem, store?.devices, store?.pendingVersion,
+      store?.conflicts.map(c => [c.key, c.signature])]);
+  }
+  private queueDevice(task: () => Promise<void>, saving = false) {
+    const job = this.deviceQueue.then(async () => {
+      this.assertOperational();
+      const before = this.syncIndicator();
+      try {
+        await task();
+        if (saving) this.syncWriteProblem = "";
+        else {
+          this.syncReadProblem = "";
+          if (this.syncWriteProblem && !this.deviceSync.locallyChanged(this.durableData())) this.syncWriteProblem = "";
+        }
+      } catch (error) {
+        const message = error instanceof BaselineChanged
+          ? error.message
+          : saving ? "本机修改尚未保存。请检查可用空间或文件权限，再重试。"
+          : "同步未完成，当前内容已保留。请等文件下载完整或结束编辑后重新检查。";
+        if (saving) this.syncWriteProblem = message;
+        else this.syncReadProblem = message;
+        // Never forward raw adapter errors or invalid file contents to the UI.
+        throw new Error(message);
+      } finally {
+        if (!this.unloading && before !== this.syncIndicator()) {
+          for (const listener of [...this.syncListeners]) {
+            try { listener(); } catch { /* A closed view cannot undo a committed write. */ }
+          }
+        }
+      }
+    });
+    this.deviceQueue = job.catch(() => {});
+    return job;
+  }
+  private watchDeviceSync() {
+    if (!this.deviceSync) return;
+    const win = this.ownerWindow;
+    const refresh = () => {
+      if (this.unloading || this.syncChecking || win.document.hidden || !this.isPrivacyUnlocked()) return;
+      this.syncChecking = true;
+      void this.checkDeviceSync().catch(() => {}).finally(() => { this.syncChecking = false; });
+    };
+    this.registerDomEvent(win, "focus", refresh);
+    this.registerDomEvent(win.document, "visibilitychange", refresh);
+    this.registerInterval(win.setInterval(refresh, 30_000));
+    this.registerEvent(this.app.workspace.on("active-leaf-change", leaf => {
+      if (leaf?.view instanceof JournalView) refresh();
+    }));
+  }
+  async onExternalSettingsChange() {
+    const store = this.deviceSync;
+    if (!store || this.unloading) return;
+    // Older installations may still be writing the imported file. Never
+    // replace the in-memory state or attach our deltas to a new baseline.
+    store.invalidateBaseline();
+    await this.checkDeviceSync().catch(() => {});
+  }
+  private canApplyDevice() {
+    if (this.unloading || !this.isPrivacyUnlocked() || this.dataWriter.busy || this.llmActivities.size) return false;
+    if ([...this.activeOperations].some(operation => !("deviceSyncDialog" in operation))) return false;
+    const editing = "textarea:focus, input:focus, [contenteditable=true]:focus, .mt-title-form, .mind-trace-history-edit-form";
+    if (this.settingsTab?.containerEl.isConnected && this.settingsTab.containerEl.querySelector(editing)) return false;
+    for (const type of [JOURNAL_VIEW_TYPE, SAVED_JOURNAL_VIEW_TYPE, WEEKLY_REPORT_VIEW_TYPE, OBSERVATION_VIEW_TYPE]) {
+      for (const { view } of this.app.workspace.getLeavesOfType(type)) {
+        if (view instanceof JournalView && (view.busy || view.mode === "record" || view.observationGenerating)) return false;
+        if (view instanceof SavedJournalView && (view.editingEventSessionIndex != null || view.eventSaveBusy ||
+          view.dailyEchoConversationOpen || view.dailyEchoConversationSaving || view.journalRegenerationBusy)) return false;
+        if (view instanceof obsidian.ItemView && view.contentEl?.querySelector(editing)) return false;
+      }
+    }
+    return !this.deviceSync.locallyChanged(this.durableData());
+  }
+  private applyDeviceState() {
+    const store = this.deviceSync;
+    if (!store?.pending || !this.canApplyDevice()) return;
+    const next = Object.create(this);
+    // Validate the whole projection before changing even one live field.
+    next.installData(store.materialize(this.draft?.entryDate));
+    const prior = this.settings;
+    // A remote keystroke should not interrupt reading, restart report
+    // checks, invalidate an unrelated memory editor or reset its scroll.
+    const changed = Object.keys(next).filter(key => {
+      if (JSON.stringify(this[key]) !== JSON.stringify(next[key])) return true;
+      next[key] = this[key];
+      return false;
+    });
+    store.accept(next.durableData());
+    if (!changed.length) return;
+    this.retireDrafts(next);
+    Object.assign(this, next);
+    const profileChanged = changed.some(key => key !== "draft" && key !== "otherDrafts" && key !== "reportReceipts");
+    if (profileChanged) {
+      this.syncGeneration++;
+      this.historyIndex?.clear();
+      this.memoryDocumentIndex = null;
+      this.reportCoordinator?.clearSourceCaches();
+    }
+    if (this.privacyController && (JSON.stringify(prior.security) !== JSON.stringify(this.settings.security) ||
+        this.settings.autoLockMinutes < prior.autoLockMinutes) && this.isPrivacyGateEnabled()) {
+      this.privacyController.lock(false);
+      return;
+    }
+    if (this.settingsTab?.containerEl.isConnected) this.settingsTab.display(true);
+    if (changed.some(key => key === "draft" || key === "otherDrafts" || key === "reportReceipts" || key === "settings")) {
+      for (const listener of this.draftListeners) listener();
+    }
+    if (!profileChanged) return;
+    for (const listener of this.metricsListeners) listener();
+    this.refreshWeeklyEventViews();
+    for (const { view } of this.app.workspace.getLeavesOfType(SAVED_JOURNAL_VIEW_TYPE)) {
+      if (view instanceof SavedJournalView) view.render(true);
+    }
+  }
+  async checkDeviceSync() {
+    if (!this.deviceSync || this.unloading || !this.isPrivacyUnlocked()) return;
+    await this.queueDevice(async () => {
+      if (await this.deviceSync.read()) this.applyDeviceState();
+    });
+  }
+  async resolveSyncConflict(conflict: SyncConflict, versionId: string) {
+    if (!this.deviceSync || !this.isPrivacyUnlocked()) throw new Error("请先解锁心迹");
+    await this.queueDevice(async () => {
+      await this.deviceSync.resolve(conflict, versionId, () => this.canApplyDevice());
+      this.applyDeviceState();
+    });
+  }
+  private requireCurrentDraft(day: string) {
+    if (this.deviceSync?.draftChanged(day)) throw new Error("这天的草稿在其他设备上有更新。请先返回首页，在「多设备同步」中核对。");
+  }
+  draftSyncNotice(day: string) {
+    if (this.unloading || !this.deviceSync || !this.isPrivacyUnlocked()) return "";
+    if (this.syncProblem) return this.syncProblem;
+    if (!this.deviceSync.draftChanged(day)) return "";
+    return this.deviceSync.conflicts.some(c => c.day === day)
+      ? "这天有不同版本。等草稿保存后，返回首页比较并选择。"
+      : "其他设备更新了这天的草稿。返回首页可接收更新，继续写会保留两份。";
+  }
+  async assertDaySynced(day: string) {
+    if (!this.deviceSync) return;
+    await this.queueDevice(async () => { await this.deviceSync.read(); });
+    this.assertOperational();
+    if (!this.isPrivacyUnlocked()) throw new Error("请先解锁心迹");
+    this.requireCurrentDraft(day);
+  }
+  openDraftConflict(day: string) {
+    if (!this.deviceSync?.conflicts.some(item => item.day === day)) return false;
+    openDeviceSync(this);
+    return true;
+  }
   async loadPluginData() {
-    const loaded = await this.loadData();
+    let loaded;
+    try { loaded = await this.loadData(); } catch { throw new SyncUnavailable(); }
+    const legacy = JSON.stringify(loaded);
+    const dir = this.manifest?.dir ?? (this.manifest?.id && this.app.vault.configDir
+      ? obsidian.normalizePath(this.app.vault.configDir + "/plugins/" + this.manifest.id) : "");
     if (loaded === null) {
       this.settings = structuredClone(DEFAULT_SETTINGS);
       this.draft = null;
-      this.reviewState = createReviewState(new Date());
-      await this.applyCredentialInitialization(true, false);
-      await this.persist();
+      this.reviewState = createReviewState(new Date(0));
+    } else this.installData(loaded);
+    if (!dir) {
+      // Isolated hosts without a vault never start a device session.
+      if (this.manifest?.id) throw new Error("找不到插件目录，未写入任何同步数据。");
+      await this.applyCredentialInitialization(loaded === null, false);
+      if (JSON.stringify(this.durableData()) !== legacy) await this.persist();
       return;
     }
+    // Once both installations use this format, data.json is a read-only
+    // import. An opening, normalization or a remote pull never republishes it.
+    try {
+      this.deviceSync = await DeviceSync.open(this.app, dir, legacy, this.durableData());
+      this.installData(this.deviceSync.materialize());
+    } catch (error) {
+      this.deviceSync = null;
+      throw error instanceof SyncUnavailable ? error : new SyncUnavailable();
+    }
+    this.deviceSync.accept(this.durableData());
+    if (loaded === null && !this.deviceSync.hasWriters) await this.applyCredentialInitialization(true);
+  }
+  private installData(loaded: any) {
     if (typeof loaded !== "object" || Array.isArray(loaded) || !("settings" in loaded) || !("draft" in loaded)) {
       throw new Error("心迹插件数据格式无效");
     }
@@ -1163,14 +1472,11 @@ var MindTracePlugin = class extends obsidian.Plugin {
       ? data.dismissedConnections.filter(id => typeof id === "string" && /^seeing_[a-f0-9]{8}$/.test(id)).slice(-100) : [];
     this.readingFeedback = normalizeQuietRules(data.readingFeedback);
     this.lifeStageNames = readStageNames(data.lifeStageNames);
-    this.reviewState = normalizeReviewState(data.reviewState, new Date());
+    this.reviewState = normalizeReviewState(data.reviewState, new Date(0));
     this.longMemory = normalizeLongMemory(data.longMemory);
     this.sharedMemory = normalizeSharedMemory(data.sharedMemory);
     this.reportReceipts = normalizeReportReceipts(data.reportReceipts);
     Object.assign(this, restoreDrafts(data));
-    await this.applyCredentialInitialization(false, false);
-    const normalizedData = this.durableData();
-    if (JSON.stringify(normalizedData) !== JSON.stringify(loaded)) await this.saveData(normalizedData);
   }
   listSecretIds() {
     try {
@@ -1260,37 +1566,37 @@ var MindTracePlugin = class extends obsidian.Plugin {
       callbackHistoryEntry(candidate, "shown", "none"),
       ...this.callbackHistory
     ], this.settings.callbackHistoryCap);
-    void this.persist();
+    this.observeBackgroundSave(this.persist());
     return true;
   }
   recordPreference(text) {
     const trimmed = String(text ?? "").trim().slice(0, 120);
     if (trimmed.length === 0) return;
     this.preferences = normalizePreferences([preferenceEntry(trimmed), ...this.preferences]);
-    void this.persist();
+    this.observeBackgroundSave(this.persist());
   }
   recordEchoFeedback(reportPath, key, feedback) {
     if (typeof reportPath !== "string" || reportPath.length === 0 || typeof key !== "string" || key.length === 0) return;
     const entry = echoFeedbackEntry(reportPath, key, feedback);
     this.echoFeedback = normalizeEchoFeedback([entry, ...this.echoFeedback.filter((item) => item.id !== entry.id)]);
-    void this.persist();
+    this.observeBackgroundSave(this.persist());
   }
   adoptSuggestion(reportPath, key, text) {
     if (typeof reportPath !== "string" || reportPath.length === 0 || typeof key !== "string" || key.length === 0) return;
-    this.recordEchoFeedback(reportPath, key, "adopted");
     this.userCalibratedMemory = normalizeUserCalibratedMemory([experimentMemoryEntry(text, reportPath, key), ...this.userCalibratedMemory]);
+    this.recordEchoFeedback(reportPath, key, "adopted");
   }
   recordCalibration(change, feedback, experiment = "") {
     this.userCalibratedMemory = normalizeUserCalibratedMemory([calibratedMemoryEntry(change, feedback, experiment), ...this.userCalibratedMemory]);
-    void this.persist();
+    this.observeBackgroundSave(this.persist());
   }
   removeCalibration(id) {
     this.userCalibratedMemory = normalizeUserCalibratedMemory(this.userCalibratedMemory.filter((item) => item.id !== id));
-    void this.persist();
+    this.observeBackgroundSave(this.persist());
   }
   removePreference(id) {
     this.preferences = normalizePreferences(this.preferences.filter((item) => item.id !== id));
-    void this.persist();
+    this.observeBackgroundSave(this.persist());
   }
   recordCallbackFeedback(sourceId, feedback) {
     if (typeof sourceId !== "string" || sourceId.length === 0) return;
@@ -1299,7 +1605,7 @@ var MindTracePlugin = class extends obsidian.Plugin {
       { id: sourceId, date: localDateString(/* @__PURE__ */ new Date()), type: prior?.type ?? "event", status: "shown", feedback },
       ...this.callbackHistory
     ], this.settings.callbackHistoryCap);
-    void this.persist();
+    this.observeBackgroundSave(this.persist());
   }
   async renameLifeStage(span: Pick<StageName, "start" | "end">, expected: string, title: string) {
     const task = this.memoryWrite.then(async () => {

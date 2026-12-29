@@ -15,24 +15,27 @@ import { cleanJournalTitle, suggestedJournalTitle } from "./journal-reading";
 import { quickAnswers, renderQuickAnswers } from "./quick-entry";
 import { originalJournal } from "./original-journal";
 import { readProof, replaceProof, watchProof } from "./proof-draft";
-import { mountWritingTools, ratingStateWord, renderFollowUpPause, renderWritingRatings, type WritingPreferences } from "./record-writing";
+import { mountWritingTools, ratingStateWord, renderFollowUpPause, renderWritingRatings, type FollowUpPause, type WritingPreferences } from "./record-writing";
 import { composeFolio, PageLandscape } from "./journal-folio";
 import { LifeMap } from "./life-map/view";
 import { NativeHome, homeDays, homeBrand, homeAction } from "./native-home";
+import type { LandscapeModal } from "./landscape/modal";
 import { NativeReview } from "./native-review";
 import { JournalHighlights } from "./journal-highlights";
 import { SeeingPage } from "./seeing-page";
 import { isReflection } from "./reflection-types";
 import { collectWeeklyReportFiles, collectMonthlyReportFiles, collectSeeingReports, loadSeeingContext } from "./seeing-context";
 import { groupSeeingHistory } from "./seeing-history";
-import { skippedJournalQuestions, rememberSkippedQuestion, recoverSkippedAnswer } from "./journal-skipped-questions";
+import { canFinishWriting, skipRemainingQuestions, skippedJournalQuestions, rememberSkippedQuestion, recoverSkippedAnswer } from "./journal-skipped-questions";
 import { moveWritingQuestion, writingNavigation } from "./journal-navigation";
 import { facetCategoryKey, journalTextKey, mergeJournalFacets, uniqueJournalText } from "./journal-dedup";
-import { memoryContext, MEMORY_KIND_LABELS } from "./shared-memory";
+import { writingQuery } from "./memory-queries";
+import { writingMaterials } from "./follow-up-context";
 import { ReportDeliveryCard } from "./report-delivery";
 import { InquiryQuestionModal } from "./inquiry-ui";
 import { draftInputKey, draftInputText, storeDraftInput } from "./draft-autosave";
 import { pendingDrafts } from "./dated-drafts";
+import { mountDraftSyncNote, mountSyncReminder } from "./device-sync-ui";
 import { renderMemoryWorkspace } from "./memory-workspace";
 import { canonicalMemoryRecords } from "./long-memory";
 import { resolveJournalFolder } from "./paths";
@@ -43,7 +46,7 @@ import { DashboardComponent } from "./dashboard";
 import { addLocalDays, completedPeriod, draftEntryDate, draftEntryDateTime, draftEntryTime, entryDateWithTime, localDateString, parseLocalDate, periodEntries, startOfLocalWeek } from "./date-utils";
 import { configuredCoreQuestionSkippable, createDraft, draftAdaptiveQuestionLimit, draftCoreQuestions, emptySelfObservation } from "./defaults";
 import { ThemeEditor, generateFollowUp, generateJournal } from "./generation";
-import { callbackCorrectionDetected, callbackShownToday, repetitionPenalty } from "./continuity";
+import { callbackCorrectionDetected, callbackShownToday } from "./continuity";
 import { openSeeingSource } from "./seeing-source";
 import { collectMetrics, filterMetrics } from "./metrics";
 import { renderPrivacyGate } from "./privacy";
@@ -254,6 +257,10 @@ var MIND_TRACE_MODES = [
   { id: "reports", label: "回顾", icon: "book-open" },
   { id: "observation", label: "照见", icon: "sunrise" }
 ];
+type FollowUpWait = FollowUpPause & {
+  draft: any;
+  cancelFromPlugin: () => void;
+};
 var JournalView = class extends obsidian.ItemView {
   declare plugin: any;
   constructor(leaf, plugin) {
@@ -286,7 +293,7 @@ var JournalView = class extends obsidian.ItemView {
   private folioArt: PageLandscape | null = null;
   private writingScope: obsidian.Component | null = null;
   private writingPrefs: WritingPreferences = { focus: false, outline: true };
-  private followUpStartedAt: number | null = null;
+  private followUp: FollowUpWait | null = null;
   homeDetailsOpen = false;
   homeClueIndex = 0;
   focusHistoryAfterLoad = false;
@@ -340,6 +347,7 @@ var JournalView = class extends obsidian.ItemView {
   }
   onOpen() {
     this.unsubscribeDraft = this.plugin.onDraftChanged(() => {
+      if (this.followUp && this.plugin.draft !== this.followUp.draft) this.followUp.cancelFromPlugin();
       if (!this.busy) {
         this.render(true);
       }
@@ -378,6 +386,7 @@ var JournalView = class extends obsidian.ItemView {
     return Promise.resolve();
   }
   onClose() {
+    this.followUp?.cancelFromPlugin();
     this.nativeReview.unmount();
     this.removeLifeMap();
     this.clearSeeingState();
@@ -461,6 +470,7 @@ var JournalView = class extends obsidian.ItemView {
     this.seeingPosition.before(this.contentEl, preserveContext && this.mode === "observation" &&
       this.seeing.selection === "saved" && this.plugin.isPrivacyUnlocked());
     const context = preserveContext ? captureMindTraceContext(this.contentEl) : null;
+    const landscape = this.mode === "home" && this.plugin.isPrivacyUnlocked() ? this.nativeHome?.takeLandscape() : null;
     const previousQuestion = this.mode === "record" && this.contentEl.querySelector<HTMLElement>(".mt-record-writing")?.dataset.questionId;
     if (this.writingScope) this.removeChild(this.writingScope);
     this.writingScope = null;
@@ -476,6 +486,7 @@ var JournalView = class extends obsidian.ItemView {
     container.empty();
     container.addClass("mind-trace-surface", "mind-trace-view");
     if (renderPrivacyGate(container, this.plugin)) {
+      landscape?.close();
       return;
     }
     const shell = container.createDiv({ cls: "mind-trace-app mt-native-pane" });
@@ -503,7 +514,7 @@ var JournalView = class extends obsidian.ItemView {
         this.renderObservation(panel);
         break;
       default:
-        this.renderHome(panel);
+        this.renderHome(panel, landscape);
         break;
     }
     for (const item of MIND_TRACE_MODES) {
@@ -631,15 +642,31 @@ var JournalView = class extends obsidian.ItemView {
     if (mode !== "trajectory") this.lifeMapAnchor = undefined;
     this.mode = mode;
     this.render();
+    if (mode === "home") void this.plugin.checkDeviceSync?.().catch(() => {});
   }
   private dateRequest = 0;
   async startWizard(targetDate = null, move = false, time?: string) {
+    // Returning to the ongoing conversation must keep its skip action reachable.
+    if (this.followUp && this.isCurrentWritingDraft(this.followUp.draft) && !move && !time &&
+        (!targetDate || targetDate === draftEntryDate(this.followUp.draft))) {
+      if (this.mode !== "record") {
+        this.mode = "record";
+        this.render();
+      }
+      return;
+    }
     if (this.busy) { showMindTraceNotice("请等当前记录处理完成后再切换日期"); return; }
     const request = ++this.dateRequest;
-    const previous = this.plugin.draft;
-    const day = targetDate ?? (this.plugin.draft ? draftEntryDate(this.plugin.draft) : localDateString(new Date()));
+    let day = targetDate;
     try {
+      if (!move && !time && this.mode !== "record" && this.plugin.checkDeviceSync) {
+        await this.plugin.checkDeviceSync();
+        if (request !== this.dateRequest || this.leaf.view !== this || !this.plugin.isPrivacyUnlocked() || this.busy) return;
+      }
+      const previous = this.plugin.draft;
+      day ??= previous ? draftEntryDate(previous) : localDateString(new Date());
       if (!parseLocalDate(day) || day > localDateString(new Date())) throw new Error("记录日期不能晚于今天");
+      if (this.plugin.openDraftConflict?.(day)) return;
       const existing = await this.plugin.repository.findDateFileFresh(resolveJournalFolder(this.plugin.settings), day);
       if (request !== this.dateRequest || this.leaf.view !== this || !this.plugin.isPrivacyUnlocked() || this.busy) return;
       if (existing) {
@@ -786,13 +813,14 @@ var JournalView = class extends obsidian.ItemView {
     }
     this.homeDashboard?.renderInsights(this.insightsCache.data);
   }
-  renderHome(container) {
+  renderHome(container, landscape?: LandscapeModal | null) {
     const result = collectMetrics(this.app);
     const allEntries = homeDays(result.entries);
     const shell = container.createDiv({ cls: "mt-native-home" });
-    const home = new NativeHome(this, shell, allEntries);
+    const home = new NativeHome(this, shell, allEntries, landscape);
     home.hero();
     renderHomeFeelings(shell, this.homeFeelings, this);
+    mountSyncReminder(shell, this.plugin, home);
     const drafts = pendingDrafts(this.plugin);
     let list = shell;
     if (drafts.length > 1) {
@@ -2329,7 +2357,7 @@ var JournalView = class extends obsidian.ItemView {
     draft.entryTime = draftEntryTime(draft);
     const shell = container.createDiv({
       cls: `mind-trace-journal-shell mt-record ${draft.generated !== null ? "is-preview" : "is-question"}`,
-      attr: { "aria-busy": this.busy && this.followUpStartedAt === null ? "true" : "false" }
+      attr: { "aria-busy": this.busy && !this.followUp ? "true" : "false" }
     });
     const updates = new Map<string, (score: number) => void>();
     this.writingScope = this.addChild(new obsidian.Component());
@@ -2337,7 +2365,7 @@ var JournalView = class extends obsidian.ItemView {
     this.mountWritingFolio(shell, draft, updates);
     if (!draft.generated) {
       mountWritingTools(this.writingScope, shell, this.writingPrefs);
-      if (this.followUpStartedAt !== null) renderFollowUpPause(this.writingScope, shell, this.followUpStartedAt);
+      if (this.followUp?.draft === draft) renderFollowUpPause(this.writingScope, shell, this.followUp);
     }
   }
   mountWritingFolio(shell: HTMLElement, draft, updates: Map<string, (score: number) => void>) {
@@ -2353,6 +2381,7 @@ var JournalView = class extends obsidian.ItemView {
   renderWritingSheet(shell: HTMLElement, draft, updates: Map<string, (score: number) => void>) {
     const header = shell.createDiv({ cls: "mt-record-top" });
     this.renderEntryDate(header, draft);
+    mountDraftSyncNote(shell, this.plugin, this.writingScope, draft.entryDate);
     const folder = resolveJournalFolder(this.plugin.settings);
     if (this.plugin.repository.findDateFiles?.(folder, draft.entryDate)?.length > 1) {
       readingProblem(shell, {
@@ -2380,7 +2409,7 @@ var JournalView = class extends obsidian.ItemView {
     if (!draft.generated) {
       renderQuickAnswers(shell, draft, this.busy ? undefined : (index, row) => this.openHistoryAnswerEditor(draft, index, row));
     }
-    if (this.busy && this.busyText && this.followUpStartedAt === null) readingStatus(shell, this.busyText, true);
+    if (this.busy && this.busyText && !this.followUp) readingStatus(shell, this.busyText, true);
     if (this.busy && !this.busyText) shell.createDiv({ cls: "mt-task-slot" });
     if (draft.generated !== null) {
       this.renderPreview(shell, draft, updates);
@@ -2431,12 +2460,20 @@ var JournalView = class extends obsidian.ItemView {
     const { current, edit, previous, next } = writingNavigation(draft);
     // On return to the tab mid-request, show the submitted question in the
     // same editor. The draft itself has already advanced to the next step.
-    const waiting = this.followUpStartedAt != null;
+    const waiting = this.followUp?.draft === draft;
     const past = waiting ? previous : current;
     const activeCoreStep = Math.max(1, draft.step);
     const coreQuestion = coreQuestions[activeCoreStep - 1];
     const question = past?.question ?? coreQuestion ?? draft.pendingQuestion;
     const sheet = container.createEl("section", { cls: "mt-record-sheet" });
+    if (this.busy && !this.busyText) {
+      // The task row may be minimized. Keep the current state clear in either case.
+      sheet.createDiv({ cls: "mt-record-heading", text: "正在整理日记…", attr: { role: "heading", "aria-level": "1" } });
+      sheet.createEl("p", { text: "校样生成后，你可以修改再保存。" });
+      this.renderRatings(sheet, draft, () => {});
+      this.renderTimelineHistory(container, draft);
+      return;
+    }
     if (question === null) {
       const more = draft.adaptiveCount < adaptiveQuestionLimit;
       sheet.createDiv({
@@ -2460,7 +2497,11 @@ var JournalView = class extends obsidian.ItemView {
       if (!local) {
         const generate = actions.createEl("button", { cls: "mod-cta", text: "整理成日记", attr: { type: "button" } });
         generate.disabled = this.busy;
-        generate.addEventListener("click", () => void this.generateEntry(draft));
+        generate.addEventListener("click", () => {
+          if (generate.disabled || !generate.isConnected || this.busy || !this.isCurrentWritingDraft(draft)) return;
+          generate.disabled = true;
+          this.generateEntry(draft);
+        });
       }
       this.renderTimelineHistory(container, draft);
       return;
@@ -2651,18 +2692,28 @@ var JournalView = class extends obsidian.ItemView {
       setup.addEventListener("click", () => this.plugin.openSettings());
     }
     const originalSave = !past && this.renderOriginalSave(actions, draft, direct, answer, question, isAdaptiveQuestion);
+    const finalQuestion = !past && step >= total && (isAdaptiveQuestion || adaptiveQuestionLimit === 0);
     const submit = direct ? originalSave : actions.createEl("button", {
       cls: "mod-cta",
-      text: past || (!isAdaptiveQuestion && step < coreQuestions.length) ? "下一题" :
-        adaptiveQuestionLimit > 0 ? "继续" : "整理成日记",
+      text: finalQuestion ? "" : past || !isAdaptiveQuestion && step < total ? "下一题" : "继续",
       attr: { type: "button", "aria-keyshortcuts": "Control+Enter Meta+Enter" }
     });
     if (!direct) {
+      if (finalQuestion) {
+        const label = submit.createSpan();
+        const sync = () => label.setText(!answer.value.trim() && canFinishWriting(draft, false) ? "跳过并整理" : "整理成日记");
+        sync();
+        answer.addEventListener("input", sync);
+      }
       obsidian.setIcon(submit.createSpan({ attr: { "aria-hidden": "true" } }), "arrow-right");
       submit.disabled = this.busy;
     }
     const advance = (action: () => Promise<void>) => {
       if (answer.disabled || answer.readOnly || this.busy) return;
+      if (container.querySelector(".mind-trace-history-edit-form")) {
+        showMindTraceNotice("请先完成回答的修改");
+        return;
+      }
       answer.readOnly = true;
       for (const control of container.querySelectorAll<HTMLButtonElement | HTMLInputElement>("button, input")) control.disabled = true;
       void action().catch(error => {
@@ -2686,6 +2737,10 @@ var JournalView = class extends obsidian.ItemView {
       }
       const value = answer.value.trim();
       if (value.length === 0) {
+        if (finalQuestion && canFinishWriting(draft, false)) {
+          advance(() => this.persistAndGenerate(draft));
+          return;
+        }
         showMindTraceFieldError(answer, "先写下一点内容再继续");
         return;
       }
@@ -2702,7 +2757,7 @@ var JournalView = class extends obsidian.ItemView {
         answer.dispatchEvent(new this.ownerWindow.Event("input", { bubbles: true }));
         answer.focus({ preventScroll: true });
       });
-    } else if (!direct && coreQuestion !== void 0 && configuredCoreQuestionSkippable(draft)[activeCoreStep - 1]) {
+    } else if (!direct && !finalQuestion && coreQuestion !== void 0 && configuredCoreQuestionSkippable(draft)[activeCoreStep - 1]) {
       const skipCore = actions.createEl("button", {
         cls: "mt-record-link", text: "跳过这题",
         attr: { type: "button" }
@@ -2723,17 +2778,23 @@ var JournalView = class extends obsidian.ItemView {
         advance(() => this.skipCoreQuestion(draft));
       });
     }
-    if (!past && !direct && coreQuestion === void 0) {
-      const skip = actions.createEl("button", {
-        cls: "mt-record-link", text: "跳过并整理",
-        attr: { type: "button" }
+    if (!past && !direct && !finalQuestion) {
+      const finish = actions.createEl("button", {
+        cls: "mt-record-link mt-finish-writing",
+        attr: { type: "button", title: "把已答内容和当前输入一起整理成日记，不再追问" }
       });
-      skip.disabled = this.busy;
-      skip.addEventListener("click", () => {
-        rememberSkippedQuestion(draft, question, "adaptive", `adaptive:${draft.adaptiveCount}:${question}`, answer.value);
-        draft.pendingQuestion = null;
-        delete draft.inputBuffer;
-        advance(() => this.persistAndGenerate(draft));
+      const syncFinish = () => {
+        const hasInput = !!answer.value.trim();
+        finish.hidden = !canFinishWriting(draft, hasInput);
+        finish.setText(isAdaptiveQuestion && !hasInput ? "跳过并整理" : "直接整理");
+      };
+      syncFinish();
+      answer.addEventListener("input", syncFinish);
+      finish.disabled = this.busy;
+      finish.addEventListener("click", () => {
+        const value = answer.value.trim();
+        if (!answer.isConnected || !this.isCurrentWritingDraft(draft) || !canFinishWriting(draft, !!value)) return;
+        advance(() => value ? this.submitAnswer(draft, question, value, !isAdaptiveQuestion, true) : this.persistAndGenerate(draft));
       });
     }
     actions.appendChild(submit);
@@ -3172,7 +3233,7 @@ var JournalView = class extends obsidian.ItemView {
     this.lastShownCallback = null;
     await this.advanceAfterCoreQuestion(draft);
   }
-  async submitAnswer(draft, question, answer, core) {
+  async submitAnswer(draft, question, answer, core, finish = false) {
     if (draft.answers.every(item => item.kind === "quick")) {
       this.sessionCallbackCount = 0;
       this.lastShownCallback = null;
@@ -3187,7 +3248,8 @@ var JournalView = class extends obsidian.ItemView {
     }
     recordAnswer(draft, question, answer, core);
     try {
-      await this.advanceAfterCoreQuestion(draft);
+      if (finish) await this.persistAndGenerate(draft);
+      else await this.advanceAfterCoreQuestion(draft);
     } finally {
       // Keep the reference visible if the waiting page has to be remounted.
       if (this.lastShownCallback === answeredCallback) this.lastShownCallback = null;
@@ -3200,48 +3262,80 @@ var JournalView = class extends obsidian.ItemView {
       return;
     }
     await this.plugin.setDraft(draft);
-    if (coreComplete) this.generateEntry(draft);
+    if (coreComplete && this.isCurrentWritingDraft(draft)) this.generateEntry(draft);
+  }
+  private isCurrentWritingDraft(draft) {
+    return this.leaf.view === this && !this.plugin.unloading && this.plugin.isPrivacyUnlocked() && this.plugin.draft === draft;
+  }
+  private async requestFollowUp(draft, signal: AbortSignal) {
+    const recalled = await this.recallJournalMemory(draft, "follow-up");
+    if (signal.aborted || !this.isCurrentWritingDraft(draft)) return null;
+    const callbacks = this.sessionCallbackCount === 0 && !callbackShownToday(this.plugin.callbackHistory)
+      ? { history: this.plugin.callbackHistory, now: draftEntryDateTime(draft) } : undefined;
+    const { history, candidates } = recalled ? writingMaterials(recalled, callbacks) : { history: "", candidates: [] };
+    const decision = await generateFollowUp(this.plugin.createProvider(signal), draft, history, candidates, []);
+    return { decision, candidates, recalled };
   }
   async decideFollowUp(draft, saveAnswer = false) {
+    if (this.busy) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const stopped = new Promise<null>(resolve => signal.addEventListener("abort", () => resolve(null), { once: true }));
+    const current = () => this.isCurrentWritingDraft(draft);
     let shouldGenerate = false;
-    await this.runBusy("正在准备一个贴合你的追问…", async () => {
-      // Enter the busy state before notifying draft listeners. Otherwise
-      // they replace the editor with the end-of-questions prompt first.
-      if (saveAnswer) await this.plugin.setDraft(draft);
-      const recalled = await this.recallJournalMemory(draft, "follow-up");
-      const history = recalled ? memoryContext(recalled) : "";
-      let candidates = [];
-      if (recalled && this.sessionCallbackCount === 0 && !callbackShownToday(this.plugin.callbackHistory)) {
-        candidates = recalled.items.filter(item => !["resolved", "paused"].includes(item.status) && item.kind !== "preference").map(item => ({
-          id: `shared-${item.id}`, sourceId: item.id, kind: "event", date: item.end,
-          title: `${MEMORY_KIND_LABELS[item.kind]}：${item.text.slice(0, 100)}`, summary: item.text,
-          filePath: item.sources[0]?.filePath ?? "", sessionIndex: item.sources[0]?.sessionIndex ?? 0,
-          eventIndex: item.sources[0]?.eventIndex
-        })).filter(candidate => repetitionPenalty(candidate, this.plugin.callbackHistory, draftEntryDateTime(draft)) === 0).slice(0, 3);
+    const wait: FollowUpWait = {
+      draft, startedAt: Date.now(), skipped: false,
+      skip: () => {
+        if (this.followUp !== wait || signal.aborted || !current()) return;
+        wait.skipped = true;
+        controller.abort();
+      },
+      cancelFromPlugin: () => {
+        wait.skipped = false;
+        controller.abort();
       }
-      const decision = await generateFollowUp(
-        this.plugin.createProvider(),
-        draft,
-        history,
-        candidates,
-        []
-      );
-      this.plugin.assertSharedMemoryCurrent(recalled);
-      if (decision.continue && draft.adaptiveCount < draftAdaptiveQuestionLimit(draft)) {
+    };
+    if (this.plugin.trackOperation?.(wait) === false) return;
+    try {
+      await this.runBusy("正在准备一个贴合你的追问…", async () => {
+        // Always finish saving the answer. Only the optional lookup and model call
+        // can lose this race, and neither is allowed to update the draft itself.
+        if (saveAnswer) await this.plugin.setDraft(draft);
+        if (!current()) return;
+        const result = signal.aborted ? null : await Promise.race([stopped, this.requestFollowUp(draft, signal)]);
+        if (!current()) return;
+        if (!result || signal.aborted) {
+          shouldGenerate = wait.skipped;
+          return;
+        }
+        const { decision, candidates, recalled } = result;
+        this.plugin.assertSharedMemoryCurrent(recalled);
+        if (!decision.continue || draft.adaptiveCount >= draftAdaptiveQuestionLimit(draft)) {
+          shouldGenerate = true;
+          return;
+        }
         draft.pendingQuestion = decision.question;
+        await this.plugin.setDraft(draft);
+        if (!current()) return;
+        // The waiting footer remains visible during the final local write.
+        if (signal.aborted) {
+          if (wait.skipped) {
+            draft.pendingQuestion = null;
+            await this.plugin.setDraft(draft);
+            shouldGenerate = true;
+          }
+          return;
+        }
         const selectedCandidate = candidates.find((candidate) => candidate.id === decision.usedCandidateId);
         if (selectedCandidate !== void 0 && !callbackShownToday(this.plugin.callbackHistory) && this.plugin.recordCallbackShown(selectedCandidate)) {
           this.sessionCallbackCount += 1;
           this.lastShownCallback = { question: decision.question, candidate: selectedCandidate };
         }
-        await this.plugin.setDraft(draft);
-      } else {
-        shouldGenerate = true;
-      }
-    }, "follow-up");
-    if (shouldGenerate) {
-      this.generateEntry(draft);
+      }, wait);
+    } finally {
+      this.plugin.untrackOperation?.(wait);
     }
+    if (shouldGenerate && current() && (!signal.aborted || wait.skipped)) this.generateEntry(draft);
   }
   generateEntry(draft, regenerate = false) {
     openMindTraceOperation(this.app, this.plugin, {
@@ -3288,21 +3382,20 @@ var JournalView = class extends obsidian.ItemView {
     });
   }
   async persistAndGenerate(draft) {
+    skipRemainingQuestions(draft);
+    this.lastShownCallback = null;
     await this.plugin.setDraft(draft);
-    this.generateEntry(draft);
+    if (this.isCurrentWritingDraft(draft)) this.generateEntry(draft);
   }
   async recallJournalMemory(draft, purpose: "journal" | "follow-up") {
-    return this.plugin.querySharedMemory({ purpose,
-      text: draft.answers.map(answer => answer.answer).join("\n"),
-      asOf: draftEntryDate(draft), beforeDate: draftEntryDate(draft), preferencesOnly: this.plugin.settings.historyDays === 0,
-      recentDays: this.plugin.settings.historyDays, historyDays: 365, limit: 12
-    });
+    return this.plugin.querySharedMemory(writingQuery(purpose, draft.answers.map(answer => answer.answer).join("\n"),
+      draftEntryDate(draft), this.plugin.settings.historyDays));
   }
   async generateEntryContent(draft, onProgress = null, signal = null) {
     onProgress?.({ stage: 1, total: 4, title: "读取记录上下文", detail: "正在读取与本次记录相关的近期日记。" });
     const provider = this.plugin.createProvider(signal);
     const recalled = await this.recallJournalMemory(draft, "journal");
-    const history = recalled ? memoryContext(recalled) : "";
+    const history = recalled ? writingMaterials(recalled).history : "";
     onProgress?.({ stage: 2, total: 4, title: "整理日记与事件", detail: "根据今天的原话整理经历和感受。" });
     const generated = await generateJournal(provider, draft, history, this.plugin.settings, []);
     onProgress?.({ stage: 3, total: 4, title: "核对来源", detail: "检查整理期间记录是否有变化。" });
@@ -3345,6 +3438,7 @@ var JournalView = class extends obsidian.ItemView {
       const snapshot = () => JSON.stringify([draft.answers, draft.inputBuffer, draft.ratings, draft.entryTime, draft.entryDate]);
       const before = snapshot();
       await this.plugin.setDraft(draft);
+      if (this.plugin.assertDaySynced) await this.plugin.assertDaySynced(draftEntryDate(draft));
       const check = () => {
         if (!this.plugin.isPrivacyUnlocked()) throw new Error("请先解锁心迹");
         if (this.plugin.draft !== draft || before !== snapshot()) throw new Error("草稿已在别处更新，请检查后再保存");
@@ -3396,18 +3490,18 @@ var JournalView = class extends obsidian.ItemView {
       backgroundSuccess: "心迹草稿已清除"
     });
   }
-  async runBusy(text, action, operation: "follow-up" | "save" = "save") {
+  async runBusy(text, action, followUp: FollowUpWait | null = null) {
     if (this.busy) {
       return;
     }
     this.busy = true;
     this.busyText = text;
-    this.followUpStartedAt = operation === "follow-up" ? Date.now() : null;
+    this.followUp = followUp;
     try {
-      const sheet = this.followUpStartedAt !== null && this.mode === "record"
+      const sheet = followUp && this.mode === "record"
         ? this.contentEl.querySelector<HTMLElement>(".mt-record.is-question") : null;
       if (sheet?.querySelector(".mt-record-writing")) {
-        renderFollowUpPause(this.writingScope, sheet, this.followUpStartedAt);
+        renderFollowUpPause(this.writingScope, sheet, followUp);
       } else {
         this.render(true);
       }
@@ -3417,8 +3511,8 @@ var JournalView = class extends obsidian.ItemView {
     } finally {
       this.busy = false;
       this.busyText = "";
-      this.followUpStartedAt = null;
-      if (this.leaf.view === this) {
+      this.followUp = null;
+      if (this.leaf.view === this && !this.plugin.unloading) {
         this.render(true);
       }
     }

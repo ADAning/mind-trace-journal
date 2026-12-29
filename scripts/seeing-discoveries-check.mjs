@@ -34,11 +34,15 @@ assert.equal(captureInquiryOrigin(cards[0].input, descriptor, history).sources.l
 assert.equal(run([descriptor, { ...descriptor, filePath: "周记副本.md" }]).length, 1);
 assert.equal(run(undefined, undefined, { reviewState: { narrativeCallbacks: [{ id: callback.id, feedback: { value: "rejected" } }] } }).length, 0);
 assert.equal(run(undefined, undefined, { reviewState: { rejectedClaims: [{ statement: callback.text }] } }).length, 0);
+assert.equal(run(undefined, undefined, { reviewState: { rejectedClaims: [{ statement: callback.text, rejectedAt: "2026-06-01" }] } })[0].text,
+  callback.text, "later feedback cannot change the historical result");
 for (const status of ["paused", "needs-review", "rejected", "expired"]) {
   assert.equal(run(undefined, undefined, { memories: [{ ...memory, status }] }).length, 0);
 }
 const correction = { ...memory, revision: "edit", status: "confirmed", text: "只是想见见朋友。", retrievalText: callback.text };
 assert.equal(run(undefined, undefined, { memories: [correction] })[0].text, correction.text);
+assert.ok(!run(undefined, undefined, { memories: [{ ...correction, knownAt: "2026-05-10" }], privacyThrough: "2026-05-15" })
+  .some(card => card.text === correction.text), "a newer privacy cutoff cannot add a later interpretation");
 assert.equal(run(undefined, undefined, { memories: [{ ...correction, sources: [memory.sources[0]] }] }).length, 0);
 const personal = { maturity: { stage: "personal" }, inquiry: { question: cards[0].question }, evidence: refs.map(r => ({ sourceId: r.eventId })) };
 assert.equal(run(undefined, undefined, { snapshots: [personal] }).length, 0);
@@ -358,6 +362,31 @@ async function checkSeeingContinuity() {
   assert.equal(joined.sources[1].fingerprint, month.monthEvidence(piano[1]).fingerprint, "a user alias never alters a source fingerprint");
   const thread = { threads: [{ id: "hand", title: "一起排练", eventIds: piano.map(e => e.id) }] };
   assert.equal(run(piano, { longMemory: thread }).clues[0].title, "一起排练");
+  const eventRefs = piano.map(r => ({ eventId: r.id, date: r.date }));
+  const apartPractice = feedbackRule("apart", eventRefs);
+  const { eventRelations } = await loadWeeklyTestModule("src/memory-relations.ts");
+  const indexed = { eventRecords: piano, entries: [], relations: eventRelations(piano, thread, today) };
+  const reuse = (extra = {}) => local.seeingReading([], indexed, { today, longMemory: thread, ...extra }).clues;
+  assert.equal(reuse()[0].title, "一起排练");
+  assert.equal(reuse({ readingFeedback: [feedbackRule("pause", [eventRefs[1]])] }).length, 0,
+    "reusing the index does not reuse visibility decisions");
+  assert.equal(reuse({ readingFeedback: [apartPractice] }).length, 0);
+  assert.equal(reuse({ longMemory: aliases })[0].title, "四重奏排练");
+  assert.equal(reuse({ today: "2026-03-15" }).length, 0);
+  for (const memory of [thread, aliases]) {
+    assert.equal(run(piano, { longMemory: memory, readingFeedback: [apartPractice] }).clues.length, 0,
+      "a shared relation never overrides a split");
+    assert.equal(run(piano, { longMemory: memory, today: "2026-03-15", privacyThrough: today }).clues.length, 0,
+      "a later privacy check cannot expand the date range");
+    const restored = { id: "event:" + piano[0].id, revision: "undo", status: "active", knownAt: today,
+      text: piano[0].summary, retrievalText: piano[0].summary };
+    assert.equal(run(piano, { longMemory: memory, memories: [restored] }).clues.length, 1);
+    assert.equal(run(piano, { longMemory: memory, memories: [{ ...restored, text: "更正了原来的想法" }] }).clues.length, 0);
+    assert.equal(run(piano, { longMemory: memory, callbackHistory: [{ id: restored.id, feedback: "rejected", date: today }] }).clues.length, 0);
+  }
+  const otherPeople = piano.map((r,i) => ({ ...r, elements: [{ kind: "person", name: i ? "青青" : "阿青" }] }));
+  assert.equal(run(otherPeople, { longMemory: { groups: [{ id: "same", label: "阿青", kind: "entity", members: ["person:青青","person:阿青"] }] } }).clues.length, 0,
+    "an alias for a person alone does not connect unrelated events");
   assert.equal(run(piano.map(e => ({ ...e, elements: piano[0].elements }))).clues[0].title, "室内乐排练");
   const previous = { ...past, inquiry: { ...inquiry, question: "下次怎么准备？" }, evidence: [{ sourceId: piano[0].id }], maturity: { stage: "personal" } };
   assert.equal(run(piano, { snapshots: [previous], longMemory: thread }).followups.get("q1").sources[0].eventId, piano[1].id);

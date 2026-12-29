@@ -327,6 +327,17 @@ function dateValue(value: unknown): string {
   return typeof value === "string" && DATE_PATTERN.test(value) ? value : "";
 }
 
+// markReviewStateDirty records the *first* change as an ISO instant. The
+// latest edit can be much later. Losing the first timestamp on reload also
+// causes loadPluginData to rewrite the entire synced file just for opening it.
+function dirtySinceValue(value: unknown, fallback: string): string {
+  if (typeof value !== "string") return fallback;
+  const date = dateValue(value);
+  if (date) return date;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) && new Date(parsed).toISOString() === value ? value : fallback;
+}
+
 function periodValue(value: unknown, fallback: { start: string; end: string } = { start: "", end: "" }): { start: string; end: string } {
   if (!isRecord(value)) return { ...fallback };
   const start = dateValue(value.start);
@@ -649,7 +660,7 @@ export function normalizeReviewState(value: unknown, now: Date): ReviewState {
     revision: Number.isInteger(value.revision) && value.revision >= 0 ? value.revision : 0,
     updatedAt,
     dirty,
-    dirtySince: dirty ? dateValue(value.dirtySince) || updatedAt : "",
+    dirtySince: dirty ? dirtySinceValue(value.dirtySince, updatedAt) : "",
     dirtySourcePaths,
     evidence: retainedEvidence,
     comparisons,

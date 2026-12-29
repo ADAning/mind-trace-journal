@@ -181,10 +181,14 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 61%;
+  object-position: 50% var(--mt-landscape-focal-y, 61%);
   filter: saturate(.78);
-  mask-image: linear-gradient(90deg, transparent, #0001 6%, #000c 21%, #000 32%, #000 91%, transparent), linear-gradient(transparent, #000 10%, #000 89%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #0001 6%, #000c 21%, #000 32%, #000 91%, transparent), linear-gradient(transparent, #000 10%, #000 var(--mt-landscape-bank, 89%), transparent);
   mask-composite: intersect;
+}
+.mind-trace-view .mt-native-home .mt-home-art canvas.has-river-lights {
+  --mt-landscape-focal-y: 96%;
+  --mt-landscape-bank: 91%;
 }
 .mind-trace-view .mt-native-home .mt-home-copy {
   position: relative;
@@ -517,13 +521,6 @@
   .mind-trace-view .mt-native-home .mind-trace-home-draft { grid-template-columns: minmax(0, 1fr); }
 }
 .mind-trace-view .mt-native-pane button:focus-visible { outline: var(--border-width, 1px) solid var(--background-modifier-border-focus, var(--text-accent)); box-shadow: var(--input-focus, none); outline-offset: 3px; }
-.modal.mt-landscape-modal { width: min(92vw, 1060px); max-width: 95vw; }
-.mt-landscape-modal canvas { width: 100%; height: auto; display: block; }
-.mt-landscape-modal .mt-landscape-legend { margin-block: 15px; }
-.mt-landscape-modal .mt-landscape-legend p { margin-block: 6px; }
-.mt-landscape-modal .mt-landscape-legend small { color: var(--text-muted); }
-.mt-landscape-modal .mt-landscape-save { gap: 8px; }
-.mt-landscape-modal .mt-action-icon { display: inline-flex; }
 .mind-trace-view .mt-native-home .mt-home-seeing {
   position: relative;
 }
@@ -577,38 +574,6 @@
 .mind-trace-view .mt-native-pane .mind-trace-tabpanel :where(h1) { font-size: var(--mt-display); }
 .mind-trace-view .mt-native-pane .mind-trace-tabpanel :where(h2) { font-size: var(--mt-title); }
 .mind-trace-view .mt-native-pane .mind-trace-tabpanel :where(h3) { font-size: var(--mt-reading); }
-.mt-landscape-modal :is(.mt-landscape-stages, .mt-landscape-actions, .mt-landscape-seasons) {
-  display: flex;
-  align-items: center;
-  gap: var(--size-4-2);
-  flex-wrap: wrap;
-}
-.mt-landscape-modal .mt-landscape-stages { margin-block-start: var(--size-4-4); }
-.mt-landscape-modal .mt-landscape-actions { justify-content: space-between; }
-.mt-landscape-modal .mt-landscape-seasons { gap: var(--size-4-1); }
-.mt-landscape-modal button:is(.mt-stage, .mt-season) {
-  box-shadow: none;
-  font-size: var(--font-ui-small);
-  background: transparent;
-  color: var(--text-muted);
-  padding-inline: 10px;
-  min-width: 0;
-}
-.mt-landscape-modal button.mt-stage {
-  flex: 1 1 48px;
-  position: relative;
-  border-block-start: 2px solid var(--background-modifier-border);
-  border-radius: 0;
-  white-space: nowrap;
-  padding-inline: 2px;
-}
-.mt-landscape-modal button:is(.mt-stage, .mt-season):hover { background: var(--background-modifier-hover); }
-.mt-landscape-modal button[aria-pressed="true"] {
-  color: var(--text-accent);
-  background: var(--background-modifier-active-hover);
-  border-color: var(--interactive-accent);
-  font-weight: var(--font-semibold);
-}
 @container mt-pane (max-width: 980px) {
   .mind-trace-view .mt-native-pane .mind-trace-nav :is(button.mind-trace-nav-item, button.mt-nav-tool) {
     font-size: var(--font-ui-small);
@@ -662,8 +627,11 @@
     margin-inline: -4.5%;
     aspect-ratio: 2.78;
   }
+  .mind-trace-view .mt-native-home .mt-home-hero button.mt-home-art:has(.has-river-lights) {
+    aspect-ratio: 2.48;
+  }
   .mind-trace-view .mt-native-home .mt-home-art canvas {
-    mask-image: linear-gradient(90deg, transparent, #000 10%, #000 93%, transparent), linear-gradient(transparent, #000 15%, #000 85%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 10%, #000 93%, transparent), linear-gradient(transparent, #000 15%, #000 var(--mt-landscape-bank, 85%), transparent);
   }
   .mind-trace-view .mt-native-home .mt-home-copy .mt-home-trail { order: 5; inline-size: 100%; margin: 4px 0 16px; }
   .mind-trace-view .mt-native-home .mt-home-list button.mt-home-entry { gap: 12px; padding: 12px 0; }

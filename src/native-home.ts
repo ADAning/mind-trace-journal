@@ -1,18 +1,27 @@
 import { inspectionLink } from "./journal-inspection-ui";
-import { App, Component, Modal, TFile, setIcon } from "obsidian";
+import { App, Component, TFile, setIcon } from "obsidian";
 import { addLocalDays, localDateString, parseLocalDate } from "./date-utils";
 import { readParsedJournal } from "./saved-journal";
 import { renderJournalThumbnail } from "./journal-thumbnail";
-import { renderLandscape, landscapeStage, landscapeSeason, landscapeMilestones } from "./landscape";
+import { renderLandscape, landscapeDetail, landscapeStage } from "./landscape";
+import { buildAlbum, type AlbumEntry } from "./landscape/album";
+import { drawMemoryLanterns } from "./landscape/lanterns";
+import { LandscapeModal, type LandscapeSource } from "./landscape/modal";
 import { renderHomeTrail, renderHomePulse } from "./home-pulse";
 import { draftAt } from "./dated-drafts";
 
 type DayEntry = { date: string; filePath: string; themes: string[]; mood?: number; energy?: number; stress?: number };
+type AlbumSnapshot = { entries: AlbumEntry[] };
 type HomeView = {
   app: App;
-  plugin: { isPrivacyUnlocked(): boolean; draft: unknown; openQuickEntry(): void };
+  plugin: {
+    isPrivacyUnlocked(): boolean;
+    draft: unknown;
+    openQuickEntry(): void;
+    historyIndex: { snapshot: AlbumSnapshot | null; load(): Promise<AlbumSnapshot> };
+  };
   startWizard(date?: string): Promise<void>;
-  openJournalFile(path: string): Promise<void>;
+  openJournalFile(path: string, sessionIndex?: number, focus?: { kind: "highlight"; start: number; text: string }): Promise<void>;
   openWeeklyReportFile(path: string): Promise<void>;
   showJournalHistory(focusSearch: boolean): void;
   setMode(mode: string): void;
@@ -58,91 +67,85 @@ export function homeBrand(mark: HTMLElement) {
 
 const isDark = (el: HTMLElement) => el.ownerDocument.body.classList.contains("theme-dark");
 
-class LandscapeModal extends Modal {
-  private canvas: HTMLCanvasElement;
-  constructor(app: App, private count: number, private today: Date, private closed: () => void) {
-    super(app);
-    this.preview = landscapeStage(count).days;
-    this.season = today;
-  }
-  private preview: number;
-  private season: Date;
-  private description: HTMLElement;
-  private status: HTMLElement;
-  private reset: HTMLButtonElement;
-
-  onOpen() {
-    this.modalEl.addClass("mt-landscape-modal");
-    this.canvas = this.contentEl.createEl("canvas", { attr: { role: "img" } });
-    const track = this.contentEl.createDiv({ cls: "mt-landscape-stages", attr: { role: "group", "aria-label": "预览生长阶段" } });
-    for (const milestone of landscapeMilestones) {
-      const button = homeAction(track, `${milestone} 天`, "", () => {
-        this.preview = milestone;
-        this.refresh();
-      }, "mt-stage");
-      button.dataset.days = String(milestone);
-      button.title = landscapeStage(milestone).title;
-    }
-    const legend = this.contentEl.createDiv({ cls: "mt-landscape-legend", attr: { "aria-live": "polite" } });
-    this.status = legend.createEl("strong");
-    this.description = legend.createEl("p");
-    const controls = this.contentEl.createDiv({ cls: "mt-landscape-actions" });
-    const seasons = controls.createDiv({ cls: "mt-landscape-seasons", attr: { role: "group", "aria-label": "预览四季" } });
-    for (const month of [3, 6, 9, 12]) {
-      const date = new Date(this.today.getFullYear(), month - 1, 1);
-      homeAction(seasons, landscapeSeason(date), "", () => {
-        this.season = date;
-        this.refresh();
-      }, "mt-season");
-    }
-    this.reset = homeAction(controls, "回到今天", "", () => {
-      this.season = this.today;
-      this.preview = landscapeStage(this.count).days;
-      this.refresh();
-    }, "mt-landscape-reset");
-    homeAction(controls, "保存画卷", "download", () => {
-      const link = this.contentEl.createEl("a");
-      link.download = `心迹-${landscapeStage(this.preview).title}-${landscapeSeason(this.season)}.png`;
-      link.href = this.canvas.toDataURL("image/png");
-      link.click();
-      link.remove();
-    }, "mt-landscape-save");
-    this.refresh();
-  }
-
-  refresh() {
-    if (!this.canvas || !this.description) return;
-    const stage = landscapeStage(this.preview);
-    const season = landscapeSeason(this.season);
-    const current = this.preview === landscapeStage(this.count).days && season === landscapeSeason(this.today);
-    this.setTitle(stage.title);
-    this.description.setText(stage.description);
-    this.status.setText(`${season} · ${current ? "累计记录 " + this.count + " 天" : "预览第 " + stage.days + " 天的画卷"}`);
-    this.reset.disabled = current;
-    for (const button of this.contentEl.querySelectorAll<HTMLButtonElement>(".mt-stage")) {
-      button.setAttribute("aria-pressed", String(Number(button.dataset.days) === stage.days));
-    }
-    for (const button of this.contentEl.querySelectorAll(".mt-season")) {
-      button.setAttribute("aria-pressed", String(button.textContent === season));
-    }
-    this.canvas.setAttribute("aria-label", stage.description);
-    renderLandscape(this.canvas, this.preview, isDark(this.contentEl), this.season);
-  }
-  onClose() { this.contentEl.empty(); this.closed(); }
-}
-
 /** One lifetime per unlocked home page, including any enlarged painting. */
 export class NativeHome extends Component {
-  private modal: LandscapeModal | null = null;
+  private source: LandscapeSource;
   private active = false;
   private today = new Date();
   private canvas: HTMLCanvasElement;
   private recent: HTMLElement;
-  constructor(private view: HomeView, private host: HTMLElement, private days: DayEntry[]) { super(); }
+  constructor(private view: HomeView, private host: HTMLElement, private days: DayEntry[], private modal: LandscapeModal | null = null) {
+    super();
+  }
+
+  // Observation results rebuild the underlying home page. Transfer an open
+  // painting only when the same unlocked view is staying on the home tab.
+  takeLandscape() {
+    const modal = this.modal;
+    this.modal = null;
+    return modal;
+  }
+
+  private album(snapshot?: AlbumSnapshot) {
+    // The home calendar's validated dates determine growth. The history
+    // index supplies all anchored lines, including separate same-day notes.
+    const dates = new Set(this.days.map(entry => entry.date));
+    const withLines = snapshot?.entries.filter(entry => entry.keptLines?.length && dates.has(entry.date)) ?? [];
+    return buildAlbum([...this.days, ...withLines], this.today);
+  }
+
+  private async loadLights() {
+    if (!this.active || !this.view.plugin.isPrivacyUnlocked()) return;
+    this.source.status = "loading";
+    this.modal?.update(this.source);
+    try {
+      const snapshot = await this.view.plugin.historyIndex.load();
+      if (!this.active || !this.view.plugin.isPrivacyUnlocked()) return;
+      this.source = { ...this.source, album: this.album(snapshot), status: "ready" };
+    } catch {
+      if (!this.active || !this.view.plugin.isPrivacyUnlocked()) return;
+      this.source.status = "failed";
+    }
+    this.redraw();
+    this.modal?.update(this.source);
+  }
+
+  private landscapeLabel() {
+    const { total, seed, lights } = this.source.album.current;
+    const hint = lights.length ? "点河灯读划线" : total ? "按年或按季回看" : "预览四季";
+    const detail = landscapeDetail(total, this.today, seed);
+    const name = `放大画卷 · ${landscapeStage(total).title} · 累计记录 ${total} 天 · ${hint}`;
+    return detail ? name + "。" + detail : name;
+  }
+
+  private redraw() {
+    if (!this.active || !this.view.plugin.isPrivacyUnlocked()) return;
+    const today = this.source.album.current;
+    const dark = isDark(this.host);
+    renderLandscape(this.canvas, today.total, dark, this.today, today.seed);
+    drawMemoryLanterns(this.canvas, today.lights.length, dark, today.lights);
+    this.canvas.toggleClass("has-river-lights", today.lights.length > 0);
+    const spot = this.canvas.parentElement;
+    const label = this.landscapeLabel();
+    spot.title = label;
+    spot.setAttribute("aria-label", label);
+  }
 
   hero() {
     const { view, days, today } = this;
     const todayKey = localDateString(today);
+    const snapshot = view.plugin.historyIndex?.snapshot;
+    this.source = {
+      album: this.album(snapshot),
+      status: snapshot || !days.length ? "ready" : "loading",
+      isUnlocked: () => this.active && view.plugin.isPrivacyUnlocked(),
+      retry: () => { void this.loadLights(); },
+      closed: () => { this.modal = null; },
+      openLine: line => {
+        if (!this.active || !view.plugin.isPrivacyUnlocked()) return;
+        void view.openJournalFile(line.filePath, line.sessionIndex ?? 0, { kind: "highlight", start: line.start, text: line.text });
+      }
+    };
     const dayMap = new Map(days.map(entry => [entry.date, entry.filePath]));
     const onDay = (date: string) => {
       const path = dayMap.get(date);
@@ -150,10 +153,9 @@ export class NativeHome extends Component {
       else if (date <= todayKey) void view.startWizard(date);
     };
     const hero = this.host.createDiv({ cls: "mt-home-hero" });
-    const title = landscapeStage(days.length).title;
-    const show = homeAction(hero, `放大画卷 · ${title} · 累计记录 ${days.length} 天`, "", () => {
-      if (!view.plugin.isPrivacyUnlocked() || this.modal) return;
-      this.modal = new LandscapeModal(view.app, days.length, today, () => { this.modal = null; });
+    const show = homeAction(hero, this.landscapeLabel(), "", () => {
+      if (!this.active || !view.plugin.isPrivacyUnlocked() || this.modal) return;
+      this.modal = new LandscapeModal(view.app, this.source);
       this.modal.open();
     }, "mt-home-art", true);
     this.canvas = show.createEl("canvas", { attr: { "aria-hidden": "true" } });
@@ -238,10 +240,11 @@ export class NativeHome extends Component {
   onload() {
     this.active = true;
     const win = this.host.ownerDocument.defaultView;
+    if (this.source.status === "loading") void this.loadLights();
+    else this.modal?.update(this.source);
     const redraw = () => {
-      if (!this.active || !this.view.plugin.isPrivacyUnlocked()) return;
-      renderLandscape(this.canvas, this.days.length, isDark(this.host), this.today);
-      this.modal?.refresh();
+      this.redraw();
+      this.modal?.paint();
     };
     this.registerEvent(this.view.app.workspace.on("css-change", redraw));
     if (win) {

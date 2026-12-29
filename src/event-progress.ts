@@ -257,11 +257,14 @@ export class JournalProgress extends Component {
     const live = () => token === this.generation && host.isConnected && this.plugin.isPrivacyUnlocked();
     const state = this.plugin.longMemory;
     const { confirmation, ids, confirmedIds, threads, next } = eventConnections(state, source.id);
+    const hasProgress = Boolean(confirmation || threads.length || ids.size > 1);
     host.empty();
     const head = host.createDiv({ cls: "mt-progress-head" });
-    const title = head.createDiv({ cls: "mt-progress-title" });
-    setIcon(title.createSpan({ cls: "mt-folio-icon", attr: { "aria-hidden": "true" } }), "git-branch");
-    title.createEl("strong", { text: "这件事的后续" });
+    if (hasProgress) {
+      const title = head.createDiv({ cls: "mt-progress-title" });
+      setIcon(title.createSpan({ cls: "mt-folio-icon", attr: { "aria-hidden": "true" } }), "git-branch");
+      title.createEl("strong", { text: "这件事的后续" });
+    }
     const controls = head.createDiv({ cls: "mt-progress-tools" });
     const withRecords = async (run: (records: Map<string, EventRef>, record: EventRef) => void | Promise<void>) => {
       try {
@@ -293,7 +296,7 @@ export class JournalProgress extends Component {
         }).finally(() => { if (live()) undo.disabled = false; });
       });
     };
-    if (!confirmation && !threads.length && ids.size === 1) return;
+    if (!hasProgress) return;
     const drawTimeline = (members: string[], records: Map<string, EventRef>, title: string) => {
       const timeline = threadTimeline({ id: "", title, eventIds: members }, members.map(id => records.get(id)).filter(Boolean));
       const list = host.createEl("ol", { cls: "mt-progress-line", attr: { "aria-label": title + "，按日期排列" } });

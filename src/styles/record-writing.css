@@ -221,6 +221,12 @@
     .mind-trace-view .mt-record.is-question .mt-record-actions { width: 100%; }
   }
   .mind-trace-view .mt-record.is-awaiting-followup .mt-record-clear { visibility: hidden; }
+  .mind-trace-view .mt-record .mt-record-actions .mt-finish-writing:enabled { cursor: pointer; }
+  .mind-trace-view .mt-record .mt-record-actions .mt-finish-writing:disabled { cursor: progress; }
+  .mind-trace-view .mt-record .mt-record-actions .mt-finish-writing:focus-visible {
+    outline: 2px solid var(--interactive-accent);
+    outline-offset: 3px;
+  }
   .mind-trace-view .mt-record.is-awaiting-followup textarea.mt-record-writing {
     cursor: text;
     caret-color: transparent;
@@ -250,6 +256,16 @@
     font-variant-numeric: tabular-nums;
     color: var(--text-muted);
     white-space: nowrap;
+  }
+  @container mt-record-footer (max-width: 410px) {
+    .mind-trace-view .mt-record .mt-writing-wait {
+      flex: 1 1 min-content;
+      justify-content: flex-start;
+      gap: 2px 6px;
+      font-size: var(--font-ui-small);
+      white-space: nowrap;
+    }
+    .mind-trace-view .mt-record .mt-writing-wait svg.mt-wait-landscape { width: 2.5em; }
   }
 }
 @media screen and (prefers-reduced-motion: no-preference) {

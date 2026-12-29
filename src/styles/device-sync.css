@@ -1,0 +1,122 @@
+/* Keep private text in the comparison. The editor only shows a small hint. */
+.mind-trace-view .mt-record .mt-draft-sync-note:not([hidden]) {
+  margin-block: 8px;
+  color: var(--text-accent);
+  font: var(--font-ui-small)/1.65 var(--font-interface);
+}
+.mind-trace-view .mt-record .mt-draft-sync-note[hidden] { display: none; }
+.mind-trace-view .mt-native-home .mt-sync-reminder,
+.modal.mt-sync-modal :is(.mt-sync-head,.mt-sync-actions,.mt-sync-end) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.mind-trace-view .mt-native-home .mt-sync-reminder {
+  justify-content: space-between;
+  margin-block: 16px;
+  padding: 6px 12px;
+  border-inline-start: 2px solid var(--interactive-accent);
+  background: var(--mt-wash);
+  font: var(--font-ui-small)/1.65 var(--font-interface);
+}
+.mind-trace-view .mt-native-home .mt-sync-reminder[hidden],
+.modal.mt-sync-modal :is(.mt-sync-hint,.mt-sync-feedback,.mt-sync-confirm):empty { display: none; }
+.mind-trace-view .mt-native-home .mt-sync-reminder button,
+.modal.mt-sync-modal .mt-sync-head button {
+  height: auto;
+  min-height: 34px;
+  padding: 4px 6px;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-accent);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+}
+.mind-trace-view .mt-native-home .mt-sync-reminder button:hover,
+.modal.mt-sync-modal .mt-sync-head button:enabled:hover { background: var(--background-modifier-hover); }
+.mind-trace-view .mt-native-home .mt-sync-reminder button:focus-visible,
+.modal.mt-sync-modal :is(button,summary,.mt-sync-text):focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+.modal.mt-native-dialog.mt-sync-modal { width: min(790px, calc(100vw - 24px)); }
+.modal.mt-sync-modal .modal-content { overflow-y: auto; }
+.modal.mt-sync-modal .mt-sync-head { justify-content: space-between; }
+.modal.mt-sync-modal :is(.mt-sync-head,.mt-sync-hint,.mt-sync-feedback,small,.mt-sync-version p,.mt-sync-confirm p) {
+  font: var(--font-ui-small)/1.65 var(--font-interface);
+  color: var(--text-muted);
+}
+.modal.mt-sync-modal :is(.mt-sync-hint,.mt-sync-feedback,.mt-sync-confirm p) {
+  white-space: pre-line;
+  margin: 5px 0 12px;
+}
+.modal.mt-sync-modal .mt-sync-feedback { color: var(--text-accent); }
+.modal.mt-sync-modal .mt-sync-compare {
+  padding-block: 4px;
+  border-block-start: 1px solid var(--mt-rule);
+}
+.modal.mt-sync-modal .mt-sync-compare summary {
+  padding-block: 9px;
+  cursor: pointer;
+}
+.modal.mt-sync-modal .mt-sync-compare summary small { margin-inline-start: .9em; }
+.modal.mt-sync-modal .mt-sync-compare summary:is(:hover,:focus-visible) { color: var(--text-accent); }
+.modal.mt-sync-modal .mt-sync-differences {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block-end: 12px;
+}
+.modal.mt-sync-modal .mt-sync-differences button {
+  color: var(--text-accent);
+  font-size: var(--font-ui-small);
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+}
+.modal.mt-sync-modal .mt-sync-differences button:hover { background: var(--background-modifier-hover); }
+.modal.mt-sync-modal .mt-sync-text mark {
+  background: color-mix(in srgb, var(--interactive-accent) 22%, transparent);
+  color: inherit;
+  box-decoration-break: clone;
+}
+.modal.mt-sync-modal .mt-sync-text mark.is-insertion {
+  border-inline-start: 2px solid var(--text-accent);
+}
+.modal.mt-sync-modal .mt-sync-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 20px 26px;
+  margin-block: 4px 14px;
+}
+.modal.mt-sync-modal .mt-sync-version {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.modal.mt-sync-modal .mt-sync-version > small { font-variant-numeric: tabular-nums; }
+.modal.mt-sync-modal .mt-sync-text {
+  margin-block: 10px 14px;
+  padding-inline-end: 8px;
+  max-block-size: min(38vh, 24rem);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  font: var(--mt-reading)/1.8 var(--font-text);
+}
+.modal.mt-sync-modal .mt-sync-actions { margin-block-start: auto; }
+.modal.mt-sync-modal .mt-sync-confirm {
+  margin-block: 10px;
+  padding: 12px 16px;
+  background: var(--mt-wash);
+}
+.modal.mt-sync-modal .mt-sync-end {
+  justify-content: flex-end;
+  margin-block-start: 12px;
+}
+@media print {
+  .modal.mt-sync-modal, .mind-trace-view .mt-native-home .mt-sync-reminder { display: none; }
+}

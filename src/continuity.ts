@@ -177,11 +177,17 @@ export function repetitionPenalty(candidate, history, now) {
   if (entries.length === 0) return 0;
   const latest = entries[0];
   if (latest?.feedback === "rejected" && daysSince(latest.date, now) <= 30) return 8;
-  const recentShown = entries.some((entry) => entry?.status === "shown" && daysSince(entry.date, now) <= 7);
-  if (recentShown) return 6;
-  const recentish = entries.some((entry) => entry?.status === "shown" && daysSince(entry.date, now) <= 14);
-  if (recentish) return 3;
-  return 0;
+  // Synced display history can postdate a backfilled day. An explicit
+  // rejection still takes precedence, but later displays aren't repeats yet.
+  const asOf = localDateString(now);
+  let penalty = 0;
+  for (const entry of entries) {
+    if (entry.status !== "shown" || entry.date > asOf) continue;
+    const age = daysSince(entry.date, now);
+    if (age <= 7) return 6;
+    if (age <= 14) penalty = 3;
+  }
+  return penalty;
 }
 export function growthCandidates(sessionText, calibrated, signals, options: any = {}) {
   const text = compactText(sessionText);
@@ -279,6 +285,10 @@ export function rankCallbackCandidates(sessionText, records, options: any = {}) 
 export function callbackCandidatesBlock(candidates) {
   const lines = [];
   for (const candidate of Array.isArray(candidates) ? candidates : []) {
+    if (candidate.memoryRef) {
+      lines.push(`- ${candidate.memoryRef}（${candidate.date}）`);
+      continue;
+    }
     const id = typeof candidate?.id === "string" ? candidate.id : "";
     const prefix = id.length > 0 ? `[候选 ID: ${id}] ` : "";
     if (candidate.kind === "open_loop") {

@@ -16,9 +16,11 @@ export function storeDraftInput(draft, key: string, question: string, text: stri
 export class DraftDataWriter {
   private active: Promise<void> | null = null;
   private pending: { data: unknown } | null = null;
-  constructor(private write: (data: any) => Promise<void>) {}
+  constructor(private write: (data: any) => Promise<void>,
+    private capture: (data: any) => unknown = data => JSON.parse(JSON.stringify(data))) {}
+  get busy() { return this.active !== null; }
   save(data: unknown): Promise<void> {
-    this.pending = { data: JSON.parse(JSON.stringify(data)) };
+    this.pending = { data: this.capture(data) };
     if (this.active === null) this.active = this.drain();
     return this.active;
   }

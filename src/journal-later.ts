@@ -4,6 +4,7 @@ import { addLocalDays, localDateString, parseLocalDate } from "./date-utils";
 import { factClause, laterSubject, namedEntities, withSubject, type LaterStage, type LaterSubject } from "./later-language";
 import { journalLines, linkedLineIds, pendingQuotes } from "./local-diary";
 import type { LongMemory } from "./long-memory";
+import { eventRelations } from "./memory-relations";
 import { readingGroupId, type readingPolicy } from "./reading-feedback";
 import { suggested } from "./reading-returns";
 import type { SeeingSource } from "./seeing-discoveries";
@@ -23,6 +24,7 @@ type Journal = {
 };
 type EventRow = { id: string; date: string; filePath: string; sessionIndex?: number; status?: string;
   summary?: string; title?: string; traces?: {evidence?: string}[] };
+type Relations = ReturnType<typeof eventRelations<EventRow>>;
 type Source = { entries: Journal[]; eventRecords?: EventRow[] };
 type Line = ReturnType<typeof journalLines>[number];
 type Start = { origin: SeeingSource; subject: LaterSubject | null; links: Set<string>; title: string };
@@ -59,51 +61,34 @@ function placement(start: Start, paragraphs: string[]) {
   return { paragraph, exact: false };
 }
 
-function recordMap(records: EventRow[], today: string) {
-  const unique = new Map<string, EventRow>();
-  const ambiguous = new Set<string>();
-  for (const event of records) {
-    if (!event.id || !event.filePath || !event.date || event.date > today) continue;
-    if (unique.has(event.id)) ambiguous.add(event.id);
-    unique.set(event.id, event);
-  }
-  for (const id of ambiguous) unique.delete(id);
-  return unique;
-}
-
 const pending = (event: { status?: string }) => event.status === "planned" || event.status === "uncertain";
 
 // Resolve an explicit event link to a single actual sentence at BOTH ends.
 // Never quote a summary or assign an ungrounded event to the first paragraph.
-function linkedStarts(entry: Journal, lines: Line[], records: Map<string, EventRow>, options: Options) {
+function linkedStarts(entry: Journal, lines: Line[], relations: Relations) {
   const result = new Map<string, { title: string; links: Set<string> }>();
-  const memory = options.longMemory;
-  if (!memory?.threads?.length && !memory?.followups?.length) return result;
-  for (const record of records.values()) {
+  for (const record of relations.events.values()) {
     if (keyOf(record) !== keyOf(entry) || record.date !== entry.date) continue;
     const ids = linkedLineIds(record, lines);
     if (ids.size !== 1) continue;
     const id = [...ids][0];
     const link = result.get(id) ?? { title: "", links: new Set<string>() };
-    const onward = memory.followups?.find(f => f.eventId === record.id && f.date <= options.today);
-    if (onward && ["ongoing", "resolved"].includes(onward.status) && records.has(onward.outcomeId)) {
-      link.links.add(onward.outcomeId);
-    }
-    for (const thread of memory.threads ?? []) {
-      if (!thread.eventIds.includes(record.id)) continue;
-      for (const related of thread.eventIds) {
-        if (records.get(related)?.date > entry.date) link.links.add(related);
-      }
-      if (thread.title) link.title = thread.title;
+    // A suggested project/alias match still needs the normal language and
+    // stage checks below. Only an explicit link can supply an anonymous end.
+    for (const [laterId, edge] of relations.related([record.id], "later")) {
+      if (edge.type !== "thread" && edge.type !== "outcome") continue;
+      link.links.add(laterId);
+      // A confirmed outcome outranks the thread, but has no title itself.
+      link.title ||= edge.title || relations.byEvent.get(record.id)?.find(t => t.type === "thread" && t.ids.has(laterId))?.title || "";
     }
     if (link.links.size) result.set(id, link);
   }
   return result;
 }
 
-function startsFor(entry: Journal, records: Map<string, EventRow>, options: Options) {
+function startsFor(entry: Journal, relations: Relations, options: Options) {
   const lines = journalLines(entry);
-  const linked = linkedStarts(entry, lines, records, options);
+  const linked = linkedStarts(entry, lines, relations);
   const entities = namedEntities(entry);
   const starts = new Map<string, Start>();
   for (const [i, line] of lines.entries()) {
@@ -203,8 +188,13 @@ export function journalLater(source: Source, options: Options): LaterStory[] {
   const anchors = source.entries.filter(e => e.filePath === options.filePath && (e.sessionIndex ?? 0) === (options.sessionIndex ?? 0));
   if (anchors.length !== 1 || !usable(anchors[0]) || anchors[0].date >= options.today) return [];
   const anchor = anchors[0];
-  const records = recordMap(source.eventRecords ?? [], options.today);
-  const starts = startsFor(anchor, records, options);
+  const manual = new Set([
+    ...(options.longMemory?.threads ?? []).flatMap(t => t.eventIds),
+    ...(options.longMemory?.followups ?? []).flatMap(f => [f.eventId, f.outcomeId])
+  ]);
+  const rows = manual.size ? (source.eventRecords ?? []).filter(e => e?.filePath && manual.has(e.id) && parseLocalDate(e.date)) : [];
+  const relations = eventRelations(rows, options.longMemory, options.today, options.policy);
+  const starts = startsFor(anchor, relations, options);
   if (!starts.length) return [];
   const later = source.entries.filter(e => e.date > anchor.date && e.date <= options.today && e.filePath !== anchor.filePath && usable(e))
     .sort((a,b) => a.date.localeCompare(b.date) || (a.sessionIndex ?? 0) - (b.sessionIndex ?? 0));
@@ -218,7 +208,7 @@ export function journalLater(source: Source, options: Options): LaterStory[] {
   const stories: LaterStory[] = [];
   const excludedQuotes = pendingQuotes(source.eventRecords ?? []);
   for (const start of starts) {
-    const points = collect(start, dates, records, options, excludedQuotes);
+    const points = collect(start, dates, relations.events, options, excludedQuotes);
     if (!points.length || options.dismissed?.includes(readingGroupId([start.origin, ...points.map(p => p.ref)]))) continue;
     stories.push({ title: start.title, origin: start.origin, points, ...placement(start, options.paragraphs) });
   }

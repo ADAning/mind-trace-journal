@@ -6,6 +6,7 @@ import { openSeeingSource } from "./seeing-source";
 import { composeFolio, type PageLandscape } from "./journal-folio";
 import { JournalProgress } from "./event-progress";
 import { mountParagraphEditing } from "./paragraph-editor";
+import { ratingAction } from "./rating-editor";
 import { JournalLaterReading } from "./journal-later-ui";
 import { readOriginal, literalTranscriptTitle, readSupplementedDiary, transcriptTitle } from "./original-journal";
 import { locateAnswer } from "./answer-reference";
@@ -27,7 +28,7 @@ import { viewpointSignalsFromRecords } from "./evidence";
 import { EventEditor, generateCallbackConversationReply, generateEventBackfill, generateJournal } from "./generation";
 import { renderJournalEvents, renderJournalSurface } from "./journal-surface";
 import { errorMessage } from "./journal-view";
-import { calculateStreaks, collectMetrics } from "./metrics";
+import { calculateStreaks, collectMetrics, updateMetricsFile, validScores } from "./metrics";
 import { renderPrivacyGate } from "./privacy";
 import { llmGenerationFromProvider, normalizeLlmGenerationMetadata } from "./llm-metadata";
 import { JournalRegenerationPreviewModal, attachLlmActivityStatus, captureMindTraceContext, confirmMindTraceFileDeletion, openMindTraceOperation, restoreMindTraceContext } from "./providers";
@@ -72,16 +73,9 @@ function sectionText(block, heading) {
 }
 function frontmatterNumberArray(frontmatter, key) {
   const value = frontmatter[key];
-  if (!Array.isArray(value)) {
-    throw new Error(`日记属性 ${key} 已损坏`);
-  }
-  const ratings = [];
-  for (const item of value) {
-    if (typeof item !== "number" || !Number.isInteger(item) || item < 1 || item > 5) {
-      throw new Error(`日记属性 ${key} 已损坏`);
-    }
-    ratings.push(item);
-  }
+  if (Array.isArray(value) && value.length > 1) throw new Error("每天只能为每项自评记一个分数");
+  const ratings = validScores(value);
+  if (!ratings) throw new Error(`日记属性 ${key} 应为 1–5 的整数列表，未评分时请填 []`);
   return ratings;
 }
 function frontmatterThemes(frontmatter) {
@@ -305,17 +299,17 @@ function parseRating(block, key, selfScore) {
   const section = sectionBlock(block, "状态对照");
   const label = RATING_LABELS[key];
   const row = new RegExp(
-    `^\\| ${label} \\| (\\d)\\/5 \\| (\\d)\\/5 \\|`,
+    `^\\| ${label} \\| (?:\\d/5|—) \\| (\\d)/5 \\|`,
     "m"
   ).exec(section);
   const reason = new RegExp(
     `^> - \\*\\*${label}\\*\\*：(.+)$`,
     "m"
   ).exec(section)?.[1];
-  if (row?.[2] === void 0) {
+  if (row?.[1] === void 0) {
     return { selfScore };
   }
-  const aiScore = Number(row[2]);
+  const aiScore = Number(row[1]);
   if (aiScore < 1 || aiScore > 5) {
     return { selfScore };
   }
@@ -335,7 +329,7 @@ function parseSavedJournal(content, frontmatter) {
   const fileVersion = Number(frontmatter["mind-trace-version"]);
   if (fileVersion !== JOURNAL_SCHEMA_VERSION) throw new Error("不支持的日记格式，请使用 Markdown 查看原文");
   const headings = [...content.matchAll(/^## (\d{2}:\d{2})\s*$/gm)];
-  if (headings.length !== 1 || Object.values(ratings).some((values) => values.length > 1)) {
+  if (headings.length !== 1) {
     throw new Error("日记格式无效：每天只能有一篇正文，每项最多记一个分数，请在 Markdown 中检查内容");
   }
   const sessions = [(() => {
@@ -1730,6 +1724,7 @@ var SavedJournalView = class extends obsidian.TextFileView {
       if (updated === source) return;
       invalidateParsedJournal(file.path);
       this.plugin.historyIndex.invalidate(file.path);
+      if ("ratings" in change) updateMetricsFile(this.app, file, parseFrontmatter(updated));
       this.plugin.emitMetricsChanged([file.path]);
       if (this.file !== file || this.leaf.view !== this || !this.plugin.isPrivacyUnlocked()) return;
       if (this.data === source) this.setViewData(updated, false);
@@ -1863,6 +1858,8 @@ var SavedJournalView = class extends obsidian.TextFileView {
           change => this.saveReadingChange(file, source, change));
         installReaderBar(rendered, this.plugin, rendered.querySelector(".mind-trace-saved-header-actions"), {
           kind: "日记", date: document2.date, readerPath: file?.path, journalTitle: document2.journalTitle,
+          ratings: canUpdate ? ratingAction(this.plugin, document2.date, session.ratings,
+            ratings => this.saveReadingChange(file, source, { ratings })) : undefined,
           readTitle: async path => {
             const neighbor = this.app.vault.getAbstractFileByPath(path);
             if (!(neighbor instanceof obsidian.TFile)) return "";

@@ -150,10 +150,12 @@ export function projectDocumentMemory(documents: MemoryDocument[], snapshot: any
 /** Keep old report prose from bypassing a revision already selected as a constraint. */
 export function applyReportMemoryConstraints(descriptors: any[], result: any) {
   const constraints = new Map((result?.constraints ?? []).map(c => [c.id, c]));
+  const excluded = new Set(result?.excludedIds ?? []);
   const revise = (value, id, weekly = false) => {
+    if (excluded.has(id) || value.evidenceRefs?.some(ref => excluded.has("event:" + ref.eventId))) return null;
     const constraint: any = constraints.get(id);
     if (!constraint) return value;
-    if (["rejected", "expired", "needs-review"].includes(constraint.status)) return null;
+    if (["rejected", "expired", "needs-review", "paused"].includes(constraint.status)) return null;
     return weekly ? { ...value, observation: constraint.text, question: "" } : { ...value, text: constraint.text, explanation: "", alternative: "", uncertainty: "用户已校准；以当前表述为准。" };
   };
   return descriptors.map(d => ({ ...d, report: { ...d.report,

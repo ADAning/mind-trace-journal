@@ -1,5 +1,13 @@
 .DS_Store
+# Obsidian vault settings, device state and iCloud placeholders
+.obsidian/
 data.json
+mt-state-v1-*.json
+mt-review-v1-*.json
+.data.json.icloud
+.mt-state-v1-*.json.icloud
+.mt-review-v1-*.json.icloud
+
 AGENTS.md
 node_modules/
 *.log

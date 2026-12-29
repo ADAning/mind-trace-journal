@@ -2,8 +2,11 @@ import { emptyReading, emptyResult, firstJournal, journalSearchLink } from "./em
 import { variedMatches } from "./history-recall";
 import { answerReference } from "./answer-reference";
 import { Modal, Setting, TFile } from "obsidian";
-import { localDateString } from "./date-utils";
-import { MemoryItem, MemoryStatus, MEMORY_KIND_LABELS, MEMORY_STATUS_LABELS, queryMemory } from "./shared-memory";
+import { localDateString, parseLocalDate, periodWeekStart } from "./date-utils";
+import { MemoryItem, MemoryStatus, MEMORY_KIND_LABELS, MEMORY_STATUS_LABELS, queryMemory, type MemoryQuery, type MemoryResult } from "./shared-memory";
+import { periodQuery, writingQuery } from "./memory-queries";
+import { writingMaterials } from "./follow-up-context";
+import { callbackShownToday } from "./continuity";
 
 function button(parent: HTMLElement, text: string, action: () => void) {
   const element = parent.createEl("button", { text, attr: { type: "button" } });
@@ -82,6 +85,89 @@ class MemoryEditor extends Modal {
     }); save.addClass("mod-cta");
   }
 }
+const purposes: Record<MemoryQuery["purpose"], string> = {
+  "follow-up": "日记追问", journal: "整理日记", weekly: "周记回顾", monthly: "月记回顾", mirror: "照见", history: "历史查找"
+};
+
+function recallInspector(panel: HTMLElement, view: any, data: any, search: HTMLInputElement) {
+  const host = view.plugin;
+  const inspector = panel.createEl("details", { cls: "mind-trace-memory-card mt-memory-inspector" });
+  inspector.createEl("summary", { text: "查看不同场景会想起什么" });
+  const hint = inspector.createEl("p");
+  const form = inspector.createEl("form", { cls: "mind-trace-memory-query" });
+  const scene = form.createEl("select", { attr: { "aria-label": "召回场景" } });
+  for (const [value, label] of Object.entries(purposes)) scene.createEl("option", { value, text: label });
+  const today = localDateString(new Date());
+  const date = form.createEl("input", { value: today, attr: { type: "date", "aria-label": "记录或回顾截止日期", max: today, required: "" } });
+  form.createEl("button", { text: "查看召回依据", attr: { type: "submit" } });
+  const recalled = inspector.createDiv({ attr: { "aria-live": "polite" } });
+  let version = 0;
+  const reset = () => {
+    ++version;
+    recalled.empty();
+    const writing = scene.value === "follow-up" || scene.value === "journal";
+    const period = scene.value === "weekly" || scene.value === "monthly";
+    hint.setText((writing ? "把上方输入当作当天的回答，只看所选日期以前的记忆。" :
+      period ? "按所选日期所在的自然周或月，查看截至这一天能找到的前情。上方搜索词只筛选下方列表。" :
+        scene.value === "mirror" ? "用上方问题查找相关记忆。实际照见还会核对你选择的来源。" : "按上方内容查找截至所选日期的记录。") +
+        "仅在本地预览，不调用模型。");
+  };
+  for (const control of [search, date, scene]) control.addEventListener(control === scene ? "change" : "input", reset);
+  reset();
+  const inspect = async () => {
+    const token = ++version;
+    recalled.empty();
+    const current = () => version === token && recalled.isConnected && !host.unloading && host.isPrivacyUnlocked();
+    if (!current()) return;
+    const purpose = scene.value as MemoryQuery["purpose"];
+    const text = search.value.trim(), asOf = date.value;
+    if (!parseLocalDate(asOf) || asOf > localDateString(new Date())) throw new Error("请核对日期。");
+    const writing = purpose === "follow-up" || purpose === "journal";
+    let query: MemoryQuery;
+    if (purpose === "weekly" || purpose === "monthly") {
+      host.assertSharedMemoryCurrent(data);
+      const start = purpose === "weekly" ? periodWeekStart(asOf) : asOf.slice(0, 8) + "01";
+      query = periodQuery(purpose, start, asOf, data.snapshot.eventRecords ?? [], host.settings.weeklyReportExperience?.callbackRange);
+    } else {
+      if (!text) { recalled.setText("请先在上方搜索框写下一段回答或问题。"); search.focus(); return; }
+      query = writing ? writingQuery(purpose, text, asOf, host.settings.historyDays) :
+        { purpose, text, asOf, limit: purpose === "mirror" ? 24 : 16 };
+    }
+    recalled.setText("正在本地查找…");
+    try {
+      const result: MemoryResult = await host.querySharedMemory(query);
+      if (!current()) return;
+      host.assertSharedMemoryCurrent(result);
+      recalled.empty();
+      const callbacks = purpose === "follow-up" && !callbackShownToday(host.callbackHistory)
+        ? { now: parseLocalDate(asOf), history: host.callbackHistory } : undefined;
+      const materials = writing ? writingMaterials(result, callbacks) : null;
+      const mentions = new Set(materials?.candidates.map(c => c.sourceId) ?? []);
+      const rows = result.items.filter(m => !materials || materials.included.has(m.id));
+      const head = query.preferencesOnly ? "已关闭日记历史，只使用已确认的偏好。" :
+        `近期覆盖 ${result.coverage.recentDays} 个记录日，更早覆盖 ${result.coverage.baselineDays} 个记录日。`;
+      recalled.createEl("p", { text: head + (result.coverage.ignoredFiles ? `另有 ${result.coverage.ignoredFiles} 篇记录未能读取。` : "") });
+      for (const memory of rows) {
+        const use = memory.use === "control" ? "偏好或修正" : mentions.has(memory.id) ? "可提及的候选" :
+          writing ? "只作背景" : purpose === "history" ? "本地匹配" : "待核对的线索";
+        const card = recalled.createDiv({ cls: "mind-trace-memory-evidence" });
+        card.createEl("strong", { text: [memory.end, use, memory.reason].filter(Boolean).join(" · ") });
+        card.createEl("p", { text: memory.match?.excerpt ?? memory.text });
+        sources(card, view, memory);
+      }
+      if (!rows.length && !query.preferencesOnly) recalled.createEl("p", { text: "这次没有找到可用的记忆。" });
+    } catch (error) {
+      if (current()) recalled.setText(error instanceof Error ? error.message : "读取失败，请重试。");
+    }
+  };
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    void inspect().catch((error: Error) => {
+      if (recalled.isConnected && host.isPrivacyUnlocked()) recalled.setText(error.message);
+    });
+  });
+}
+
 /** Uses the existing memory workspace and native controls; no second view lifecycle. */
 export async function renderSharedMemory(panel: HTMLElement, view: any, refresh: () => void) {
   const host = view.plugin;
@@ -97,7 +183,7 @@ export async function renderSharedMemory(panel: HTMLElement, view: any, refresh:
     return;
   }
   panel.createEl("h3", { text: "共享记忆" });
-  panel.createEl("p", { text: "日记、周记、月记和历史提问共同读取这些记忆。可查看依据、修正内容与状态；来源变化的记忆会等待复核。" });
+  panel.createEl("p", { text: "日记、回顾和照见共用这些记忆。你可以查看依据、修正内容和状态。来源变化后，相关记忆会等待复核。" });
   const controls = panel.createDiv({ cls: "mind-trace-memory-query" });
   const search = controls.createEl("input", { attr: { type: "search", placeholder: "搜索人物、事情或变化", "aria-label": "搜索共享记忆" } });
   const kind = controls.createEl("select", { attr: { "aria-label": "记忆类型" } });
@@ -106,27 +192,8 @@ export async function renderSharedMemory(panel: HTMLElement, view: any, refresh:
   const status = controls.createEl("select", { attr: { "aria-label": "记忆状态" } });
   status.createEl("option", { value: "all", text: "全部状态" });
   for (const [key, label] of Object.entries(MEMORY_STATUS_LABELS)) status.createEl("option", { value: key, text: label });
+  recallInspector(panel, view, data, search);
   const result = panel.createDiv({ cls: "mt-shared-results" });
-  const inspector = panel.createEl("details", { cls: "mind-trace-memory-card mt-memory-inspector" });
-  inspector.createEl("summary", { text: "检查近期与历史如何被复用" });
-  inspector.createEl("p", { text: "输入上方主题，选择截止日期，可以查看当时可用的近期记忆和历史对照。只在本地检索。" });
-  const date = inspector.createEl("input", { value: localDateString(new Date()), attr: { type: "date", "aria-label": "记忆截止日期", max: localDateString(new Date()) } });
-
-  const recalled = inspector.createDiv();
-  let queryRevision = 0;
-  button(inspector, "查看检索依据", () => {
-    const token = ++queryRevision;
-    recalled.empty();
-    void host.querySharedMemory({ purpose: "history", text: search.value, asOf: date.value, recentDays: 28, limit: 16 }).then(retrieval => {
-      if (token !== queryRevision || !recalled.isConnected || !host.isPrivacyUnlocked()) return;
-      recalled.createEl("p", { text: `近期覆盖 ${retrieval.coverage.recentDays} 个记录日；历史覆盖 ${retrieval.coverage.baselineDays} 个记录日。${retrieval.warnings.join(" ")}` });
-      for (const memory of retrieval.items) {
-        const card = recalled.createDiv({ cls: "mind-trace-memory-evidence" });
-        card.createEl("strong", { text: memory.reason }); card.createEl("p", { text: memory.match?.excerpt ?? memory.text }); sources(card, view, memory);
-      }
-      if (!retrieval.items.length) recalled.createEl("p", { text: "没有相关记忆。请补充具体的人物或事情名称。" });
-    }).catch((e: Error) => { if (recalled.isConnected) recalled.textContent = e.message; });
-  });
   let shown = 40;
   const render = () => {
     result.empty();

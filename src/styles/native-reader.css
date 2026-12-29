@@ -331,7 +331,8 @@
   .mind-trace-view .mt-reader-bar .mt-reader-tools { gap: 1px; }
   .mind-trace-view .mt-reader-bar .mt-reader-kind { font-size: var(--font-ui-smaller); padding-inline-start: 9px; }
   .mind-trace-view .mt-reader-page .mt-reader-bar button:not(.mod-cta) { padding-inline: 5px; font-size: var(--font-ui-smaller); }
-  .mind-trace-view .mt-reader-bar :is(.mt-reader-index,.mt-reader-quick) > span:last-child { display: none; }
+  .mind-trace-view .mt-reader-bar :is(.mt-reader-index,.mt-reader-quick) > span:last-child,
+  .mind-trace-view .mt-reader-bar:has(.mt-reader-ratings) .mt-reader-kind { display: none; }
   .mind-trace-view .mt-reader-bar .mt-reader-action-list { justify-content: flex-start; gap: 4px; }
   .mind-trace-view .mt-reader-page :is(.mind-trace-saved-date-row,.mind-trace-weekly-story-period) { column-gap: 10px; }
   .mind-trace-view.mind-trace-saved-file-view .mt-reader-page :is(.mind-trace-saved-header,.mind-trace-weekly-story-header) :is(h1) {

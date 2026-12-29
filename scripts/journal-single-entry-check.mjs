@@ -56,6 +56,64 @@ assert.equal(contents.get(file),updated);
 const regenerated = await repository.updateJournalSessions(file,parsed,[replacement],file.stat.mtime);
 assert.equal(parseSavedJournal(regenerated,parseFrontmatter(regenerated)).sessions.length,1);
 assert.match(regenerated,/重新整理后仍是一篇/);
+{
+  // The Obsidian list editor quotes numeric items. Reading and indexing must agree.
+  const quoted = original.replace('mood: [3]\nenergy: [3]\nstress: [3]', 'mood:\n  - "2"\nenergy:\n  - "4"\nstress:\n  - "5"');
+  const props = parseFrontmatter(quoted);
+  const self = text => Object.values(parseSavedJournal(text, parseFrontmatter(text)).sessions[0].ratings).map(r => r.selfScore);
+  assert.deepEqual(self(quoted), [2, 4, 5]);
+  const indexed = metricsFromFrontmatter(props, file.path);
+  assert.deepEqual([indexed.mood, indexed.energy, indexed.stress], [2, 4, 5]);
+  assert.equal(props.mood[0], "2");
+  for (const mood of [[""], [" 2"], ["2/5"], ["0"], ["6"], ["1.5"], [true], [null], [2.5], ["2", "1"], "2"]) {
+    assert.equal(metricsFromFrontmatter({ ...props, mood }, file.path), null);
+    assert.throws(() => parseSavedJournal(quoted, { ...props, mood }));
+  }
+  const { ratingAction } = await loadWeeklyTestModule('src/rating-editor.ts');
+  const actionLabel = text => ratingAction({}, "2026-09-20", parseSavedJournal(text, parseFrontmatter(text)).sessions[0].ratings, () => {}).label;
+  const empty = { mood: null, energy: null, stress: null };
+  const scores = { mood: 2, energy: 4, stress: 5 };
+  const cleared = await repository.updateReading(file, regenerated, { ratings: empty });
+  assert.equal(actionLabel(cleared), "补自评");
+  assert.deepEqual(self(cleared), [null, null, null]);
+  assert.match(cleared, /\| 心情 \| — \| 3\/5 \| — \|/);
+  const rated = await repository.updateReading(file, cleared, { ratings: scores });
+  assert.equal(actionLabel(rated), "修改自评");
+  assert.match(rated, /\| 心情 \| 2\/5 \| 3\/5 \| AI 高 1 分 \|/);
+  const ai = parseSavedJournal(rated, parseFrontmatter(rated)).sessions[0].ratings.mood;
+  assert.equal(ai.aiScore, 3);
+  assert.equal(ai.reason, "测试");
+  const spaced = rated.replace("### 状态对照\n\n", "### 状态对照\n  \n");
+  contents.set(file, spaced);
+  const changed = await repository.updateReading(file, spaced, { ratings: { ...scores, mood: 5 } });
+  assert.match(changed, /\| 心情 \| 5\/5 \| 3\/5 \| AI 低 2 分 \|/);
+  const custom = changed.replace("AI 低 2 分", "自定义的说明");
+  contents.set(file, custom);
+  await assert.rejects(repository.updateReading(file, custom, { ratings: scores }), /状态对照表/);
+  assert.equal(contents.get(file), custom);
+  const initial = quoted.replace('mood:\n  - "2"', 'mood: [] # 保留注释').replace('energy:\n  - "4"', 'energy: []')
+    .replace('stress:\n  - "5"', 'stress: []\ncustom: "自定义"').replaceAll('\n', '\r\n');
+  contents.set(file, initial);
+  const partial = await repository.updateReading(file, initial, { ratings: { ...empty, energy: 4 } });
+  assert.equal(partial, initial.replace('energy: []', 'energy: [4]'));
+  assert.equal(actionLabel(partial), "补自评");
+  const complete = await repository.updateReading(file, partial, { ratings: scores });
+  assert.equal(complete, partial.replace('mood: []', 'mood: [2]').replace('stress: []', 'stress: [5]'));
+  assert.ok([...contents.values()].some(text => text.includes(partial) && text.includes('mind-trace-backup: true')));
+  const beforeNoop = writes;
+  assert.equal(await repository.updateReading(file, complete, { ratings: scores }), complete);
+  assert.equal(beforeNoop, writes);
+  for (const energy of [0, 6, 1.1, "4", undefined]) {
+    await assert.rejects(repository.updateReading(file, complete, { ratings: { ...scores, energy } }), /自评/);
+  }
+  await assert.rejects(repository.updateReading(file, partial, { ratings: empty }), /未覆盖/);
+  assert.equal(contents.get(file), complete);
+  contents.set(file, quoted);
+  const rescored = await repository.updateReading(file, quoted, { ratings: { ...scores, mood: 5 } });
+  assert.equal(rescored, quoted.replace('mood:\n  - "2"', 'mood: [5]'));
+  assert.deepEqual(self(rescored), [5, 4, 5]);
+  process.stdout.write("Self-ratings passed: quoted lists, partial and empty days, edits, AI history, backups, unchanged prose and conflicts.\n");
+}
 files.splice(0); contents.clear();
 const monthly = new TestFile('Mind Trace/日记/月报.md',{'mind-trace':true,date:'2026-09-20','report-type':'monthly'});
 files.push(monthly);contents.set(monthly,'---\nmind-trace: true\ndate: 2026-09-20\nreport-type: monthly\n---\n月报');

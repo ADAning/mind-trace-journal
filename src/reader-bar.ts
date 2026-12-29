@@ -75,6 +75,7 @@ type ReadingLocation = {
   readTitle?: (path: string) => Promise<string>;
   reader?: WorkspaceLeaf;
   editing?: boolean;
+  ratings?: { label: string; open: () => void };
   partial?: boolean;
   seeing?: HTMLButtonElement;
 };
@@ -143,6 +144,14 @@ export function installReaderBar(host: HTMLElement, plugin: ReaderHost, actions:
     const quick = control(tools, "补一笔", "pen-line", "mt-reader-quick", true);
     quick.disabled = !!location.editing;
     quick.addEventListener("click", () => plugin.openQuickEntry(day, location.readerPath));
+  }
+  if (location.ratings) {
+    const { label, open } = location.ratings;
+    const button = control(tools, label, "activity", "mt-reader-ratings", true);
+    button.setAttribute("aria-haspopup", "dialog");
+    button.addEventListener("click", () => {
+      if (button.isConnected && plugin.isPrivacyUnlocked()) open();
+    });
   }
   if (location.seeing) {
     location.seeing.removeClass("mod-cta");

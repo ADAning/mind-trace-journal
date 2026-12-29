@@ -35,13 +35,14 @@ draft.step = draft.coreQuestions.length + 1;
 const view = Object.create(JournalView.prototype);
 view.leaf = { view };
 const renders = [];
-view.render = () => renders.push([view.busy, view.followUpStartedAt !== null]);
+view.render = () => renders.push([view.busy, !!view.followUp]);
 view.busy = false;
 view.recallJournalMemory = async () => null;
 let generate = 0;
 view.generateEntry = () => { generate++; };
 let decision = { continue: true, question: "河岸有什么变化？", usedCandidateId: "" };
 view.plugin = {
+  draft, isPrivacyUnlocked: () => true,
   createProvider: () => ({ generate: async () => JSON.stringify(decision) }),
   assertSharedMemoryCurrent: () => {},
   setDraft: async value => { assert.equal(value, draft); }
@@ -54,7 +55,7 @@ draft.pendingQuestion = null;
 decision = { continue: false, question: "", usedCandidateId: "" };
 await view.decideFollowUp(draft);
 assert.equal(generate, 1);
-assert.equal(view.followUpStartedAt, null);
+assert.equal(view.followUp, null);
 await view.runBusy("保存", async () => {});
 assert.deepEqual(renders.slice(-2), [[true,false],[false,false]]);
 
@@ -70,8 +71,13 @@ class WritingElement extends EventTarget {
   }
   createEl(tag, options) {
     const child = new WritingElement(tag, options);
+    child.parentElement = this;
     this.children.push(child);
     return child;
+  }
+  remove() {
+    this.isConnected = false;
+    this.parentElement.children = this.parentElement.children.filter(child => child !== this);
   }
   createDiv(options) { return this.createEl("div", options); }
   createSpan(options) { return this.createEl("span", options); }
@@ -79,6 +85,7 @@ class WritingElement extends EventTarget {
   empty() { this.children = []; }
   setAttribute(key, value) { this[key] = value; }
   addClass(cls) { this.cls += " " + cls; }
+  closest() { return null; }
   querySelector(selector) { return this.elements.find(item => item.cls.split(" ").includes(selector.slice(1))); }
   setText(text) { this.text = text; }
   setSelectionRange(start, end) { this.selectionStart = start; this.selectionEnd = end; }
@@ -215,7 +222,7 @@ sheet.mode = "record";
 sheet.leaf = { view: sheet };
 sheet.contentEl = { querySelector: () => root };
 sheet.busy = false;
-sheet.followUpStartedAt = null;
+sheet.followUp = null;
 sheet.recallJournalMemory = async () => null;
 let respond, requests = 0, saves = 0;
 sheet.plugin.createProvider = () => ({ generate: () => new Promise(resolve => { requests++; respond = resolve; }) });
@@ -279,6 +286,7 @@ assert.equal(progress(), "追问 1 / 3");
 assert.equal(root.querySelector(".mt-record-heading").text, "桥边是什么样的？");
 assert.ok(root.querySelector(".mt-record-actions").querySelector(".mt-wait-boat"));
 assert.equal(button("继续"), undefined);
+assert.ok(button("跳过并整理") && !button("跳过并整理").disabled);
 respond(JSON.stringify({ continue: true, question: "买了什么花？", usedCandidateId: "" }));
 await new Promise(resolve => setImmediate(resolve));
 assert.equal(saves, 2);
@@ -291,3 +299,297 @@ assert.equal(pending.answers[0].answer, paragraphs);
 cleanups.forEach(dispose => dispose());
 assert.ok(timerCleared && disconnected);
 process.stdout.write("Follow-up pause passed: stable sheet, complete answer, single submission and timer cleanup.\n");
+
+const tick = () => new Promise(resolve => setImmediate(resolve));
+const deferred = () => {
+  let resolve, reject;
+  const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
+  return { promise, resolve, reject };
+};
+const generations = [];
+sheet.generateEntry = value => generations.push(value);
+const start = value => {
+  sheet.plugin.draft = value;
+  sheet.render();
+};
+const first = createDraft();
+first.ratings.energy = 4;
+start(first);
+assert.equal(button("直接整理"), undefined);
+type("   ");
+assert.equal(button("直接整理"), undefined);
+type("下班后走到桥边。");
+const finish = button("直接整理");
+finish.click();
+finish.click();
+await tick();
+assert.deepEqual(generations, [first]);
+assert.equal(first.answers.length, 1);
+assert.equal(first.answers[0].answer, "下班后走到桥边。");
+assert.equal(first.ratings.energy, 4);
+assert.equal(first.inputBuffer, undefined);
+assert.equal(first.step, 4);
+assert.deepEqual(Array.from(first.skippedQuestions, item => item.id), ["core:1", "core:2"]);
+assert.equal(requests, 1, "finishing early must not request a follow-up");
+const required = createDraft();
+required.coreQuestionSkippable = [false, true, false];
+start(required);
+type("还不能跳过最后的必答题");
+assert.equal(button("直接整理"), undefined);
+required.step = 3;
+required.answers = [...first.answers];
+start(required);
+assert.equal(button("直接整理"), undefined);
+type("最后一题也写完了。");
+assert.ok(button("直接整理"));
+sheet.plugin.isProviderConfigured = () => false;
+start(required);
+assert.equal(button("直接整理"), undefined, "local-only mode still uses original save");
+sheet.plugin.isProviderConfigured = () => true;
+const optional = createDraft();
+optional.step = 2;
+optional.answers = [...first.answers];
+start(optional);
+button("直接整理").click();
+await tick();
+assert.equal(generations.at(-1), optional);
+assert.equal(optional.answers.length, 1);
+assert.equal(optional.skippedQuestions.length, 2);
+const adaptive = () => ({ ...createDraft(), step: 4, answers: [...first.answers], pendingQuestion: "后来去了哪里？" });
+const unanswered = adaptive();
+start(unanswered);
+button("跳过并整理").click();
+await tick();
+assert.equal(generations.at(-1), unanswered);
+assert.equal(unanswered.pendingQuestion, null);
+assert.equal(unanswered.skippedQuestions.at(-1).question, "后来去了哪里？");
+const answered = adaptive();
+start(answered);
+type("回家了。");
+button("直接整理").click();
+await tick();
+assert.equal(generations.at(-1), answered);
+assert.equal(answered.answers.at(-1).answer, "回家了。");
+assert.equal(answered.adaptiveCount, 1);
+assert.equal(answered.pendingQuestion, null);
+assert.equal(requests, 1);
+const last = adaptive();
+last.adaptiveQuestionLimit = 1;
+start(last);
+assert.ok(button("跳过并整理"));
+type("最后一条回答。");
+assert.equal(button("直接整理"), undefined, "the last question only needs one generation action");
+assert.equal(button("继续"), undefined);
+button("整理成日记").click();
+await tick();
+assert.equal(generations.at(-1), last);
+assert.equal(last.answers.at(-1).answer, "最后一条回答。");
+const noFollowUp = createDraft();
+noFollowUp.answers = [...first.answers];
+noFollowUp.step = 3;
+noFollowUp.adaptiveQuestionLimit = 0;
+start(noFollowUp);
+button("跳过并整理").click();
+await tick();
+assert.equal(generations.at(-1), noFollowUp);
+assert.equal(requests, 1);
+process.stdout.write("Early finish passed: required prompts, optional skips, current text, ratings and local mode.\n");
+
+// A provider may ignore abort. Exercise real click handlers and proof generation
+// before settling its old response, including a double click and a late failure.
+const operations = new Set();
+sheet.plugin.trackOperation = operation => operations.add(operation);
+sheet.plugin.untrackOperation = operation => operations.delete(operation);
+sheet.plugin.settings = { reflectionTone: "gentle", customInstructions: "" };
+const proof = { diary: "我在桥边看了一会儿晚霞。", themes: ["散步"], facets: [], events: [], insights: [], microAction: [], selfQuestion: [] };
+for (const late of ["question", "end", "error"]) {
+  const writing = adaptive();
+  const slow = deferred();
+  const calls = [];
+  let followUpSignal, generated;
+  sheet.plugin.createProvider = signal => ({ generate: (messages, purpose) => {
+    calls.push(purpose);
+    if (purpose === "follow-up") { followUpSignal = signal; return slow.promise; }
+    assert.equal(purpose, "journal");
+    assert.match(messages[1].content, /桥边的晚霞/);
+    return JSON.stringify(proof);
+  } });
+  sheet.generateEntry = value => {
+    sheet.busy = true;
+    sheet.render();
+    generated = sheet.generateEntryContent(value);
+  };
+  start(writing);
+  root.ownerDocument = mounted.ownerDocument;
+  type("我看到了桥边的晚霞。");
+  button("继续").click();
+  await tick();
+  assert.deepEqual(calls, ["follow-up"]);
+  const skipWaiting = button("跳过并整理");
+  skipWaiting.click();
+  skipWaiting.click();
+  await tick();
+  assert.ok(followUpSignal.aborted);
+  assert.deepEqual(calls, ["follow-up", "journal"]);
+  assert.match(root.textContent, /正在整理日记/);
+  assert.doesNotMatch(root.textContent, /还想再聊|再问我一个问题|整理成日记/);
+  await generated;
+  assert.equal(writing.generated.diary, proof.diary);
+  assert.equal(operations.size, 0);
+  const saved = saves;
+  if (late === "error") slow.reject(new Error("late error"));
+  else slow.resolve(JSON.stringify({ continue: late === "question", question: "迟到的问题？" }));
+  await tick();
+  assert.equal(saves, saved);
+  assert.equal(writing.pendingQuestion, null);
+  assert.equal(writing.answers.length, 2);
+  assert.equal(sheet.busy, true, "an old follow-up cannot clear the journal task");
+  assert.deepEqual(calls, ["follow-up", "journal"]);
+  sheet.busy = false;
+}
+process.stdout.write("Skip while waiting passed: a single proof, no late questions, writes or duplicate requests.\n");
+
+// The skip control is available before local persistence, during history
+// lookup and until a newly received question has finished saving.
+const submitForFollowUp = () => {
+  const value = adaptive();
+  start(value);
+  root.ownerDocument = mounted.ownerDocument;
+  type("先把这句保存下来。");
+  button("继续").click();
+  return value;
+};
+sheet.generateEntry = value => generations.push(value);
+let providerCalls = 0;
+sheet.plugin.createProvider = () => ({ generate: async () => {
+  providerCalls++;
+  return JSON.stringify({ continue: true, question: "明天有什么打算？" });
+} });
+for (const outcome of ["saved", "failed", "locked"]) {
+  const write = deferred();
+  const before = generations.length;
+  sheet.plugin.setDraft = () => write.promise;
+  const value = submitForFollowUp();
+  button("跳过并整理").click();
+  assert.ok(button("正在整理…").disabled);
+  assert.doesNotMatch(root.textContent, /正在准备追问/);
+  assert.equal(generations.length, before, "wait for the local write");
+  if (outcome === "locked") sheet.followUp.cancelFromPlugin();
+  if (outcome === "failed") write.reject(new Error("保存失败"));
+  else write.resolve();
+  await tick();
+  assert.equal(generations.length, before + Number(outcome === "saved"));
+  assert.equal(value.answers.at(-1).answer, "先把这句保存下来。");
+  assert.equal(sheet.busy, false);
+  assert.equal(operations.size, 0);
+}
+const historyWait = deferred();
+sheet.recallJournalMemory = () => historyWait.promise;
+sheet.plugin.setDraft = async () => {};
+const duringLookup = submitForFollowUp();
+await tick();
+button("跳过并整理").click();
+await tick();
+assert.equal(generations.at(-1), duringLookup);
+historyWait.resolve(null);
+await tick();
+assert.equal(providerCalls, 0, "no follow-up request after skipping a slow lookup");
+sheet.recallJournalMemory = async () => null;
+const questionWrite = deferred();
+const pendingWrites = [];
+sheet.plugin.setDraft = async value => {
+  pendingWrites.push(value.pendingQuestion);
+  if (value.pendingQuestion) await questionWrite.promise;
+};
+const duringWrite = submitForFollowUp();
+await tick();
+assert.equal(providerCalls, 1);
+button("跳过并整理").click();
+questionWrite.resolve();
+await tick();
+assert.deepEqual(pendingWrites, [null, "明天有什么打算？", null]);
+assert.equal(duringWrite.pendingQuestion, null);
+assert.equal(generations.at(-1), duringWrite);
+assert.equal(operations.size, 0);
+process.stdout.write("Skip boundaries passed: pending and failed saves, privacy cancellation, lookup and question persistence.\n");
+
+// Exercise the saved reader's modal with the actual writing scales and no vault.
+{
+  const operations = new Set();
+  const host = {
+    isPrivacyUnlocked: () => true,
+    trackOperation: op => operations.add(op),
+    untrackOperation: op => operations.delete(op)
+  };
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  class RatingElement extends WritingElement {
+    dataset = {};
+    classList = { toggle: () => {} };
+    ownerDocument = { defaultView: { requestAnimationFrame: fn => fn(), Event } };
+    createEl(tag, options) {
+      const child = new RatingElement(tag, options);
+      Object.assign(child, options?.attr, { parentElement: this });
+      this.children.push(child);
+      return child;
+    }
+    querySelector(selector) {
+      if (selector === ".mt-record-scale:not([data-level]) input") {
+        return this.elements.find(el => el.cls.includes("mt-record-scale ") && !el.dataset.level)?.querySelectorAll("input")[0];
+      }
+      if (selector === "input:checked") return this.querySelectorAll("input").find(el => el.checked);
+      return super.querySelector(selector);
+    }
+  }
+  class Modal {
+    scope = { register: () => {} };
+    modalEl = { addClass() {}, toggleClass() {} };
+    titleEl = Object.assign(new RatingElement("div"), { prepend() {} });
+    contentEl = new RatingElement("div");
+    setTitle(title) { this.titleEl.setText(title); }
+    open() { root = this.contentEl; this.onOpen(); }
+    close() { this.onClose(); }
+  }
+  const { ratingAction } = await loadWeeklyTestModule("src/rating-editor.ts", { Modal });
+  const selected = key => root.querySelectorAll("input").filter(el => el.name === "mt-rating-" + key);
+  const choose = (key, score) => {
+    const group = selected(key);
+    for (const el of group) el.checked = el.value === String(score);
+    group[score - 1].dispatchEvent(new Event("change"));
+  };
+  const submitted = [];
+  const ratings = { mood: { selfScore: null, aiScore: 4 }, energy: { selfScore: null }, stress: { selfScore: null } };
+  const save = async value => { submitted.push({ ...value }); };
+  const blank = ratingAction(host, "2025-04-11", ratings, save);
+  assert.equal(blank.label, "补自评");
+  blank.open();
+  assert.equal(root.querySelectorAll("input").length, 15);
+  assert.equal(root.querySelector("input:checked"), undefined, "AI estimates must not prefill self-ratings");
+  assert.ok(button("保存自评").disabled);
+  choose("mood", 4);
+  button("取消").click();
+  assert.equal(submitted.length, 0);
+  assert.equal(operations.size, 0);
+  blank.open();
+  choose("mood", 4);
+  button("保存自评").click();
+  button("保存自评").click();
+  await flush();
+  assert.deepEqual(submitted, [{ mood: 4, energy: null, stress: null }]);
+  assert.equal(operations.size, 0);
+
+  const partial = { ...ratings, mood: { selfScore: 4 }, stress: { selfScore: 1 } };
+  const conflict = deferred();
+  ratingAction(host, "2025-04-11", partial, () => conflict.promise).open();
+  assert.ok(selected("mood")[3].checked && selected("stress")[0].checked);
+  assert.ok(selected("energy")[0].focused);
+  choose("energy", 5);
+  button("保存自评").click();
+  conflict.reject(new Error("日记已更新"));
+  await flush();
+  assert.ok(root.querySelector(".mt-rating-error").textContent);
+  assert.ok(selected("energy")[4].checked && !button("保存自评").disabled);
+  assert.equal(partial.energy.selfScore, null);
+  button("取消").click();
+  assert.equal(operations.size, 0);
+  process.stdout.write("Saved rating editor passed: blank and partial scores, cancellation, single save and conflict recovery.\n");
+}

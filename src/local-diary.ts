@@ -1,10 +1,49 @@
-import { localDateString } from "./date-utils";
+import { localDateString, parseLocalDate } from "./date-utils";
+import { knownBy } from "./report-state";
 import { journalSentences } from "./connection-language";
 import { adjacentQuote, answerReference, rememberAnswerParents } from "./answer-reference";
 import { readingPolicy, type QuietRule } from "./reading-feedback";
 
 const quiet = new Set(["rejected", "expired", "paused", "abandoned", "closed", "resting", "invalid", "needs-review"]);
 const key = row => row.filePath + "#" + (row.sessionIndex ?? 0);
+
+// Read-only suggestions cannot substitute a correction for a verbatim quote.
+// Restoring the original is itself a revision and must make the quote usable.
+export function suppressOriginal(item) {
+  return quiet.has(item.status) || !!item.revision &&
+    (item.status === "resolved" || !item.retrievalText || item.text !== item.retrievalText);
+}
+
+// Some older indexes keep the date on just one side of an entry/event
+// pair. Never infer it from a different session or from an ambiguous match.
+function throughDate(rows: any[], other: any[], cutoff: string) {
+  let dates: Map<string, string>;
+  const matched = [];
+  for (const row of rows) {
+    if (!row) continue;
+    if (row.date) {
+      if (knownBy(row.date, cutoff)) matched.push(row);
+      continue;
+    }
+    if (!row.filePath) continue;
+    if (!dates) {
+      dates = new Map();
+      for (const peer of other) {
+        if (!peer?.filePath || !peer.date) continue;
+        const id = key(peer);
+        dates.set(id, dates.has(id) && dates.get(id) !== peer.date ? "" : peer.date);
+      }
+    }
+    const date = dates.get(key(row));
+    if (!knownBy(date, cutoff)) continue;
+    // Include the recovered date when deriving the quote key and looking
+    // for privacy rules. Keep raw answers non-enumerable in the copy.
+    const dated = { ...row, date };
+    if (row.answerTexts) Object.defineProperty(dated, "answerTexts", { value: row.answerTexts, enumerable: false });
+    matched.push(dated);
+  }
+  return matched;
+}
 
 export function journalLines(entry) {
   const lines: { text: string; answer: string; id: string }[] = [];
@@ -60,38 +99,47 @@ export function pendingQuotes(records: any[]) {
 // non-enumerable original answers are modified. Never show a whole paragraph
 // merely because one of its events is still eligible.
 export function readingSnapshot(snapshot, plugin, memories: any[] = [], observations: any[] = [],
-    additionallyBlocked = new Set<string>(), today = localDateString(new Date())) {
+    additionallyBlocked = new Set<string>(), today = localDateString(new Date()), privacyThrough = today) {
   const blocked = new Set(additionallyBlocked);
   const hidden = new Set<string>(), blockedSessions = new Set<string>();
   const policy = readingPolicy(plugin.readingFeedback as QuietRule[] | undefined);
+  // During retrospective reading the data stops on the selected date,
+  // while a recent privacy decision still applies to the original.
+  if (!parseLocalDate(today) || !parseLocalDate(privacyThrough)) return { entries: [], eventRecords: [], policy, blocked };
+  const blockMemory = (id: string) => {
+    if (id.startsWith("event:")) blocked.add(id.slice(6));
+    if (id.startsWith("diary:")) blockedSessions.add(id.slice(6));
+  };
   const lookFor = new Map<string, Set<string>>();
   const remember = (path: string, id: string) => {
     if (!lookFor.has(path)) lookFor.set(path, new Set());
     lookFor.get(path).add(id);
   };
   for (const item of memories) {
-    if (!item?.id || item.knownAt > today || !(item.revision || quiet.has(item.status))) continue;
-    if (item.id.startsWith("event:")) blocked.add(item.id.slice(6));
-    if (item.id.startsWith("diary:")) blockedSessions.add(item.id.slice(6));
+    if (!item?.id || item.knownAt && !knownBy(item.knownAt, privacyThrough) || !suppressOriginal(item)) continue;
+    blockMemory(item.id);
   }
   const latest = new Map<string, any>();
   for (const revision of plugin.sharedMemory?.revisions ?? []) {
-    if (revision.effectiveDate <= today && revision.memoryId) latest.set(revision.memoryId, revision);
+    if (revision.memoryId && knownBy(revision.effectiveDate, privacyThrough) &&
+        (!revision.at || knownBy(revision.at, privacyThrough))) latest.set(revision.memoryId, revision);
   }
   for (const [id, revision] of latest) {
-    if (!(quiet.has(revision.status) || revision.text && revision.text !== revision.original?.text)) continue;
-    if (id.startsWith("event:")) blocked.add(id.slice(6));
-    if (id.startsWith("diary:")) blockedSessions.add(id.slice(6));
+    if (suppressOriginal({ status: revision.status, revision: true, text: revision.text, retrievalText: revision.original?.text })) blockMemory(id);
   }
   for (const follow of plugin.longMemory?.followups ?? []) {
-    if (follow.date <= today && quiet.has(follow.status)) blocked.add(follow.eventId);
+    if (knownBy(follow.date, privacyThrough) && quiet.has(follow.status)) blocked.add(follow.eventId);
   }
   for (const callback of plugin.callbackHistory ?? []) {
-    if (callback.date <= today && callback.feedback === "rejected") blocked.add(callback.id);
+    if (callback.id && knownBy(callback.date, privacyThrough) && callback.feedback === "rejected") {
+      blocked.add(callback.id);
+      blockMemory(callback.id);
+    }
   }
   const inquiries = new Map<string, boolean>();
-  const history = observations.map(row => row?.snapshot ?? row).filter(Boolean)
-    .sort((a,b) => String(b.generatedAt).localeCompare(String(a.generatedAt)));
+  const history = observations.map(row => row?.snapshot ?? row).filter(s => s && (!s.generatedAt || knownBy(s.generatedAt, privacyThrough)))
+    .sort((a,b) => (Date.parse(b.generatedAt) || 0) - (Date.parse(a.generatedAt) || 0)
+      || String(b.filePath ?? "").localeCompare(String(a.filePath ?? "")));
   for (const item of history) {
     const id = item.inquiry?.id;
     if (!id) continue;
@@ -107,10 +155,10 @@ export function readingSnapshot(snapshot, plugin, memories: any[] = [], observat
   }
 
   const bySession = new Map<string, any[]>(), affected = new Set<string>();
-  const records = snapshot.eventRecords ?? [];
+  const records = throughDate(snapshot.eventRecords ?? [], snapshot.entries ?? [], today);
   const files = new Map<string, Set<string>>();
   for (const record of records) {
-    if (!record?.id) continue;
+    if (!record.id) continue;
     const k = key(record);
     if (!bySession.has(k)) bySession.set(k, []);
     bySession.get(k).push(record);
@@ -124,7 +172,7 @@ export function readingSnapshot(snapshot, plugin, memories: any[] = [], observat
   }
   const blockedAnswers = [...blocked].some(id => id.startsWith("answer_"));
   const entries = [];
-  for (const entry of snapshot.entries ?? []) {
+  for (const entry of throughDate(snapshot.entries ?? [], snapshot.eventRecords ?? [], today)) {
     const k = key(entry);
     const group = bySession.get(k) ?? [];
     if (entry.eventState === "invalid" || hidden.has(entry.filePath) || blockedSessions.has(entry.id) || policy.isPaused("session:" + entry.id)) {
@@ -196,19 +244,35 @@ export function eligibleEntries(snapshot, plugin, memories: any[] = [], observat
   return readingSnapshot(snapshot, plugin, memories, observations).entries;
 }
 
-// A new question or a journal draft can call back to a previous day. Never
-// pass a partially hidden day's complete summary along with a visible event.
-// Manual search, the user's original files and report inputs stay independent.
+// Automatic recall may look back at an earlier day. Never pass a partially
+// hidden day's complete summary along with a visible event. The current
+// review period, manual search and original files stay independent.
 export function writingMemories(snapshot, items: import("./shared-memory").MemoryItem[], rules: QuietRule[]) {
-  if (!rules?.length) return items;
-  const safe = readingSnapshot(snapshot, { readingFeedback: rules });
+  return writingMemoryScope(snapshot, items, rules).items;
+}
+
+export function writingMemoryScope(snapshot, items: import("./shared-memory").MemoryItem[], rules: QuietRule[],
+    asOf = localDateString(new Date())) {
+  const blockedEvidenceIds: string[] = [];
+  if (!rules?.length) return { items, policy: undefined, blockedEvidenceIds };
+  const safe = readingSnapshot(snapshot, { readingFeedback: rules }, [], [], new Set(), asOf);
   const intact = new Set(safe.entries);
   const omitted = new Set<string>();
   for (const entry of snapshot.entries ?? []) if (!intact.has(entry)) omitted.add("diary:" + entry.id);
   const refId = (id: string) => id.startsWith("event:") ? id.slice(6) : id;
-  return items.filter(item => {
-    const refs = [...item.sources, ...item.counterSources].map(s => refId(s.id));
-    return !safe.policy.isPaused(refId(item.id)) && !safe.policy.separated(refs)
+  const available = items.filter(item => {
+    // A revision can have a new support list. Its own source still counts,
+    // even after that list has been cleared or replaced.
+    const refs = [refId(item.id), ...[...item.sources, ...item.counterSources].map(s => refId(s.id))];
+    return !safe.policy.separated(refs)
       && refs.every(id => !omitted.has(id) && !safe.blocked.has(id) && !safe.policy.isPaused(id));
   });
+  // Review evidence is keyed separately from event memories. Stop a paused
+  // source reappearing through a report handoff, including a rule on a quote.
+  const pauseDates = new Set(rules.filter(rule => rule.action === "pause").flatMap(rule => rule.refs.map(ref => ref.date)));
+  for (const record of snapshot.eventRecords ?? []) {
+    if (record?.id && safe.blocked.has(record.id) && pauseDates.has(record.date) &&
+        record.date <= asOf) blockedEvidenceIds.push("evidence:event:" + record.id);
+  }
+  return { items: available, policy: safe.policy, blockedEvidenceIds };
 }

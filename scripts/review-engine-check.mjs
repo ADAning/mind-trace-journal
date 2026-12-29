@@ -362,6 +362,21 @@ test("三日跨三周且跨两个 source period 的候选可以保留", () => {
   assert.equal(merged.reflectionCandidates[0].status, "candidate");
 });
 
+test("重新打开回顾保留首次变动时间，后续修改不会触发重载写回", () => {
+  const first = review.markReviewStateDirty(review.createReviewState(now), ["Daily/first.md"], now);
+  const later = new Date(now.getTime() + 123_456);
+  const second = review.markReviewStateDirty(first, ["Daily/next.md"], later);
+  assert.equal(second.dirtySince, now.toISOString());
+  assert.equal(second.updatedAt, later.toISOString());
+  const reopened = review.normalizeReviewState(JSON.parse(JSON.stringify(second)), new Date(later.getTime() + 86_400_000));
+  assert.equal(JSON.stringify(reopened), JSON.stringify(second));
+  assert.equal(review.normalizeReviewState({ ...second, dirtySince: "2026-08-17" }, later).dirtySince, "2026-08-17");
+  for (const value of ["", null, "not a timestamp", "2026-02-30T10:00:00.000Z"]) {
+    assert.equal(review.normalizeReviewState({ ...second, dirtySince: value }, later).dirtySince, second.updatedAt);
+  }
+  assert.equal(review.normalizeReviewState({ ...second, dirty: false, dirtySourcePaths: [] }, later).dirtySince, "");
+});
+
 test("生成期间 revision 变化时 commit 保留 dirty", () => {
   const clean = review.createReviewState(now);
   const input = review.prepareReviewAnalysis(source(), clean, now);

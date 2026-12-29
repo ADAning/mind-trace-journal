@@ -1,5 +1,5 @@
 import { localDateString, parseLocalDate } from "./date-utils";
-import { memoryEntityKey, type LongMemory } from "./long-memory";
+import type { EventRelations } from "./memory-relations";
 import { questionMatcher, readingSignals } from "./seeing-related";
 import type { SeeingSource } from "./seeing-discoveries";
 
@@ -17,26 +17,16 @@ const list = (v: unknown): any[] => Array.isArray(v) ? v : [];
 const clean = (v: unknown) => typeof v === "string" ? v.trim() : "";
 
 /** Raw events stay intact. User-created threads and aliases only add keys to the in-memory index. */
-export function linkedReadings(records: any[], memory: LongMemory | undefined, names: (event) => string[]): Reading[] {
-  const threads = new Map<string, RecordLink[]>();
-  for (const thread of memory?.threads ?? []) {
-    if (!thread.title.trim()) continue;
-    for (const id of thread.eventIds) {
-      if (!threads.has(id)) threads.set(id, []);
-      threads.get(id).push({ key: "thread:" + thread.id, title: thread.title.trim(), type: "thread" });
-    }
-  }
-  const groups = new Map<string, RecordLink>();
-  for (const group of memory?.groups ?? []) {
-    if (group.kind !== "entity" || !group.label.trim()) continue;
-    for (const member of group.members) {
-      if (/^(?:activity|project):/.test(member)) groups.set(member, { key: "alias:" + group.id, title: group.label.trim(), type: "alias" });
-    }
-  }
+export function linkedReadings(records: any[], relations: EventRelations, names: (event) => string[]): Reading[] {
   return records.map(event => {
     const entities = [...list(event.elements), ...list(event.arguments).map(a => a?.entity)].filter(e => e?.kind && clean(e.name));
     const excluded = entities.filter(e => ["person", "place", "organization"].includes(e.kind)).map(e => clean(e.name));
-    const links = [...(threads.get(event.id) ?? []), ...new Set(entities.map(e => groups.get(memoryEntityKey(e))).filter(Boolean))];
+    // A bare project match is only a search cue. Discoveries still need
+    // contrasting facts, a curated alias or an explicit user thread.
+    const links: RecordLink[] = [];
+    for (const { key, type, title } of relations.byEvent.get(event.id) ?? []) {
+      if (type === "thread" || type === "alias") links.push({ key, type, title });
+    }
     const text = [event.title, event.summary].map(clean).join(" ");
     const signals = ["planned", "uncertain"].includes(event.status) ? [] : readingSignals(text);
     const titles = [...new Set([...names(event), ...links.map(l => l.title)])];

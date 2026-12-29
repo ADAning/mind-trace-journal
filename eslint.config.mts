@@ -20,7 +20,7 @@ export default defineConfig(
       parserOptions: {
         projectService: {
           allowDefaultProject: ["eslint.config.mts", "manifest.json", "scripts/*.mjs"],
-          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 39,
+          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 49,
         },
         tsconfigRootDir: import.meta.dirname,
         extraFileExtensions: [".json"],

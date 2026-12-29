@@ -1,4 +1,5 @@
-import { memoryEntityKey, type LongMemory } from "./long-memory";
+import type { LongMemory } from "./long-memory";
+import { memoryAliases, foldTerm } from "./memory-relations";
 import { buildReviewEvidence } from "./review-engine";
 import { discoveryFingerprint, referenceMatches } from "./week-editor";
 import { normalizeInquiryOrigin, type InquiryOrigin } from "./life-review";
@@ -44,24 +45,17 @@ function checkOrigin(origin: InquiryOrigin, reports, records) {
 /** This hint is used to rank already-authorized events. Local group names and IDs stay out of the catalog. */
 function linkedToQuestion(memory: LongMemory | undefined, inquiry) {
   if (!memory || inquiry.focus === "changes") return () => false;
-  const fold = (s: string) => s.normalize("NFKC").toLocaleLowerCase().replace(/\s+/gu, "");
-  const question = fold(inquiry.question ?? "");
+  const question = foldTerm(inquiry.question ?? "");
   const mentions = (s: string) => {
-    const key = fold(s);
+    const key = foldTerm(s);
     return key.length >= 2 && !/^(?:工作|学习|生活|活动|计划|回家|任务|项目|自己|日常|状态|开会|交流|休息|睡觉|上班|朋友|今天|其他)$/u.test(key)
       && question.includes(key);
   };
   const ids = new Set((memory.threads ?? []).filter(t => mentions(t.title)).flatMap(t => t.eventIds));
-  const aliases = new Set<string>();
-  for (const group of memory.groups ?? []) {
-    if (group.kind !== "entity") continue;
-    const members = group.members.filter(key => /^(?:activity|project):/.test(key));
-    if (mentions(group.label) || members.some(key => mentions(key.slice(key.indexOf(":") + 1)))) {
-      for (const member of members) aliases.add(member);
-    }
-  }
-  return e => ids.has(e.id) || (aliases.size > 0 && [...(e.elements ?? []), ...(e.arguments ?? []).map(a => a.entity)]
-    .some(entity => entity?.name && aliases.has(memoryEntityKey(entity))));
+  const aliases = memoryAliases(memory);
+  return e => ids.has(e.id) || [...(e.elements ?? []), ...(e.arguments ?? []).map(a => a.entity)]
+    .some(entity => entity?.name && ["activity", "project", "product"].includes(entity.kind) &&
+      aliases.entity(entity)?.terms.some(mentions));
 }
 
 export function reportsForInquiry(descriptors, history, inquiry, today = localDateString(new Date()), memory?: LongMemory) {
@@ -129,12 +123,14 @@ export function applyMirrorCorrections(reports, recalled) {
     const records = d.report.eventSnapshot.records.flatMap(record => {
       const id = "event:" + record.id;
       const correction = amended.get(id);
-      if (excluded.has(id) || ["expired", "rejected", "needs-review"].includes(correction?.status)) {
+      if (excluded.has(id) || ["expired", "rejected", "needs-review", "paused"].includes(correction?.status)) {
         if (record.fromReading) throw new Error(invalidSource);
         return [];
       }
       if (!correction) return [record];
-      const status = correction.status === "paused" ? "暂时搁置" : correction.status === "resolved" ? "已结束" : "";
+      const status = correction.status === "resolved" ? "已结束" : "";
+      if (correction.revised) return [{ ...record, title: "用户修正", summary: (status ? "（" + status + "）" : "") +
+        correction.text, traces: [], arguments: [], relations: [], elements: [] }];
       if (status) return [{ ...record, summary: "（" + status + "）" + record.summary }];
       return [{ ...record, title: "用户修正", summary: correction.text, traces: [] }];
     });
@@ -151,7 +147,7 @@ export function mirrorMemoryContext(recalled) {
     (m.kind === "preference" || m.kind === "experiment") && (m.sources ?? []).every(s => allowed(s.id)))
     .map(m => ({ kind: m.kind, status: m.status, text: m.text.slice(0, 800), date: m.knownAt }));
   const constraints = (recalled.constraints ?? []).filter(m => allowed(m.id) && !m.id.startsWith("event:") &&
-    !["expired", "rejected", "needs-review"].includes(m.status))
+    !["expired", "rejected", "needs-review", "paused"].includes(m.status))
     .map(m => ({ status: m.status, text: m.text.slice(0, 500) }));
   return notes.length || constraints.length ? JSON.stringify({ notes, constraints }) : "";
 }

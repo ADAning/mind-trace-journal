@@ -21,6 +21,7 @@
 @import "./seeing.css";
 @import "./seeing-inquiry.css";
 @import "./native-home.css";
+@import "./landscape.css";
 @import "./home-pulse.css";
 @import "./life-map.css";
 @import "./native-trajectory.css";
@@ -53,3 +54,4 @@
 @import "./task-progress.css";
 @import "./record-date.css";
 @import "./record-details.css";
+@import "./device-sync.css";

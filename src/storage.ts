@@ -3,6 +3,7 @@ import { checkJournalEditor, prepareFileVersion } from "./file-versions";
 import { reviseParagraph } from "./paragraph-edit";
 import { asLiteralTranscript, literalTranscriptTitle, supplementTitle, transcriptTitle, writeOriginal } from "./original-journal";
 import { cleanJournalTitle, highlightText, type ReadingChange } from "./journal-reading";
+import { isSelfScore, type SelfRatings } from "./metrics";
 import { storedHighlights } from "./reading-highlights";
 import { followupMarkdown } from "./journal-followups";
 // src/storage.ts
@@ -51,26 +52,20 @@ function ratingDifferenceText2(selfScore, aiScore) {
   }
   return `AI ${difference > 0 ? "高" : "低"} ${Math.abs(difference)} 分`;
 }
+const ratingNames = { mood: "心情", energy: "精力", stress: "压力" } as const;
+function comparisonRow(label: string, self: number | null, ai: number) {
+  const score = self == null ? "—" : self + "/5";
+  const difference = self == null ? "—" : ratingDifferenceText2(self, ai);
+  return `| ${label} | ${score} | ${ai}/5 | ${difference} |`;
+}
 function ratingComparisonLines(draft) {
   const assessment = draft.aiAssessment;
   if (!assessment) {
     return [];
   }
-  const rows = [
-    ["mood", "心情"],
-    ["energy", "精力"],
-    ["stress", "压力"]
-  ].map(([key, label]) => {
-    const selfScore = draft.ratings[key];
-    if (selfScore == null || !assessment[key]) return "";
-    const aiScore = assessment[key].score;
-    return `| ${label} | ${selfScore}/5 | ${aiScore}/5 | ${ratingDifferenceText2(selfScore, aiScore)} |`;
-  });
-  const reasons = [
-    ["mood", "心情"],
-    ["energy", "精力"],
-    ["stress", "压力"]
-  ].map(
+  const rows = Object.entries(ratingNames).map(([key, label]) =>
+    assessment[key] ? comparisonRow(label, draft.ratings[key], assessment[key].score) : "");
+  const reasons = Object.entries(ratingNames).map(
     ([key, label]) => !assessment[key] ? "" : `> - **${label}**：${inlineMarkdown(assessment[key].reason)}`
   );
   return [
@@ -207,7 +202,53 @@ export function journalHeading(content: string) {
   return match ? { text: parseEventMarkdownText(match[0].slice(2)), start: start + match.index, length: match[0].length } : null;
 }
 
+// The header and the optional historical comparison table must change in
+// one guarded write. Only replace known score lists, preserving other YAML,
+// comments, line endings, prose, and the original AI observations.
+function editSelfRatings(content: string, ratings: SelfRatings) {
+  const meta = parseFrontmatter(content);
+  if (!journalMetadata(meta)) throw new Error("请先核对日记属性，未修改自评。");
+  const previous = parseSavedJournal(content, meta).sessions[0].ratings;
+  const keys = Object.keys(ratingNames) as (keyof SelfRatings)[];
+  for (const key of keys) {
+    if (ratings[key] !== null && !isSelfScore(ratings[key])) throw new Error("自评请选 1–5 分，或留空。");
+  }
+  const changed = keys.filter(key => ratings[key] !== previous[key].selfScore);
+  if (!changed.length) return content;
+  const { contentStart } = obsidian.getFrontMatterInfo(content);
+  const header = content.slice(0, contentStart).replace(
+    /^(mood|energy|stress):[ \t]*(?:\[[^\r\n#\]]*\]|\r?\n[ \t]*-[ \t]+(?:[1-5]|"[1-5]"|'[1-5]'))(?=[ \t]*(?:#|$))/gm,
+    (original, key: keyof SelfRatings) => changed.includes(key) ? key + ": [" + (ratings[key] ?? "") + "]" : original
+  );
+  let body = content.slice(contentStart);
+  const compared = changed.filter(key => previous[key].aiScore != null);
+  if (compared.length) {
+    const start = body.search(/^### 状态对照[ \t]*\r?$/m);
+    if (start < 0) throw new Error("找不到状态对照表，未修改自评。");
+    const nextHeading = body.indexOf("\n### ", start + 1);
+    const end = nextHeading < 0 ? body.length : nextHeading;
+    const pending = new Set(compared);
+    const section = body.slice(start, end).replace(
+      /^\| (心情|精力|压力) \| (?:[1-5]\/5|—) \| ([1-5])\/5 \| (?:一致|AI [高低] [1-4] 分|—) \|(?=[ \t]*\r?$)/gm,
+      (row, label, ai) => {
+        const key = compared.find(k => ratingNames[k] === label);
+        if (!key) return row;
+        if (!pending.delete(key) || previous[key].aiScore !== Number(ai)) throw new Error("状态对照中有重复或不一致的评分，未修改自评。");
+        return comparisonRow(label, ratings[key], Number(ai));
+      });
+    if (pending.size) throw new Error("无法核对状态对照表，原文件已保留。");
+    body = body.slice(0, start) + section + body.slice(end);
+  }
+  const updated = header + body;
+  const next = parseSavedJournal(updated, parseFrontmatter(updated)).sessions[0].ratings;
+  if (keys.some(key => next[key].selfScore !== ratings[key] || next[key].aiScore !== previous[key].aiScore)) {
+    throw new Error("无法核对日记中的评分格式，原文件已保留。");
+  }
+  return updated;
+}
+
 function editReading(content: string, change: ReadingChange) {
+  if ("ratings" in change) return editSelfRatings(content, change.ratings);
   if ("paragraph" in change) {
     if (change.undoFrom !== undefined) {
       if (editReading(change.undoFrom, { paragraph: change.paragraph }) !== content) throw new Error("日记已有其他修改，未撤销。");

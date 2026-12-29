@@ -33,10 +33,11 @@
   box-shadow: 0 0 0 4px var(--mt-wash);
 }
 .mind-trace-view .mt-journal-folio .mt-notes .mt-event-progress {
-  padding: 9px 0 10px;
-  border-block-start: 1px solid var(--mt-soft-rule);
   color: var(--text-muted);
   font: var(--font-ui-small)/1.6 var(--font-interface);
+}
+.mind-trace-view .mt-journal-folio .mt-notes .mt-event-progress:has(.mt-progress-title,.mt-progress-error) {
+  flex-basis: 100%;
 }
 .mind-trace-view .mt-event-progress :is(.mt-progress-head,.mt-progress-title,.mt-progress-tools,.mt-progress-thread,.mt-progress-confirmed),
 .mind-trace-view :is(.mt-thread-workspace,.mt-clue-workspace) :is(.mt-thread-title,.mt-thread-actions,.mt-thread-stage,.mt-thread-outcome,.mt-thread-filters) {
