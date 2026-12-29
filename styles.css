@@ -30,7 +30,6 @@
   --mind-trace-role-foreground: var(--text-on-accent);
   --mind-trace-heat-foreground: var(--text-on-accent-inverted);
   --mind-trace-shadow-color: var(--background-modifier-border);
-  --mind-trace-cover: var(--background-modifier-active-hover);
   --mind-trace-content-width: 1180px;
   --mind-trace-content-padding: clamp(18px, 3vw, 36px);
   --mind-trace-mood-level-1: color-mix(in srgb, var(--mind-trace-role-mood) 14%, var(--background-primary));
@@ -351,9 +350,6 @@
   color: var(--text-muted);
   font-size: var(--font-smallest);
   white-space: nowrap;
-}
-.mind-trace-rating-difference.is-aligned {
-  color: var(--text-accent);
 }
 .mind-trace-rating-ai {
   margin-top: var(--size-4-4);
@@ -826,34 +822,6 @@
   fill: var(--background-primary);
   stroke-width: 1.5;
 }
-.mind-trace-theme-row {
-  display: grid;
-  grid-template-columns: minmax(4.5em, 0.8fr) minmax(8em, 3fr) auto;
-  align-items: center;
-  gap: var(--size-4-2);
-  margin: var(--size-4-2) 0;
-}
-.mind-trace-theme-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.mind-trace-theme-track {
-  height: 8px;
-  overflow: hidden;
-  border-radius: var(--radius-s);
-  background: var(--background-secondary);
-}
-.mind-trace-theme-bar {
-  height: 100%;
-  border-radius: inherit;
-  background: var(--interactive-accent);
-}
-.mind-trace-theme-count {
-  color: var(--text-muted);
-  font-size: var(--font-smallest);
-  white-space: nowrap;
-}
 .mind-trace-warning {
   padding: var(--size-4-3);
   border-radius: var(--radius-s);
@@ -946,25 +914,6 @@ button.mind-trace-cal-cell {
   background: color-mix(in srgb, var(--mind-trace-mood) 88%, var(--background-primary));
   color: var(--mind-trace-heat-foreground);
 }
-.mind-trace-theme-filter-button:focus-visible {
-  outline: 2px solid var(--interactive-accent);
-  outline-offset: 2px;
-}
-button.mind-trace-theme-filter-button {
-  width: 100%;
-  height: auto;
-  min-height: 0;
-  padding: 2px 0;
-  border: 0;
-  border-radius: var(--radius-s);
-  background: transparent;
-  box-shadow: none;
-  color: inherit;
-  text-align: left;
-}
-button.mind-trace-theme-filter-button:hover {
-  background: var(--background-modifier-hover);
-}
 .mind-trace-view .is-invalid,
 .mind-trace-question-config-input.is-invalid {
   border-color: var(--text-error);
@@ -1032,16 +981,6 @@ button.mind-trace-theme-filter-button:hover {
   align-items: flex-start;
   justify-content: center;
   padding: 8px 16px 0;
-}
-.mind-trace-toast-host.is-result {
-  pointer-events: auto;
-}
-.mind-trace-toast-host.is-result::before {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: var(--mind-trace-cover);
-  content: "";
 }
 .mind-trace-toast-host.is-minimized {
   justify-content: flex-end;
@@ -1447,11 +1386,6 @@ button.mind-trace-theme-filter-button:hover {
 }
 .mind-trace-view .mind-trace-rating-ai {
   border-inline-start-color: color-mix(in srgb, var(--mind-trace-role-observation) 68%, var(--mind-trace-keyline));
-}
-.mind-trace-view .mind-trace-themes-card {
-  padding-block: 16px;
-  border-top: 1px solid var(--mind-trace-keyline);
-  border-bottom: 1px solid var(--mind-trace-keyline);
 }
 .mind-trace-view .mind-trace-report-regenerate {
   border-color: color-mix(in srgb, var(--mind-trace-role-record) 56%, var(--mind-trace-keyline));
@@ -2342,58 +2276,6 @@ button.mind-trace-theme-filter-button:hover {
 }
 
 /* src/styles/home.css */
-.mind-trace-overview {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--size-4-2) var(--size-4-1);
-  margin: 0 0 clamp(24px, 4vw, 36px);
-}
-.mind-trace-overview-item {
-  display: flex;
-  align-items: center;
-  gap: var(--size-2-3);
-}
-.mind-trace-overview-item + .mind-trace-overview-item {
-  padding-left: var(--size-4-3);
-  border-left: 1px solid var(--mind-trace-hairline);
-}
-.mind-trace-overview-label {
-  color: var(--text-faint);
-  font-size: var(--font-smallest);
-}
-.mind-trace-overview-value {
-  color: var(--text-normal);
-  font-size: 1.4em;
-  font-variant-numeric: tabular-nums;
-  font-weight: 650;
-  letter-spacing: 0;
-}
-.mind-trace-overview .mind-trace-streak-dots {
-  margin-top: 0;
-}
-.mind-trace-streak-dots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: var(--size-4-3);
-}
-.mind-trace-streak-dot {
-  width: 8px;
-  height: 8px;
-  border: 1px solid var(--mind-trace-hairline);
-  border-radius: 50%;
-  background: transparent;
-}
-.mind-trace-streak-dot.is-recorded {
-  border-color: transparent;
-  background: var(--interactive-accent);
-}
-.mind-trace-overview + .mind-trace-chart-section {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}
 .mind-trace-home-draft {
   display: flex;
   align-items: center;
@@ -2453,12 +2335,6 @@ button.mind-trace-theme-filter-button:hover {
   cursor: pointer;
   font: inherit;
   text-align: start;
-}
-button.mind-trace-streak-dot {
-  margin: 0;
-  padding: 0;
-  box-shadow: none;
-  font: inherit;
 }
 .mind-trace-home-row:hover {
   background: var(--background-modifier-hover);
@@ -2568,13 +2444,6 @@ button.mind-trace-streak-dot {
 .mind-trace-home-row:hover .mind-trace-home-row-arrow,
 .mind-trace-home-row:focus-visible .mind-trace-home-row-arrow {
   opacity: 1;
-}
-.mind-trace-streak-dot.is-openable {
-  cursor: pointer;
-}
-.mind-trace-streak-dot.is-openable:focus-visible {
-  outline: 2px solid var(--interactive-accent);
-  outline-offset: 1px;
 }
 .mind-trace-home-chip.is-more {
   border-style: dashed;
@@ -6498,16 +6367,6 @@ button.mind-trace-history-result-open {
   font-size: 13px;
   line-height: 1.6;
 }
-.mind-trace-view .mind-trace-home-secondary .is-copy-roomy .mind-trace-observation-dashboard-summary {
-  display: block;
-  font-size: 14px;
-  line-height: 1.72;
-}
-.mind-trace-view .mind-trace-home-secondary .is-copy-compact .mind-trace-observation-dashboard-summary {
-  -webkit-line-clamp: 3;
-  font-size: 12px;
-  line-height: 1.5;
-}
 .mind-trace-view .mind-trace-home-secondary .mind-trace-observation-dashboard-clues {
   flex-shrink: 0;
 }
@@ -8135,40 +7994,6 @@ input.mind-trace-facet-category:focus {
   color: var(--text-accent);
   font-size: var(--font-smallest);
 }
-.mind-trace-event-preview-digest {
-  padding: var(--size-4-3) var(--size-4-4);
-  border: 1px solid var(--mind-trace-hairline);
-  border-radius: var(--radius-m);
-  background: var(--background-primary);
-}
-.mind-trace-event-preview-digest ul {
-  display: grid;
-  gap: var(--size-2-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.mind-trace-event-preview-digest li {
-  display: grid;
-  grid-template-columns: minmax(160px, 0.8fr) minmax(0, 1.2fr);
-  gap: var(--size-4-3);
-  padding-bottom: var(--size-2-2);
-  border-bottom: 1px solid var(--mind-trace-hairline);
-}
-.mind-trace-event-preview-digest li:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-.mind-trace-event-preview-digest strong {
-  color: var(--text-normal);
-  font-weight: var(--font-semibold);
-}
-.mind-trace-event-preview-digest li > span,
-.mind-trace-event-preview-digest > p {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--font-smallest);
-}
 .mind-trace-event-editor-list {
   display: grid;
   gap: var(--size-4-3);
@@ -9279,11 +9104,6 @@ button.mind-trace-event-ledger-title:hover {
 .mind-trace-view .mind-trace-event-traces {
   border-inline-start-color: color-mix(in srgb, var(--mind-trace-role-observation) 72%, var(--mind-trace-keyline));
 }
-.mind-trace-view .mind-trace-facets-card {
-  padding-block: 16px;
-  border-top: 1px solid var(--mind-trace-keyline);
-  border-bottom: 1px solid var(--mind-trace-keyline);
-}
 .mind-trace-view .mind-trace-weekly-event-center {
   border-top-color: color-mix(in srgb, var(--mind-trace-role-trajectory) 68%, var(--mind-trace-keyline));
   background: var(--mind-trace-panel);
@@ -9388,15 +9208,6 @@ button.mind-trace-event-ledger-title:hover {
   max-width: 76ch;
   margin-inline: auto;
 }
-.mind-trace-view .mind-trace-diary-writing.has-margin {
-  display: block;
-  grid-template-columns: minmax(0, 68ch) minmax(220px, 1fr);
-  align-items: start;
-  gap: clamp(24px, 4vw, 44px);
-  width: min(100%, 76ch);
-  max-width: 76ch;
-  margin-inline: auto;
-}
 .mind-trace-view.mind-trace-saved-file-view .mind-trace-saved-diary {
   max-width: 76ch;
   font-size: clamp(16px, 1.4vw, 18px);
@@ -9406,17 +9217,6 @@ button.mind-trace-event-ledger-title:hover {
   border: 0;
   color: var(--text-normal);
   letter-spacing: 0.008em;
-}
-.mind-trace-view .mind-trace-diary-writing.has-margin .mind-trace-saved-diary {
-  min-width: 0;
-  max-width: 76ch;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  color: var(--text-normal);
-  font-size: clamp(16px, 1.4vw, 18px);
-  letter-spacing: 0.008em;
-  line-height: 1.95;
 }
 .mind-trace-view .mind-trace-diary-notes {
   width: min(100%, 76ch);
@@ -9622,14 +9422,6 @@ button.mind-trace-event-ledger-title:hover {
   background: color-mix(in srgb, var(--background-primary) 42%, var(--mind-trace-panel, var(--background-primary)));
   border-radius: var(--radius-m);
   padding: var(--size-4-5);
-}
-.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-writing.has-margin {
-  width: min(100%, 76ch);
-  max-width: 76ch;
-  margin-inline: auto;
-  padding: 0;
-  border: 0;
-  background: transparent;
 }
 .mind-trace-view .mind-trace-journal-surface .mind-trace-diary-notes {
   width: min(100%, 76ch);
@@ -11888,10 +11680,6 @@ button.mind-trace-event-ledger-title:hover {
 .mind-trace-task-toast.is-success,
 .mind-trace-task-toast.is-error {
   background: var(--background-primary);
-}
-.mind-trace-toast-host.is-result .mind-trace-task-toast {
-  position: relative;
-  z-index: 1;
 }
 @keyframes mind-trace-toast-pulse {
   0%, 100% {
@@ -19932,7 +19720,6 @@ button.mind-trace-event-ledger-title:hover {
     margin-inline: auto;
     container: mt-folio / inline-size;
     --mt-soft-rule: color-mix(in srgb, var(--mt-rule) 72%, transparent);
-    --mt-paper: color-mix(in srgb, var(--background-primary) 60%, var(--background-secondary));
     --mt-forest: color-mix(in srgb, var(--color-green) 48%, var(--text-muted));
     --mt-ember: color-mix(in srgb, var(--color-orange) 64%, var(--text-muted));
     --mt-journal-gap: clamp(40px, 6cqw, 72px);
@@ -20919,40 +20706,40 @@ button.mind-trace-event-ledger-title:hover {
 
 /* src/styles/record-writing.css */
 @media screen {
-  .mind-trace-view .mt-journal-folio.mt-record.is-question :is(.mt-writing-state, .mt-focus-ratings, .mt-writing-index, .mt-writing-index ol, button.mt-index-end)[hidden] {
+  .mind-trace-view .mt-journal-folio.mt-record.is-question :is(.mt-writing-state, .mt-writing-index, .mt-writing-index ol, button.mt-index-end)[hidden] {
     display: none;
   }
-  .mind-trace-view .mt-record :is(.mt-record-scale, .mt-focus-score).is-mood {
+  .mind-trace-view .mt-record .mt-record-scale.is-mood {
     --mt-low: color-mix(in srgb, var(--color-blue) 55%, var(--color-purple));
     --mt-mid: var(--color-purple);
     --mt-high: color-mix(in srgb, var(--color-purple) 54%, var(--color-pink));
   }
-  .mind-trace-view .mt-record :is(.mt-record-scale, .mt-focus-score).is-energy {
+  .mind-trace-view .mt-record .mt-record-scale.is-energy {
     --mt-low: color-mix(in srgb, var(--color-cyan) 80%, var(--text-muted));
     --mt-mid: color-mix(in srgb, var(--color-cyan) 65%, var(--color-green));
     --mt-high: var(--color-green);
   }
-  .mind-trace-view .mt-record :is(.mt-record-scale, .mt-focus-score).is-stress {
+  .mind-trace-view .mt-record .mt-record-scale.is-stress {
     --mt-low: color-mix(in srgb, var(--color-orange) 60%, var(--color-yellow));
     --mt-mid: color-mix(in srgb, var(--color-orange) 80%, var(--color-red));
     --mt-high: var(--color-red);
   }
-  .mind-trace-view .mt-record :is(.mt-record-scale, .mt-focus-score)[data-level="1"] {
+  .mind-trace-view .mt-record .mt-record-scale[data-level="1"] {
     --mt-tone: var(--mt-low);
   }
-  .mind-trace-view .mt-record :is(.mt-record-scale, .mt-focus-score)[data-level="2"] {
+  .mind-trace-view .mt-record .mt-record-scale[data-level="2"] {
     --mt-tone: color-mix(in srgb, var(--mt-low) 48%, var(--mt-mid));
   }
-  .mind-trace-view .mt-record :is(.mt-record-scale, .mt-focus-score)[data-level="3"] {
+  .mind-trace-view .mt-record .mt-record-scale[data-level="3"] {
     --mt-tone: var(--mt-mid);
   }
-  .mind-trace-view .mt-record :is(.mt-record-scale, .mt-focus-score)[data-level="4"] {
+  .mind-trace-view .mt-record .mt-record-scale[data-level="4"] {
     --mt-tone: color-mix(in srgb, var(--mt-high) 46%, var(--mt-mid));
   }
-  .mind-trace-view .mt-record :is(.mt-record-scale, .mt-focus-score)[data-level="5"] {
+  .mind-trace-view .mt-record .mt-record-scale[data-level="5"] {
     --mt-tone: var(--mt-high);
   }
-  .mind-trace-view .mt-record :is(.mt-record-scale, .mt-focus-score)[data-level] {
+  .mind-trace-view .mt-record .mt-record-scale[data-level] {
     --mt-ink: color-mix(in srgb, var(--mt-tone) 84%, var(--text-normal));
   }
   .mind-trace-view .mt-journal-folio.mt-record svg.mt-state-glyph {
@@ -21002,8 +20789,7 @@ button.mind-trace-event-ledger-title:hover {
     padding: 2px 5px;
     min-height: 26px;
   }
-  .mind-trace-view .mt-record button.mt-focus-toggle:is(:hover, [aria-pressed=true]),
-  .mind-trace-view .mt-record button.mt-focus-summary:hover {
+  .mind-trace-view .mt-record button.mt-focus-toggle:is(:hover, [aria-pressed=true]) {
     background: var(--background-modifier-hover);
     color: var(--text-accent);
     text-decoration: none;
@@ -21019,33 +20805,6 @@ button.mind-trace-event-ledger-title:hover {
   .mind-trace-view .mt-journal-folio.mt-record.is-writing-focus .mt-record-heading {
     margin-bottom: 13px;
   }
-  .mind-trace-view .mt-record .mt-focus-ratings {
-    margin: 0 0 16px;
-    border-block-end: 1px solid var(--mt-rule);
-    padding: 0 0 10px;
-  }
-  .mind-trace-view .mt-record .mt-focus-ratings button.mt-focus-summary {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 16px;
-    font: var(--font-ui-small)/1.55 var(--font-interface);
-    padding-inline: 4px;
-    max-width: 100%;
-    width: fit-content;
-    height: auto;
-  }
-  .mind-trace-view .mt-record .mt-focus-summary[aria-expanded=true] > .mt-folio-icon {
-    transform: rotate(180deg);
-  }
-  .mind-trace-view .mt-record .mt-focus-score {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-  }
-  .mind-trace-view .mt-record .mt-focus-score strong {
-    font-weight: var(--font-semibold);
-    color: var(--text-normal);
-  }
   .mind-trace-view .mt-journal-folio.mt-record.is-writing-focus .mt-record-sheet textarea.mt-record-writing {
     background: none;
     --mt-leading: 2em;
@@ -21053,9 +20812,6 @@ button.mind-trace-event-ledger-title:hover {
   .mind-trace-view .mt-record.is-writing-focus .mt-record-sheet .mt-record-footer {
     border-top: 1px solid var(--mt-rule);
     margin-top: 10px;
-  }
-  .mind-trace-view .mt-record.is-writing-focus .mt-focus-ratings .mt-writing-state {
-    margin: 0 0 7px;
   }
   @container mt-folio (min-width: 786px) {
     .mind-trace-view .mt-journal-folio.mt-record.is-writing-focus .mt-record-scales {
@@ -21066,9 +20822,6 @@ button.mind-trace-event-ledger-title:hover {
   @container mt-folio (max-width: 570px) {
     .mind-trace-view .mt-journal-folio.mt-record .mt-record-top button.mt-focus-toggle {
       padding-inline: 1px;
-    }
-    .mind-trace-view .mt-record .mt-focus-ratings button.mt-focus-summary {
-      gap: 4px 10px;
     }
     .mind-trace-view .mt-journal-folio.mt-record .mt-record-word > strong {
       margin-inline-start: 4px;
@@ -21466,32 +21219,6 @@ button.mind-trace-event-ledger-title:hover {
   font: var(--font-ui-small)/1.65 var(--font-interface);
   color: var(--text-accent);
   margin-inline-end: 10px;
-}
-.mind-trace-view .mt-seeing-marks {
-  display: flex;
-  gap: 17px;
-  width: fit-content;
-  position: relative;
-  align-items: center;
-  margin: 2px 4px;
-}
-.mind-trace-view .mt-seeing-marks::before {
-  content: "";
-  position: absolute;
-  width: 100%;
-  height: 1px;
-  background: var(--mt-rule);
-}
-.mind-trace-view .mt-seeing-marks i {
-  display: block;
-  position: relative;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--interactive-accent);
-}
-.mind-trace-view .mt-seeing-marks i:last-child {
-  box-shadow: 0 0 0 4px var(--mt-wash);
 }
 .mind-trace-view .mt-native-pane .mind-trace-seeing-reader .mind-trace-seeing-pair > li {
   position: relative;

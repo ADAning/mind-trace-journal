@@ -898,7 +898,6 @@ var MindTraceTaskToast = class {
   phase = "running";
   minimized = false;
   progress = null;
-  settled = false;
   result = null;
   error = null;
   startedAt = 0;
@@ -1040,7 +1039,6 @@ var MindTraceTaskToast = class {
       this.autoCloseTimer = null;
     }
     this.phase = "running";
-    this.settled = false;
     this.error = null;
     this.abortController = new AbortController();
     this.startedAt = Date.now();
@@ -1079,7 +1077,6 @@ var MindTraceTaskToast = class {
     this.result = result;
     await this.configuration.onSuccess?.(result);
     if (this.cancelled) return;
-    this.settled = true;
     this.phase = "success";
     if (this.generation) {
       const config = this.configuration;
@@ -1107,7 +1104,6 @@ var MindTraceTaskToast = class {
   async settleError(error) {
     if (this.cancelled) return;
     this.error = errorMessage(error);
-    this.settled = true;
     this.phase = "error";
     await this.configuration.onError?.(error);
     if (this.cancelled) return;

@@ -307,11 +307,6 @@
   background: var(--background-primary);
 }
 
-.mind-trace-toast-host.is-result .mind-trace-task-toast {
-  position: relative;
-  z-index: 1;
-}
-
 @keyframes mind-trace-toast-pulse {
   0%,
 100% {

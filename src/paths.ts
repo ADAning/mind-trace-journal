@@ -3,7 +3,6 @@ import { normalizePath } from "obsidian";
 export {
   DEFAULT_PATH_SETTINGS,
   MIND_TRACE_PATH_SCHEMA_VERSION,
-  isCurrentPathSettings,
   normalizeChildFolderValue,
   normalizePathSettings,
   normalizeVaultFolderValue,
@@ -49,10 +48,6 @@ function normalizeChildFolderValue(value, rootFolder = "") {
     return normalizeVaultFolderValue(normalized.slice(root.length + 1));
   }
   return normalized;
-}
-
-function isCurrentPathSettings(value) {
-  return Number(value?.pathSchemaVersion) === MIND_TRACE_PATH_SCHEMA_VERSION;
 }
 
 function normalizePathSettings(value) {

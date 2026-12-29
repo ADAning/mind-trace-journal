@@ -134,9 +134,6 @@ const follow = conversation.buildFollowUpMessages({ ratings: { mood: 3, energy: 
 assert.match(follow[0].content, /不是必填栏目/);
 assert.match(follow[0].content, /不逐项盘问/);
 assert.match(follow[0].content, /用户明确表示不想继续/);
-if (process.env.MINDTRACE_QA_FIXTURES) {
-  await writeFile(process.env.MINDTRACE_QA_FIXTURES, JSON.stringify({ monthly: markdown, emptyMonthly: without, observation: contents.get(saved.file.path), inquiry: reviewed }));
-}
 process.stdout.write("Life review checks passed: monthly cross-week evidence, round-trip and empty state; inquiry persistence, conflict protection, attempts and results, honest insufficient evidence.\n");
 
 // New period design: content and evidence survive saving without rewriting old reports.

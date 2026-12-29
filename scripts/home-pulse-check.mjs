@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import postcss from "postcss";
-import { loadWeeklyTestModule } from "./weekly-test-runtime.mjs";
+import { indexOriginalJournals, loadWeeklyTestModule } from "./weekly-test-runtime.mjs";
 
 const { renderHomeTrail, renderHomePulse } = await loadWeeklyTestModule("src/home-pulse.ts");
 const { NativeHome } = await loadWeeklyTestModule("src/native-home.ts");
@@ -13,8 +13,17 @@ const date = offset => localDateString(addLocalDays(now, offset));
 // Only the Obsidian node helpers used by the dashboard widgets, with no vault or browser.
 class Element {
   constructor(tag = "div", { cls = "", attr = {}, text = "" } = {}) {
-    Object.assign(this, { tag, cls, attr, text, children: [], events: {} });
+    Object.assign(this, { tag, cls, attr, text, children: [], events: {}, isConnected: true });
   }
+  get ownerDocument() { return { createElementNS: (_, tag) => new Element(tag) }; }
+  get classList() {
+    return {
+      add: (...names) => { this.cls = [this.cls, ...names].join(" "); },
+      remove: (...names) => { this.cls = this.cls.split(" ").filter(name => !names.includes(name)).join(" "); }
+    };
+  }
+  append(...nodes) { this.children.push(...nodes); }
+  appendText(text) { this.text += text; }
   createEl(tag, options) {
     const element = new Element(tag, options);
     this.children.push(element);
@@ -183,9 +192,9 @@ process.stdout.write("Home pulse passed: local weeks and year rollover, action r
 // The annual grid must also render in a collapsed pane without measuring it.
 const { DashboardComponent } = await loadWeeklyTestModule("src/dashboard.ts");
 const calendar = new Element();
-const dashboard = new DashboardComponent(null, calendar, 14, null);
+const dashboard = new DashboardComponent();
 dashboard.heatmapYear = 2011;
-dashboard.renderYearHeatmap([]);
+dashboard.renderYearHeatmap([], calendar);
 function checkCalendar(days, weeks) {
   const grid = calendar.first("mind-trace-heatmap");
   const cells = grid.all("mind-trace-heat-cell");
@@ -201,3 +210,48 @@ calendar.first("mind-trace-heatmap-nav-button").events.click();
 checkCalendar(365, 53);
 dashboard.destroy();
 process.stdout.write("Annual calendar passed: 53/54 week layouts and year navigation without a layout observer.\n");
+
+// Use real Markdown reads for the optional AI overlay and recent events. A bad file
+// must not shift a later score onto a different day or hide the other events.
+const { JournalView } = await loadWeeklyTestModule("src/journal-view.ts");
+const today = new Date();
+const dates = Array.from({ length: 6 }, (_, i) => localDateString(addLocalDays(today, i - 5)));
+const { files, vault } = await indexOriginalJournals(dates.map(day => [day, "去公园散步。"]));
+const notes = [...files.keys()];
+const entries = notes.map(file => ({ date: file.frontmatter.date, filePath: file.path }));
+for (const [index, score] of [[0, 2], [5, 4]]) {
+  const note = notes[index];
+  files.set(note, files.get(note)
+    .replace("_今天没有提取到明确事件。_", "#### 行动｜散步\n- 概要：去公园散步。\n- 状态｜occurred：已发生\n- 论元｜行动者｜人物：我")
+    .replace("### 今日主题", `### 状态对照\n\n| 心情 | — | ${score}/5 | — |\n\n### 今日主题`));
+}
+files.set(notes[1], "");
+files.set(notes[2], "# 没有记录时间");
+entries[3].filePath = notes[0].path; // Cached document date disagrees with the current index.
+const app = { vault, metadataCache: { getFileCache: file => ({ frontmatter: file.frontmatter }) } };
+const insights = await JournalView.prototype.loadInsights.call({ app }, entries);
+assert.deepEqual(Array.from(insights.series, row => row.date), dates);
+assert.deepEqual(Array.from(insights.series, row => row.ai?.mood ?? null), [2, null, null, null, null, 4]);
+assert.deepEqual(Array.from(insights.recentEvents, event => [event.date, event.filePath, event.sessionIndex, event.title]),
+  [[dates[5], notes[5].path, 0, "散步"], [dates[0], notes[0].path, 0, "散步"]]);
+
+const details = new DashboardComponent({
+  onOpenEntry: (path, day) => opened.push([path, day]),
+  onOpenEvent: event => opened.push(event),
+  onRangeChange: range => opened.push(range)
+});
+const month = new Element(), trend = new Element(), events = new Element();
+details.renderCalendar([entries[5]], month);
+month.first("is-recorded").events.click();
+assert.deepEqual(opened.pop(), [notes[5].path, dates[5]]);
+details.renderTrend(trend, entries, 7);
+assert.equal(trend.all("circle").length, 0);
+details.renderEventsCard(events);
+details.renderInsights(insights);
+assert.equal(trend.all("circle").length, 2);
+events.first("mind-trace-event-row").events.click();
+assert.equal(opened.pop(), insights.recentEvents[0]);
+trend.all("mind-trace-range-button")[1].events.click();
+assert.equal(opened.pop(), 30);
+details.destroy();
+process.stdout.write("Dashboard passed: date-aligned AI scores, unreadable notes, recent events and navigation.\n");

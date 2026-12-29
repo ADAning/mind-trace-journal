@@ -47,7 +47,7 @@ import { SavedWeeklyReportView, WEEKLY_REPORT_VIEW_TYPE } from "./saved-weekly-r
 import { MindTraceSettingTab } from "./settings";
 import { JournalRepository } from "./storage";
 import { MonthlyReportRepository, ObservationRepository, WeeklyReportRepository } from "./weekly-report";
-import { applyReviewFeedback, createReviewState, markReviewStateDirty, mergeReviewAnalysis, narrativeFeedback, normalizeReviewState, prepareReviewAnalysis, registerWeeklyNarrative, ReviewAnalysisInput, ReviewFeedbackValue, ReviewState, ValidatedReviewAnalysis } from "./review-engine";
+import { applyReviewFeedback, createReviewState, markReviewStateDirty, narrativeFeedback, normalizeReviewState, ReviewFeedbackValue, ReviewState } from "./review-engine";
 
 function isSettingsManager(value) {
   return typeof value === "object" && value !== null && typeof Reflect.get(value, "open") === "function" && typeof Reflect.get(value, "openTabById") === "function";
@@ -494,9 +494,6 @@ var MindTracePlugin = class extends obsidian.Plugin {
       if (!this.unloading && this.isPrivacyUnlocked()) showMindTraceNotice(this.syncProblem || "心迹的本次修改未能保存，请检查存储空间。");
     });
   }
-  prepareReviewAnalysis(source: any): ReviewAnalysisInput {
-    return prepareReviewAnalysis(source, this.reviewState, new Date());
-  }
   async commitReportState(input, analysis, report, file) {
     const expected = { path: file.path, mtime: file.stat.mtime };
     const metadata = parseFrontmatter(await this.app.vault.read(file));
@@ -506,9 +503,6 @@ var MindTracePlugin = class extends obsidian.Plugin {
       if (file.path !== expected.path || file.stat.mtime !== expected.mtime || this.app.vault.getAbstractFileByPath(expected.path) !== file) throw new Error("报告在关联分析状态前发生变化，请重新生成以重新核对");
       return mergeReportState(state, input, analysis, report, file.path, generation, new Date());
     });
-  }
-  async commitReviewAnalysis(input: ReviewAnalysisInput, analysis: ValidatedReviewAnalysis) {
-    await this.updateReviewState((state) => mergeReviewAnalysis(state, input, analysis, new Date()));
   }
   reviewFeedbackFor(kind: "observation" | "light-change", id: string) {
     const collection = kind === "observation" ? this.reviewState.observations : this.reviewState.lightChanges;
@@ -527,9 +521,6 @@ var MindTracePlugin = class extends obsidian.Plugin {
   }
   async recordNarrativeFeedback(kind: "callback" | "attribution" | "experiment", id: string, value: string) {
     await this.updateReviewState((state) => narrativeFeedback(state, kind, id, value, new Date()));
-  }
-  async commitWeeklyNarrative(report: any, period: { start: string; end: string }) {
-    await this.updateReviewState((state) => registerWeeklyNarrative(state, report, period, new Date()));
   }
   async saveObservationFeedback(filePath, key, feedback, expectedMtime = null) {
     if (typeof filePath !== "string" || filePath.length === 0 || typeof key !== "string" || key.length === 0) return null;
@@ -946,9 +937,6 @@ var MindTracePlugin = class extends obsidian.Plugin {
   isPrivacyUnlocked() {
     return this.privacyController?.isUnlocked() ?? false;
   }
-  verifyPrivacyPassword(password) {
-    return this.privacyController.verifyPassword(password);
-  }
   configurePrivacyPassword(password) {
     return this.privacyController.configurePassword(password);
   }
@@ -963,9 +951,6 @@ var MindTracePlugin = class extends obsidian.Plugin {
   }
   removePrivacyPassword(currentPassword) {
     return this.privacyController.removePassword(currentPassword);
-  }
-  activatePrivacyUnlock() {
-    this.privacyController.activateUnlock();
   }
   setAutoLockMinutes(minutes: number) {
     return this.privacyController.setAutoLockMinutes(minutes);

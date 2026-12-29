@@ -3,7 +3,8 @@ import path from "node:path";
 import postcss from "postcss";
 import selectorParser from "postcss-selector-parser";
 
-export const pluginClassPrefix = "mind-trace-";
+const pluginClassPrefix = "mind-trace-";
+export const pluginClassPattern = /^(?:mind-trace|mt)-/;
 
 const metrics = ["mood", "energy", "stress"];
 const metricFamilies = [
@@ -17,7 +18,7 @@ const metricFamilies = [
   "trend-mini",
 ];
 
-export const dynamicPluginClasses = new Set([
+const dynamicPluginClasses = new Set([
   ...metrics.flatMap((metric) => metricFamilies.map((family) => `${pluginClassPrefix}${family}-${metric}`)),
   ...[1, 2, 3, 4, 5].map((level) => `${pluginClassPrefix}cal-day-${level}`),
   ...[0, 1, 2, 3, 4].map((level) => `${pluginClassPrefix}heat-${level}`),
@@ -35,7 +36,8 @@ export function collectSourcePluginTokens(sourceDirectory) {
   const tokens = new Set(dynamicPluginClasses);
   for (const file of walkFiles(sourceDirectory, ".ts")) {
     const source = fs.readFileSync(file, "utf8");
-    for (const match of source.matchAll(/\bmind-trace-[\w-]+/g)) tokens.add(match[0]);
+    // A query for a class or a CSS variable alone does not create a styled element.
+    for (const match of source.matchAll(/(?<![.\w-])(?:mind-trace|mt)-[\w-]+/g)) tokens.add(match[0]);
   }
   return tokens;
 }

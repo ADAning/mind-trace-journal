@@ -1429,46 +1429,6 @@ input.mind-trace-facet-category:focus {
   font-size: var(--font-smallest);
 }
 
-.mind-trace-event-preview-digest {
-  padding: var(--size-4-3) var(--size-4-4);
-  border: 1px solid var(--mind-trace-hairline);
-  border-radius: var(--radius-m);
-  background: var(--background-primary);
-}
-
-.mind-trace-event-preview-digest ul {
-  display: grid;
-  gap: var(--size-2-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.mind-trace-event-preview-digest li {
-  display: grid;
-  grid-template-columns: minmax(160px, 0.8fr) minmax(0, 1.2fr);
-  gap: var(--size-4-3);
-  padding-bottom: var(--size-2-2);
-  border-bottom: 1px solid var(--mind-trace-hairline);
-}
-
-.mind-trace-event-preview-digest li:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-
-.mind-trace-event-preview-digest strong {
-  color: var(--text-normal);
-  font-weight: var(--font-semibold);
-}
-
-.mind-trace-event-preview-digest li > span,
-.mind-trace-event-preview-digest > p {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--font-smallest);
-}
-
 .mind-trace-event-editor-list {
   display: grid;
   gap: var(--size-4-3);
@@ -2705,12 +2665,6 @@ button.mind-trace-event-ledger-title:hover {
   border-inline-start-color: color-mix(in srgb, var(--mind-trace-role-observation) 72%, var(--mind-trace-keyline));
 }
 
-.mind-trace-view .mind-trace-facets-card {
-  padding-block: 16px;
-  border-top: 1px solid var(--mind-trace-keyline);
-  border-bottom: 1px solid var(--mind-trace-keyline);
-}
-
 .mind-trace-view .mind-trace-weekly-event-center {
   border-top-color: color-mix(in srgb, var(--mind-trace-role-trajectory) 68%, var(--mind-trace-keyline));
   background: var(--mind-trace-panel);
@@ -2834,16 +2788,6 @@ button.mind-trace-event-ledger-title:hover {
   margin-inline: auto;
 }
 
-.mind-trace-view .mind-trace-diary-writing.has-margin {
-  display: block;
-  grid-template-columns: minmax(0, 68ch) minmax(220px, 1fr);
-  align-items: start;
-  gap: clamp(24px, 4vw, 44px);
-  width: min(100%, 76ch);
-  max-width: 76ch;
-  margin-inline: auto;
-}
-
 .mind-trace-view.mind-trace-saved-file-view .mind-trace-saved-diary {
   max-width: 76ch;
   font-size: clamp(16px, 1.4vw, 18px);
@@ -2853,18 +2797,6 @@ button.mind-trace-event-ledger-title:hover {
   border: 0;
   color: var(--text-normal);
   letter-spacing: 0.008em;
-}
-
-.mind-trace-view .mind-trace-diary-writing.has-margin .mind-trace-saved-diary {
-  min-width: 0;
-  max-width: 76ch;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  color: var(--text-normal);
-  font-size: clamp(16px, 1.4vw, 18px);
-  letter-spacing: 0.008em;
-  line-height: 1.95;
 }
 
 .mind-trace-view .mind-trace-diary-notes {
@@ -3108,15 +3040,6 @@ button.mind-trace-event-ledger-title:hover {
   background: color-mix(in srgb, var(--background-primary) 42%, var(--mind-trace-panel, var(--background-primary)));
   border-radius: var(--radius-m);
   padding: var(--size-4-5);
-}
-
-.mind-trace-view .mind-trace-journal-surface .mind-trace-diary-writing.has-margin {
-  width: min(100%, 76ch);
-  max-width: 76ch;
-  margin-inline: auto;
-  padding: 0;
-  border: 0;
-  background: transparent;
 }
 
 .mind-trace-view .mind-trace-journal-surface .mind-trace-diary-notes {

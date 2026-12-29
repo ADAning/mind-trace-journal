@@ -7,7 +7,7 @@ import {
   declarationSignature,
   normalizeSelector,
   parseCss,
-  pluginClassPrefix,
+  pluginClassPattern,
   selectorBranches,
   selectorClasses,
   walkFiles,
@@ -25,10 +25,11 @@ const usedPluginVariables = new Set();
 const variableDependencies = new Map();
 const usedPluginTokens = collectSourcePluginTokens(sourceDirectory);
 const sourcePluginVariables = new Set();
+const pluginVariablePattern = /^--(?:mind-trace|mt)-/;
 
 for (const file of walkFiles(sourceDirectory, ".ts")) {
   const source = fs.readFileSync(file, "utf8");
-  for (const match of source.matchAll(/--mind-trace-[\w-]+/g)) sourcePluginVariables.add(match[0]);
+  for (const match of source.matchAll(/--(?:mind-trace|mt)-[\w-]+/g)) sourcePluginVariables.add(match[0]);
 }
 
 // These component roots intentionally rely on .mind-trace-view as both a
@@ -86,17 +87,18 @@ for (const file of walkFiles(styleDirectory, ".css").filter((candidate) => !cand
   auditAdjacentStructure(ast, file);
 
   ast.walkDecls((declaration) => {
-    if (declaration.prop.startsWith("--mind-trace-")) {
+    let dependencies;
+    if (pluginVariablePattern.test(declaration.prop)) {
       const owners = declaredPluginVariables.get(declaration.prop) ?? [];
       owners.push({ file, declaration });
       declaredPluginVariables.set(declaration.prop, owners);
-      const dependencies = variableDependencies.get(declaration.prop) ?? new Set();
-      for (const match of declaration.value.matchAll(/var\(\s*(--mind-trace-[\w-]+)/g)) dependencies.add(match[1]);
+      dependencies = variableDependencies.get(declaration.prop) ?? new Set();
       variableDependencies.set(declaration.prop, dependencies);
     }
 
-    for (const match of declaration.value.matchAll(/var\(\s*(--mind-trace-[\w-]+)/g)) {
+    for (const match of declaration.value.matchAll(/var\(\s*(--(?:mind-trace|mt)-[\w-]+)/g)) {
       usedPluginVariables.add(match[1]);
+      dependencies?.add(match[1]);
     }
   });
 
@@ -143,13 +145,13 @@ for (const file of walkFiles(styleDirectory, ".css").filter((candidate) => !cand
     }
 
     for (const className of selectorClasses(rule.selector)) {
-      if (!className.startsWith(pluginClassPrefix)) continue;
+      if (!pluginClassPattern.test(className)) continue;
       const owners = declaredPluginClasses.get(className) ?? [];
       owners.push({ file, rule });
       declaredPluginClasses.set(className, owners);
     }
 
-    if (normalized === "body" && rule.nodes.some((node) => node.type === "decl" && node.prop.startsWith("--mind-trace-"))) {
+    if (normalized === "body" && rule.nodes.some((node) => node.type === "decl" && pluginVariablePattern.test(node.prop))) {
       report("defines plugin variables globally on body", file, rule);
     }
 

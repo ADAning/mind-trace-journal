@@ -1,30 +1,30 @@
 /* Writing controls follow the active pane's width and the user's text size. */
 @media screen {
-  .mind-trace-view .mt-journal-folio.mt-record.is-question :is(.mt-writing-state,.mt-focus-ratings,.mt-writing-index,.mt-writing-index ol,button.mt-index-end)[hidden] {
+  .mind-trace-view .mt-journal-folio.mt-record.is-question :is(.mt-writing-state,.mt-writing-index,.mt-writing-index ol,button.mt-index-end)[hidden] {
     display: none;
   }
   /* Keep each scale in its own hue family, even when scores differ. */
-  .mind-trace-view .mt-record :is(.mt-record-scale,.mt-focus-score).is-mood {
+  .mind-trace-view .mt-record .mt-record-scale.is-mood {
     --mt-low: color-mix(in srgb, var(--color-blue) 55%, var(--color-purple));
     --mt-mid: var(--color-purple);
     --mt-high: color-mix(in srgb, var(--color-purple) 54%, var(--color-pink));
   }
-  .mind-trace-view .mt-record :is(.mt-record-scale,.mt-focus-score).is-energy {
+  .mind-trace-view .mt-record .mt-record-scale.is-energy {
     --mt-low: color-mix(in srgb, var(--color-cyan) 80%, var(--text-muted));
     --mt-mid: color-mix(in srgb, var(--color-cyan) 65%, var(--color-green));
     --mt-high: var(--color-green);
   }
-  .mind-trace-view .mt-record :is(.mt-record-scale,.mt-focus-score).is-stress {
+  .mind-trace-view .mt-record .mt-record-scale.is-stress {
     --mt-low: color-mix(in srgb, var(--color-orange) 60%, var(--color-yellow));
     --mt-mid: color-mix(in srgb, var(--color-orange) 80%, var(--color-red));
     --mt-high: var(--color-red);
   }
-  .mind-trace-view .mt-record :is(.mt-record-scale,.mt-focus-score)[data-level="1"] { --mt-tone: var(--mt-low); }
-  .mind-trace-view .mt-record :is(.mt-record-scale,.mt-focus-score)[data-level="2"] { --mt-tone: color-mix(in srgb, var(--mt-low) 48%, var(--mt-mid)); }
-  .mind-trace-view .mt-record :is(.mt-record-scale,.mt-focus-score)[data-level="3"] { --mt-tone: var(--mt-mid); }
-  .mind-trace-view .mt-record :is(.mt-record-scale,.mt-focus-score)[data-level="4"] { --mt-tone: color-mix(in srgb, var(--mt-high) 46%, var(--mt-mid)); }
-  .mind-trace-view .mt-record :is(.mt-record-scale,.mt-focus-score)[data-level="5"] { --mt-tone: var(--mt-high); }
-  .mind-trace-view .mt-record :is(.mt-record-scale,.mt-focus-score)[data-level] {
+  .mind-trace-view .mt-record .mt-record-scale[data-level="1"] { --mt-tone: var(--mt-low); }
+  .mind-trace-view .mt-record .mt-record-scale[data-level="2"] { --mt-tone: color-mix(in srgb, var(--mt-low) 48%, var(--mt-mid)); }
+  .mind-trace-view .mt-record .mt-record-scale[data-level="3"] { --mt-tone: var(--mt-mid); }
+  .mind-trace-view .mt-record .mt-record-scale[data-level="4"] { --mt-tone: color-mix(in srgb, var(--mt-high) 46%, var(--mt-mid)); }
+  .mind-trace-view .mt-record .mt-record-scale[data-level="5"] { --mt-tone: var(--mt-high); }
+  .mind-trace-view .mt-record .mt-record-scale[data-level] {
     --mt-ink: color-mix(in srgb, var(--mt-tone) 84%, var(--text-normal));
   }
   .mind-trace-view .mt-journal-folio.mt-record svg.mt-state-glyph {
@@ -56,14 +56,13 @@
     padding: 2px 5px;
     min-height: 26px;
   }
-  .mind-trace-view .mt-record button.mt-focus-toggle:is(:hover,[aria-pressed="true"]),
-  .mind-trace-view .mt-record button.mt-focus-summary:hover {
+  .mind-trace-view .mt-record button.mt-focus-toggle:is(:hover,[aria-pressed="true"]) {
     background: var(--background-modifier-hover);
     color: var(--text-accent);
     text-decoration: none;
   }
 
-  /* Focus keeps the mounted textarea in the main column. Only the form moves. */
+  /* Focus keeps the mounted textarea in the main column. The side column is hidden. */
   .mind-trace-view .mt-journal-folio.mt-record.is-writing-focus .mt-folio-layout {
     max-width: 796px;
     margin-inline: auto;
@@ -73,31 +72,6 @@
     display: none;
   }
   .mind-trace-view .mt-journal-folio.mt-record.is-writing-focus .mt-record-heading { margin-bottom: 13px; }
-  .mind-trace-view .mt-record .mt-focus-ratings {
-    margin: 0 0 16px;
-    border-block-end: 1px solid var(--mt-rule);
-    padding: 0 0 10px;
-  }
-  .mind-trace-view .mt-record .mt-focus-ratings button.mt-focus-summary {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 16px;
-    font: var(--font-ui-small)/1.55 var(--font-interface);
-    padding-inline: 4px;
-    max-width: 100%;
-    width: fit-content;
-    height: auto;
-  }
-  .mind-trace-view .mt-record .mt-focus-summary[aria-expanded="true"] > .mt-folio-icon { transform: rotate(180deg); }
-  .mind-trace-view .mt-record .mt-focus-score {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-  }
-  .mind-trace-view .mt-record .mt-focus-score strong {
-    font-weight: var(--font-semibold);
-    color: var(--text-normal);
-  }
   .mind-trace-view .mt-journal-folio.mt-record.is-writing-focus .mt-record-sheet textarea.mt-record-writing {
     background: none;
     --mt-leading: 2em;
@@ -106,7 +80,6 @@
     border-top: 1px solid var(--mt-rule);
     margin-top: 10px;
   }
-  .mind-trace-view .mt-record.is-writing-focus .mt-focus-ratings .mt-writing-state { margin: 0 0 7px; }
   @container mt-folio (min-width: 786px) {
     .mind-trace-view .mt-journal-folio.mt-record.is-writing-focus .mt-record-scales {
       grid-template-columns: repeat(3, minmax(0,1fr));
@@ -115,7 +88,6 @@
   }
   @container mt-folio (max-width: 570px) {
     .mind-trace-view .mt-journal-folio.mt-record .mt-record-top button.mt-focus-toggle { padding-inline: 1px; }
-    .mind-trace-view .mt-record .mt-focus-ratings button.mt-focus-summary { gap: 4px 10px; }
     .mind-trace-view .mt-journal-folio.mt-record .mt-record-word > strong { margin-inline-start: 4px; }
     .mind-trace-view .mt-journal-folio.mt-record .mt-record-metric { gap: 4px; font-size: var(--font-ui-small); }
   }

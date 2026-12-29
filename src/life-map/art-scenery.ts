@@ -1,7 +1,6 @@
 import { thumbnailPrint } from "../thumbnail-art";
 
 export const atlasArt = thumbnailPrint.cutouts();
-interface ArtLocation { x: number; y: number; art: string; rx: number; ry: number; cy: number }
 
 // Small woodcuts for the atlas. No tiles or remote images.
 export const woodcuts = (() => {
@@ -45,33 +44,5 @@ export const woodcuts = (() => {
  function feature(k: string, x: number, y: number, s: number) {
    return g(x, y - 6, s, Object.hasOwn(arts, k) ? arts[k as keyof typeof arts] : "");
  }
- function contour(x: number, y: number, a: number, b: number, o: number, rot: number) {
-  const radii=Array.from({length:48},(_,i)=>{const t=i*Math.PI/24;return [Math.cos(t),Math.sin(t),1+.09*Math.cos(t*3+o)+.08*Math.cos(t*5+3+o)+.024*Math.cos(t*8+1)]});
-  return g(x,y,1,many(13,j=>{
-   const pts=radii.map(([u,v,bump])=>[n(u*bump*(a+j*11)),n(v*bump*(b+j*9))]);
-   let d='';pts.forEach(([px,py],i)=>{const [nx,ny]=pts[(i+1)%48];d+=(i===0?'M':'Q'+px+' '+py+' ')+n((nx+px)/2)+' '+n((ny+py)/2)+' '});
-   return stroke(d+'Q'+pts[0].join(' ')+' '+n((pts[0][0]+pts[1][0])/2)+' '+n((pts[0][1]+pts[1][1])/2),'var(--at-contour)',j%5?.85:1.4)
-  }),rot)
- }
- let contours = "";
- function scenery(yearProgress: number, small: boolean, locations: Map<string, ArtLocation>, sy: number): string {
-  const positions = [...locations.values()].filter(p => Number.isFinite(p?.x) && Number.isFinite(p?.y) && Math.abs(p.x) < 100000 && Math.abs(p.y) < 100000);
-  if (!Number.isFinite(sy) || sy < .001 || sy > 10) sy = 1;
-  yearProgress = Number.isFinite(yearProgress) ? Math.min(1,Math.max(0,yearProgress)) : 0;
-  const cm = small ? '' : contours ||= contour(3,-14,44,30,5,33)+contour(807,-65,70,46,3,-14)+contour(866,481,62,56,4,54)+contour(-29,478,59,44,1,35)+contour(284,585,96,31,4,8);
-  const anchor=positions.find(p=>p.art==='bridge');
-  // A decorative stream, drawn only around a bridge motif if one is present.
-  const x=anchor?.x||0, y=anchor?(anchor.y-25)/sy:0, side=x<325?-1:1, v=y<180?-1:1;
-  const farX=side<0?885:-25,farY=v<0?578:-28,edgeY=Math.min(515,Math.max(34,y+v*55));
-  const spine=`M${farX} ${edgeY} C${(x+farX)/2} ${edgeY-48*v} ${x-144*side} ${y+128*v} ${x-12*side} ${y+13*v} C${x+61*side} ${y-56*v} ${x-45*side} ${(y+farY)/2} ${x+72*side} ${farY}`;
-  const water='<g class="at-water" fill="none" opacity=".83"><path d="'+spine+'" stroke="var(--at-shore)" stroke-width="34"/><path d="'+spine+'" stroke="var(--at-base)" stroke-width="32"/><path d="'+spine+'" stroke="var(--at-water)" stroke-width="27"/><path d="'+spine+'" stroke="var(--at-foam)" stroke-dasharray="18 4 6 15 40 6" stroke-width="2"/><path transform="translate(4 5)" d="'+spine+'" stroke="var(--at-shore)" stroke-dasharray="19 7 3 8 14 4" stroke-width="1.1"/></g>';
-  const groves=[[40,182,.84],[258,66,.74],[797,199,.95],[276,353,.82],[492,331,.74],[346,465,.7],[670,385,.65],[32,336,.69],[522,509,.7],[134,186,.64],[693,43,.55],[178,383,.57],[302,214,.57],[804,250,.53],[326,323,.46],[437,310,.54]];
-  const clear=([x,y]: number[])=>positions.every(p=>((p.x-x)/(p.rx+26))**2+((p.cy-y*sy)/(p.ry+30))**2>1);
-  for(let i=0;i<48;i++)groves.push([32+(i*157)%785,40+(i*91)%463,.48+(i%4)/10])
-  const plants: number[][]=[];
-  for(const p of groves)if(clear(p)&&plants.every(a=>(a[0]-p[0])**2+(a[1]-p[1])**2>4800))plants.push(p);
-  const trees=plants.slice(0,1+Math.floor(10*yearProgress)).map(([x,y,s])=>grove(x,y,s)).join('');
-  return `<g class="at-terrain" pointer-events="none">${cm}${anchor?water:''}<g class="at-woods">${trees}${[[280,96],[685,184],[362,502]].filter(clear).map(([x,y])=>g(x,y,.82,birds)).join('')}</g></g>`;
- }
- return {feature,scenery};
+ return {feature};
 })();

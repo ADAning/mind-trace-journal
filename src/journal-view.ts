@@ -335,7 +335,6 @@ var JournalView = class extends obsidian.ItemView {
   dismissedPreference = "";
   pendingCalibration = null;
   observationLoadToken = 0;
-  observationDashboardCardEl = null;
   getViewType() {
     return JOURNAL_VIEW_TYPE;
   }
@@ -695,118 +694,47 @@ var JournalView = class extends obsidian.ItemView {
   async openWeeklyReportFile(filePath) {
     await this.plugin.openWeeklyReportFile(filePath);
   }
-  async loadInsights(range, entries = null) {
-    const allEntries = entries ?? collectMetrics(this.app).entries;
-    const filtered = filterMetrics(allEntries, range);
-    const facetCounts = new Map();
-    const aiByDate = /* @__PURE__ */ new Map();
-    const recentEvents = [];
-    const results = await mapWithConcurrency(filtered, 4, async (entry) => {
+  async loadInsights(entries) {
+    // homeDays keeps one entry per date and the reader validates a single session.
+    // Self-ratings already come from the chart's entries, independently of this read.
+    const results = await mapWithConcurrency(entries, 4, async (entry) => {
       try {
         const file = this.app.vault.getAbstractFileByPath(entry.filePath);
-        if (!(file instanceof obsidian.TFile)) {
-          return null;
-        }
+        if (!(file instanceof obsidian.TFile)) return null;
         const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter ?? {};
-        const document2 = await readParsedJournal(this.app, file, frontmatter);
-        const localFacets = /* @__PURE__ */ new Map();
-        const localEvents = [];
-        const localAi = /* @__PURE__ */ new Map();
-        let sessions = 0;
-        for (const [sessionIndex, session] of document2.sessions.entries()) {
-          sessions += 1;
-          for (const facet of session.facets) {
-            localFacets.set(facet.category, (localFacets.get(facet.category) ?? 0) + 1);
-          }
-          for (const event of session.events) {
-            localEvents.push({
-              date: document2.date,
-              time: session.time,
-              typeKey: event.type,
-              type: EVENT_TYPE_LABELS[event.type] ?? EVENT_TYPE_LABELS.other,
-              status: EVENT_STATUS_LABELS[event.status] ?? EVENT_STATUS_LABELS.uncertain,
-              title: event.title,
-              summary: event.summary,
-              filePath: entry.filePath,
-              sessionIndex
-            });
-          }
-          for (const key of ["mood", "energy", "stress"]) {
-            const rating = session.ratings[key];
-            if (rating.aiScore !== void 0) {
-              let day = localAi.get(document2.date);
-              if (day === void 0) {
-                day = {
-                  mood: { sum: 0, count: 0 },
-                  energy: { sum: 0, count: 0 },
-                  stress: { sum: 0, count: 0 }
-                };
-                localAi.set(document2.date, day);
-              }
-              day[key].sum += rating.aiScore;
-              day[key].count += 1;
-            }
-          }
-        }
-        return { localFacets, localEvents, localAi, sessions };
+        const { date, sessions: [session] } = await readParsedJournal(this.app, file, frontmatter);
+        if (date !== entry.date) return null;
+        const events = session.events.map(event => ({
+          date,
+          time: session.time,
+          typeKey: event.type,
+          type: EVENT_TYPE_LABELS[event.type] ?? EVENT_TYPE_LABELS.other,
+          title: event.title,
+          summary: event.summary,
+          filePath: entry.filePath,
+          sessionIndex: 0
+        }));
+        const ai = {
+          mood: session.ratings.mood.aiScore ?? null,
+          energy: session.ratings.energy.aiScore ?? null,
+          stress: session.ratings.stress.aiScore ?? null
+        };
+        return { events, ai };
       } catch {
         return null;
       }
     });
-    let sessionCount = 0;
-    for (const result of results) {
-      if (result === null) {
-        continue;
-      }
-      sessionCount += result.sessions;
-      for (const [category, count] of result.localFacets) {
-        facetCounts.set(category, (facetCounts.get(category) ?? 0) + count);
-      }
-      recentEvents.push(...result.localEvents);
-      for (const [date, day] of result.localAi) {
-        const target = aiByDate.get(date);
-        if (target === void 0) {
-          aiByDate.set(date, day);
-          continue;
-        }
-        for (const key of ["mood", "energy", "stress"]) {
-          target[key].sum += day[key].sum;
-          target[key].count += day[key].count;
-        }
-      }
-    }
+    const recentEvents = results.flatMap(result => result?.events ?? []);
     recentEvents.sort((left, right) => right.date.localeCompare(left.date) || right.time.localeCompare(left.time));
     return {
-      facets: [...facetCounts.entries()].map(([category, count]) => ({ category, count })).sort(
-        (left, right) => right.count - left.count || left.category.localeCompare(right.category)
-      ).slice(0, 8),
       recentEvents: recentEvents.slice(0, 24),
-      series: filtered.map((entry) => {
-        const aiDay = aiByDate.get(entry.date);
-        const ai = { mood: null, energy: null, stress: null };
-        for (const key of ["mood", "energy", "stress"]) {
-          const aggregate = aiDay?.[key];
-          if (aggregate !== void 0 && aggregate.count > 0) {
-            ai[key] = aggregate.sum / aggregate.count;
-          }
-        }
-        return {
-          date: entry.date,
-          self: {
-            mood: entry.mood,
-            energy: entry.energy,
-            stress: entry.stress
-          },
-          ai
-        };
-      }),
-      sessionCount
+      series: entries.map((entry, index) => ({ date: entry.date, ai: results[index]?.ai ?? null }))
     };
   }
-  async loadAndRenderInsights(range, entries = null) {
+  async loadAndRenderInsights(range, entries) {
     const token = this.renderToken;
     if (this.insightsCache === null || this.insightsCache.range !== range) {
-      this.insightsCache = { range, data: await this.loadInsights(range, entries) };
+      this.insightsCache = { range, data: await this.loadInsights(entries) };
     }
     if (token !== this.renderToken || this.mode !== "home" || this.plugin.settings.dashboardRange !== range) {
       return;
@@ -894,32 +822,23 @@ var JournalView = class extends obsidian.ItemView {
     const now = new Date();
     const today = localDateString(now);
     if (allEntries.length) this.renderWeeklyHomeHeader(shell, now, allEntries);
-    const dashboard = new DashboardComponent(
-      this.app,
-      shell,
-      this.plugin.settings.dashboardRange,
-      async (range) => {
+    const dashboard = new DashboardComponent({
+      onRangeChange: async (range) => {
         this.plugin.settings.dashboardRange = range;
         await this.plugin.saveSettings();
         this.render(true);
       },
-      (filePath, dateString) => {
+      onOpenEntry: (filePath, dateString) => {
         if (filePath) {
           void this.plugin.openJournalDate(dateString);
         } else {
           void this.startWizard(dateString);
         }
       },
-      (theme) => {
-        this.historyQuery.themes.add(theme);
-        this.trajectoryView = "journal";
-        this.historyVisibleCount = 30;
-        this.setMode("trajectory");
-      },
-      (event) => {
+      onOpenEvent: (event) => {
         void this.openJournalFile(event.filePath, event.sessionIndex, event);
       }
-    );
+    });
     if (!allEntries.length) {
       this.homeDashboard = dashboard;
       const calendar = shell.createDiv({ cls: "mt-first-calendar" });
@@ -957,7 +876,7 @@ var JournalView = class extends obsidian.ItemView {
     dashboard.setEventsContextButton(eventsLink);
 
     this.homeDashboard = dashboard;
-    void this.loadAndRenderInsights(this.plugin.settings.dashboardRange, allEntries);
+    void this.loadAndRenderInsights(this.plugin.settings.dashboardRange, filtered);
   }
   private renderWeeklyHomeHeader(shell, now, allEntries) {
     const streak = homeStreakStats(allEntries, now);
@@ -1790,8 +1709,6 @@ var JournalView = class extends obsidian.ItemView {
 
   renderObservationDashboardCard(container) {
     const card = container.createEl("section", { cls: "mind-trace-home-section mind-trace-observation-dashboard-card", attr: { "aria-labelledby": "mind-trace-observation-dashboard-title" } });
-    this.observationDashboardCardEl = card;
-    card.classList.remove("is-copy-roomy", "is-copy-compact");
     const header = card.createDiv({ cls: "mind-trace-observation-dashboard-head" });
     const title = header.createDiv({ cls: "mind-trace-home-section-title mind-trace-home-heading-with-icon", attr: { id: "mind-trace-observation-dashboard-title", role: "heading", "aria-level": "2" } });
     (0, obsidian.setIcon)(title.createSpan({ cls: "mind-trace-home-heading-icon", attr: { "aria-hidden": "true" } }), "sunrise");
@@ -2060,19 +1977,12 @@ var JournalView = class extends obsidian.ItemView {
       if (!browse.open || !browse.isConnected || !this.plugin.isPrivacyUnlocked() || browse.childElementCount > 1) return;
       const calendarSection = browse.createEl("section", { cls: "mind-trace-home-section mind-trace-trajectory-calendar" });
       const calendarContainer = calendarSection.createDiv();
-      const calendar = new DashboardComponent(
-        this.app,
-        calendarContainer,
-        this.plugin.settings.dashboardRange,
-        async (range) => {
-          this.plugin.settings.dashboardRange = range;
-          await this.plugin.saveSettings();
-        },
-        (filePath, dateString) => {
+      const calendar = new DashboardComponent({
+        onOpenEntry: (filePath, dateString) => {
           if (filePath) void this.plugin.openJournalDate(dateString);
           else void this.startWizard(dateString);
         }
-      );
+      });
       calendar.renderYearHeatmap(entries, calendarContainer);
       void this.renderHomeList(browse);
     });
@@ -3097,9 +3007,8 @@ var JournalView = class extends obsidian.ItemView {
     try {
       eventValues = validateEvents(Array.isArray(events) ? events : []);
     } catch (error) {
-      const eventTarget = diary.closest(".mind-trace-journal-shell")?.querySelector(".mind-trace-event-preview-digest") ?? diary;
-      if (eventTarget instanceof this.ownerWindow.HTMLElement) eventTarget.tabIndex = -1;
-      showMindTraceFieldError(eventTarget, error instanceof Error ? error.message : "今日事件格式不正确");
+      if (diary instanceof this.ownerWindow.HTMLElement) diary.tabIndex = -1;
+      showMindTraceFieldError(diary, error instanceof Error ? error.message : "今日事件格式不正确");
       return null;
     }
     const diaryValue = normalizeDiaryText(diary.value);

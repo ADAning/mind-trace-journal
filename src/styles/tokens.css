@@ -32,7 +32,6 @@
   --mind-trace-role-foreground: var(--text-on-accent);
   --mind-trace-heat-foreground: var(--text-on-accent-inverted);
   --mind-trace-shadow-color: var(--background-modifier-border);
-  --mind-trace-cover: var(--background-modifier-active-hover);
   --mind-trace-content-width: 1180px;
   --mind-trace-content-padding: clamp(18px, 3vw, 36px);
   --mind-trace-mood-level-1: color-mix(in srgb, var(--mind-trace-role-mood) 14%, var(--background-primary));

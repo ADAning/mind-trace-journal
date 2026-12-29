@@ -1,8 +1,8 @@
 // src/dashboard.ts
 import * as obsidian from "obsidian";
 import { metricSnapshot } from "./conversation";
-import { addLocalDays, localDateString, localDayOrdinal, startOfLocalDay } from "./date-utils";
-import { average, calculateStreaks, themeFrequency } from "./metrics";
+import { addLocalDays, localDateString, localDayOrdinal } from "./date-utils";
+import { average } from "./metrics";
 import { mindTraceDocument } from "./runtime-preamble";
 
 export { DashboardComponent, svgElement };
@@ -313,46 +313,9 @@ function renderTrendMini(container, key, label, entries, range, currentStats, pr
   mini.append(svg);
   return mini;
 }
-function renderThemes(container, entries, onSelectTheme = null) {
-  const themes = themeFrequency(entries).slice(0, 8);
-  if (themes.length === 0) {
-    container.createEl("p", {
-      cls: "mind-trace-empty",
-      text: "还没有足够的主题数据。"
-    });
-    return;
-  }
-  const max = themes[0]?.days ?? 1;
-  for (const item of themes) {
-    const row = onSelectTheme === null ? container.createDiv({ cls: "mind-trace-theme-row" }) : container.createEl("button", {
-      cls: "mind-trace-theme-row mind-trace-theme-filter-button",
-      attr: {
-        type: "button",
-        "aria-label": `查看主题“${item.theme}”的历史记录`
-      }
-    });
-    if (onSelectTheme !== null) {
-      row.addEventListener("click", () => onSelectTheme(item.theme));
-    }
-    row.createSpan({ cls: "mind-trace-theme-label", text: item.theme });
-    const track = row.createDiv({
-      cls: "mind-trace-theme-track",
-      attr: {
-        role: "img",
-        "aria-label": `${item.theme}，出现 ${item.days} 天`
-      }
-    });
-    track.createDiv({ cls: "mind-trace-theme-bar" }).setCssProps({ width: `${item.days / max * 100}%` });
-    row.createSpan({ cls: "mind-trace-theme-count", text: `${item.days} 天` });
-  }
-}
 var DashboardComponent = class {
-  declare app: any;
-  declare container: HTMLElement;
-  declare range: any;
   declare onRangeChange: any;
   declare onOpenEntry: any;
-  declare onSelectTheme: any;
   declare onOpenEvent: any;
   declare calendarCursor: Date;
   declare calendarSection: HTMLElement | null;
@@ -360,25 +323,19 @@ var DashboardComponent = class {
   declare heatmapYear: number;
   declare heatmapSection: HTMLElement | null;
   declare heatmapEntries: any[];
-  declare facetsContainer: HTMLElement | null;
   declare eventsContainer: HTMLElement | null;
   declare trendContainer: HTMLElement | null;
   declare trendEntries: any[];
   declare trendRange: any;
   declare trendPreviousEntries: any[];
-  declare trendAiSeries: any;
   declare eventsCard: HTMLElement | null;
   declare eventsContextButton: HTMLButtonElement | null;
   declare eventsResizeObserver: ResizeObserver | null;
   declare eventsRows: HTMLElement[];
   declare eventsFiller: HTMLElement | null;
-  constructor(app, container, range, onRangeChange, onOpenEntry = null, onSelectTheme = null, onOpenEvent = null) {
-    this.app = app;
-    this.container = container;
-    this.range = range;
-    this.onRangeChange = onRangeChange;
+  constructor({ onOpenEntry = null, onRangeChange = null, onOpenEvent = null } = {}) {
     this.onOpenEntry = onOpenEntry;
-    this.onSelectTheme = onSelectTheme;
+    this.onRangeChange = onRangeChange;
     this.onOpenEvent = onOpenEvent;
     const now = new Date();
     this.calendarCursor = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -387,13 +344,10 @@ var DashboardComponent = class {
     this.heatmapYear = now.getFullYear();
     this.heatmapSection = null;
     this.heatmapEntries = [];
-    this.facetsContainer = null;
     this.eventsContainer = null;
     this.trendContainer = null;
     this.trendEntries = [];
-    this.trendRange = this.range;
     this.trendPreviousEntries = [];
-    this.trendAiSeries = null;
     this.eventsCard = null;
     this.eventsContextButton = null;
     this.eventsResizeObserver = null;
@@ -409,57 +363,11 @@ var DashboardComponent = class {
     this.trendEntries = entries;
     this.trendRange = range;
     this.trendPreviousEntries = previousEntries;
-    this.trendAiSeries = aiSeries;
     renderLineChart(container, entries, range, (nextRange) => {
       void this.setRange(nextRange);
     }, previousEntries, aiSeries);
   }
-  renderOverview(entries) {
-    const strip = this.container.createDiv({ cls: "mind-trace-overview" });
-    const recordedDates = new Set(entries.map((entry) => entry.date));
-    const fileByDate = new Map();
-    for (const entry of entries) {
-      if (!fileByDate.has(entry.date)) {
-        fileByDate.set(entry.date, entry.filePath);
-      }
-    }
-    const streaks = calculateStreaks(entries);
-    const moodAverage = average(entries.map((entry) => entry.mood));
-    const addItem = (label, value) => {
-      const item = strip.createDiv({ cls: "mind-trace-overview-item" });
-      item.createSpan({ cls: "mind-trace-overview-label", text: label });
-      item.createSpan({ cls: "mind-trace-overview-value", text: value });
-      return item;
-    };
-    addItem("记录天数", `${recordedDates.size} 天`);
-    const streakItem = addItem("当前连续", `${streaks.current} 天`);
-    const today = startOfLocalDay(new Date());
-    const dots = streakItem.createDiv({
-      cls: "mind-trace-streak-dots",
-      attr: {
-        role: "group",
-        "aria-label": `最近 14 天的记录情况，当前连续 ${streaks.current} 天`
-      }
-    });
-    for (let offset = 13; offset >= 0; offset -= 1) {
-      const day = addLocalDays(today, -offset);
-      const dateString = localDateString(day);
-      const recorded = recordedDates.has(dateString);
-      const filePath = recorded ? fileByDate.get(dateString) : void 0;
-      const openable = filePath !== void 0 && this.onOpenEntry !== null;
-      const dotClass = `mind-trace-streak-dot${recorded ? " is-recorded" : ""}${openable ? " is-openable" : ""}`;
-      const dot = openable ? dots.createEl("button", {
-        cls: dotClass,
-        attr: { type: "button", title: `${dateString} 有记录`, "aria-label": `打开 ${dateString} 的日记` }
-      }) : dots.createSpan({ cls: dotClass, attr: { title: recorded ? `${dateString} 有记录` : dateString } });
-      if (openable) {
-        dot.addEventListener("click", () => this.onOpenEntry(filePath, dateString));
-      }
-    }
-    addItem("最长连续", `${streaks.longest} 天`);
-    if (moodAverage != null) addItem("平均心情", moodAverage.toFixed(1));
-  }
-  renderCalendar(entries, container = this.container) {
+  renderCalendar(entries, container) {
     this.calendarEntries = entries;
     this.calendarSection = container.createDiv({ cls: "mind-trace-chart-section mind-trace-calendar-section" });
     this.renderCalendarContent();
@@ -602,7 +510,7 @@ var DashboardComponent = class {
     );
     this.renderCalendarContent();
   }
-  renderYearHeatmap(entries, container = this.container) {
+  renderYearHeatmap(entries, container) {
     this.heatmapEntries = entries;
     this.heatmapSection = container.createDiv({ cls: "mind-trace-chart-section mind-trace-heatmap-section" });
     this.renderYearHeatmapContent();
@@ -744,32 +652,6 @@ var DashboardComponent = class {
     this.heatmapYear += offset;
     this.renderYearHeatmapContent();
   }
-  renderThemesCard(container, entries) {
-    const section = container.createDiv({ cls: "mind-trace-chart-section mind-trace-themes-card" });
-    const heading = section.createDiv({ cls: "mind-trace-chart-heading" });
-    heading.createDiv({
-      cls: "mind-trace-chart-title",
-      text: "主题",
-      attr: { role: "heading", "aria-level": "3" }
-    });
-    heading.createEl("p", { text: "按出现天数统计。" });
-    renderThemes(section, entries, this.onSelectTheme);
-  }
-  renderFacetsCard(container) {
-    const section = container.createDiv({ cls: "mind-trace-chart-section mind-trace-facets-card" });
-    const heading = section.createDiv({ cls: "mind-trace-chart-heading" });
-    heading.createDiv({
-      cls: "mind-trace-chart-title",
-      text: "切片类别",
-      attr: { role: "heading", "aria-level": "3" }
-    });
-    heading.createEl("p", { text: "来自日记正文解析。" });
-    this.facetsContainer = section.createDiv();
-    this.facetsContainer.createEl("p", {
-      cls: "mind-trace-empty",
-      text: "正在解析日记切片…"
-    });
-  }
   renderEventsCard(container) {
     const section = container.createDiv({ cls: "mind-trace-chart-section mind-trace-events-card" });
     this.eventsCard = section;
@@ -839,30 +721,6 @@ var DashboardComponent = class {
     }
   }
   renderInsights(insights) {
-    if (this.facetsContainer !== null && this.facetsContainer.isConnected) {
-      this.facetsContainer.empty();
-      if (insights.facets.length === 0) {
-        this.facetsContainer.createEl("p", {
-          cls: "mind-trace-empty",
-          text: "还没有解析到切片。"
-        });
-      } else {
-        const max = insights.facets[0]?.count ?? 1;
-        for (const facet of insights.facets) {
-          const row = this.facetsContainer.createDiv({ cls: "mind-trace-theme-row" });
-          row.createSpan({ cls: "mind-trace-theme-label", text: facet.category });
-          const track = row.createDiv({
-            cls: "mind-trace-theme-track",
-            attr: {
-              role: "img",
-              "aria-label": `${facet.category}，出现 ${facet.count} 次`
-            }
-          });
-          track.createDiv({ cls: "mind-trace-theme-bar" }).setCssProps({ width: `${facet.count / max * 100}%` });
-          row.createSpan({ cls: "mind-trace-theme-count", text: `${facet.count} 次` });
-        }
-      }
-    }
     if (this.eventsContainer !== null && this.eventsContainer.isConnected) {
       this.eventsContainer.classList.remove("is-sparse", "is-balanced", "is-dense");
       const eventCount = Array.isArray(insights.recentEvents) ? insights.recentEvents.length : 0;
@@ -900,25 +758,15 @@ var DashboardComponent = class {
       }
     }
     if (this.trendContainer !== null && this.trendContainer.isConnected) {
-      this.trendAiSeries = insights.series ?? null;
       this.trendContainer.empty();
-      renderLineChart(
-        this.trendContainer,
-        this.trendEntries,
-        this.trendRange,
-        (nextRange) => {
-          void this.setRange(nextRange);
-        },
-        this.trendPreviousEntries,
-        this.trendAiSeries
-      );
+      this.renderTrend(this.trendContainer, this.trendEntries, this.trendRange, this.trendPreviousEntries, insights.series);
     }
   }
   async setRange(range) {
-    if (range === this.range) {
+    if (range === this.trendRange || !this.onRangeChange) {
       return;
     }
-    this.range = range;
+    this.trendRange = range;
     await this.onRangeChange(range);
   }
 };

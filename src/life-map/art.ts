@@ -4,8 +4,6 @@ import { bookVignette } from "./art-books";
 import { cameraVignette } from "./art-camera";
 import { carVignette, codeVignette, coffeeVignette } from "./art-scenes";
 
-export const mapInk = { scenery: woodcuts.scenery };
-
 const path = (d: string, c: string, w = 0) => w?`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"/>`:`<path d="${d}" fill="${c}"/>`;
  const g = (t: string, body: string) => `<g transform="${t}">${body}</g>`;
  const pine = (x: number, y: number, n: number, col: string) => g(`translate(${x} ${y}) scale(${n})`,path('M0-51L-10-28L-5-29L-16-13L-8-16L-19-2L-3-4L-1 0L2-4L17-3L9-13L14-12L5-29L10-28Z',col)+path('M0-44V-2M-9-17L0-21L6-18M-6-28L0-32L3-30','#ebd495',.9));

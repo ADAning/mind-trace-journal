@@ -140,30 +140,6 @@
   color: var(--text-accent);
   margin-inline-end: 10px;
 }
-.mind-trace-view .mt-seeing-marks {
-  display: flex;
-  gap: 17px;
-  width: fit-content;
-  position: relative;
-  align-items: center;
-  margin: 2px 4px;
-}
-.mind-trace-view .mt-seeing-marks::before {
-  content: "";
-  position: absolute;
-  width: 100%;
-  height: 1px;
-  background: var(--mt-rule);
-}
-.mind-trace-view .mt-seeing-marks i {
-  display: block;
-  position: relative;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--interactive-accent);
-}
-.mind-trace-view .mt-seeing-marks i:last-child { box-shadow: 0 0 0 4px var(--mt-wash); }
 .mind-trace-view .mt-native-pane .mind-trace-seeing-reader .mind-trace-seeing-pair > li {
   position: relative;
   margin-left: 4px;

@@ -1483,13 +1483,6 @@ export function narrativeFeedback(state: ReviewState, kind: "callback" | "attrib
   return { ...next, revision: next.revision + 1, updatedAt: isoNow(now), experiments: next.experiments.map((item) => item.id === id ? { ...item, decision: value as "adopted" | "rejected", updatedAt: isoNow(now) } : item) };
 }
 
-export function reviewFeedbackContext(state: ReviewState): { confirmedClaims: Array<{ fingerprint: string; statement: string }>; rejectedClaims: RejectedClaimMemory[] } {
-  return {
-    confirmedClaims: [...state.observations, ...state.lightChanges].filter((item) => item.feedback?.value === "confirmed" && item.status === "confirmed").slice(-30).map((item) => ({ fingerprint: item.fingerprint, statement: item.statement })),
-    rejectedClaims: state.rejectedClaims.slice(-30)
-  };
-}
-
 /** Both report entry points commit analysis and weekly narrative in one state write. */
 export function mergeReportState(state: any, input: any, analysis: any, report: any, path: string, generation: string, now: Date) {
   let next = mergeReviewAnalysis(state, input, analysis, now);

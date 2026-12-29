@@ -13,7 +13,7 @@ import { preferencesSection } from "./evidence";
 import { average, recordedScores, themeFrequency } from "./metrics";
 import { stableReviewId } from "./review-engine";
 
-export { EVENT_KINDS, EVENT_KIND_LABELS, EVENT_LABEL_KINDS, EVENT_RELATION_LABELS, EVENT_RELATION_LABEL_VALUES, EVENT_RELATION_TYPES, EVENT_ROLES, EVENT_ROLE_LABELS, EVENT_ROLE_LABEL_VALUES, EVENT_SCHEMA_VERSION, EVENT_STATUSES, EVENT_STATUS_LABELS, EVENT_STATUS_LABEL_VALUES, EVENT_TRACE_CERTAINTIES, EVENT_TRACE_CERTAINTY_LABELS, EVENT_TRACE_KINDS, EVENT_TRACE_KIND_LABELS, EVENT_TRACE_KIND_LABEL_VALUES, EVENT_TRACE_KIND_LAYERS, EVENT_TRACE_LAYER_LABELS, EVENT_TYPES, EVENT_TYPE_LABELS, EVENT_TYPE_LABEL_VALUES, JOURNAL_SCHEMA_VERSION, MAX_EVENT_ARGUMENTS, MAX_EVENT_RELATIONS, MAX_EVENT_TRACES, MAX_SESSION_EVENTS, OBSERVATION_DIMENSIONS, REVIEW_CONTINUITY_KIND_LABELS, REVIEW_OPEN_END_STATUS_LABELS, REVIEW_PRESENCE_LABELS, buildCallbackConversationMessages, buildContinuityCandidates, buildEventBackfillMessages, buildFollowUpMessages, buildJournalMessages, buildMonthlyReportMessages, buildObservationMessages, buildRepairMessages, buildWeeklyReportMessages, computeObservationMaturity, dedupeObservationReports, deriveObservationFreshness, eventEntityKey, metricSnapshot, normalizeDiaryText, normalizeEvent, normalizeEventElementName, normalizeEventEntity, normalizeEventRelation, observationClaimMetrics, observationConstrainedLevel, observationDimension, observationEvidenceCatalog, observationItemKey, observationSignal, observationSnapshotMaturity, parseEventBackfill, parseFollowUp, parseGeneratedEntry, parseMonthlyReport, parseObservation, parseWeeklyReport, recordAnswer, reviewNarrativeContinuityKindValue, reviewNarrativeOpenEndStatusValue, reviewNarrativePresenceValue, validateEvents };
+export { EVENT_KINDS, EVENT_KIND_LABELS, EVENT_LABEL_KINDS, EVENT_RELATION_LABELS, EVENT_RELATION_LABEL_VALUES, EVENT_RELATION_TYPES, EVENT_ROLES, EVENT_ROLE_LABELS, EVENT_ROLE_LABEL_VALUES, EVENT_SCHEMA_VERSION, EVENT_STATUSES, EVENT_STATUS_LABELS, EVENT_STATUS_LABEL_VALUES, EVENT_TRACE_CERTAINTIES, EVENT_TRACE_CERTAINTY_LABELS, EVENT_TRACE_KINDS, EVENT_TRACE_KIND_LABELS, EVENT_TRACE_KIND_LABEL_VALUES, EVENT_TRACE_KIND_LAYERS, EVENT_TRACE_LAYER_LABELS, EVENT_TYPES, EVENT_TYPE_LABELS, EVENT_TYPE_LABEL_VALUES, JOURNAL_SCHEMA_VERSION, MAX_EVENT_ARGUMENTS, MAX_EVENT_RELATIONS, MAX_EVENT_TRACES, MAX_SESSION_EVENTS, OBSERVATION_DIMENSIONS, REVIEW_CONTINUITY_KIND_LABELS, REVIEW_OPEN_END_STATUS_LABELS, REVIEW_PRESENCE_LABELS, buildCallbackConversationMessages, buildEventBackfillMessages, buildFollowUpMessages, buildJournalMessages, buildMonthlyReportMessages, buildObservationMessages, buildRepairMessages, buildWeeklyReportMessages, computeObservationMaturity, dedupeObservationReports, deriveObservationFreshness, eventEntityKey, metricSnapshot, normalizeDiaryText, normalizeEvent, normalizeEventElementName, normalizeEventEntity, normalizeEventRelation, observationClaimMetrics, observationDimension, observationEvidenceCatalog, observationItemKey, parseEventBackfill, parseFollowUp, parseGeneratedEntry, parseMonthlyReport, parseObservation, parseWeeklyReport, recordAnswer, reviewNarrativeContinuityKindValue, reviewNarrativeOpenEndStatusValue, reviewNarrativePresenceValue, validateEvents };
 
 // src/conversation.ts
 function recordAnswer(draft, question, answer, core) {
@@ -645,43 +645,6 @@ function reviewNarrativeEventRefs(item, validRefs, strict) {
 function reviewNarrativeText(item, key) {
   return typeof item[key] === "string" ? item[key].trim() : "";
 }
-function buildContinuityCandidates(source, limit = 12) {
-  const records = source?.events?.records ?? [];
-  const entityDays = new Map();
-  for (const record of records) {
-    for (const argument of record.arguments ?? []) {
-      const entity = argument.entity;
-      const name = String(entity?.name ?? "").trim();
-      if (name.length === 0 || name === "我") continue;
-      const key = `${entity.kind}:${normalizeEventElementName(name)}`;
-      const current = entityDays.get(key) ?? { kind: entity.kind, name, dates: new Set() };
-      current.dates.add(record.date);
-      entityDays.set(key, current);
-    }
-  }
-  const lines = [];
-  for (const item of entityDays.values()) {
-    if (item.dates.size < 2) continue;
-    lines.push(`- ${EVENT_KIND_LABELS[item.kind] ?? item.kind}「${item.name}」：${[...item.dates].sort().join("、")}`);
-  }
-  const traceDays = new Map();
-  for (const record of records) {
-    for (const trace of record.traces ?? []) {
-      if (!["intention", "goal", "open_loop", "thought", "judgment"].includes(trace.kind)) continue;
-      const text = String(trace?.text ?? "").trim();
-      if (text.length === 0) continue;
-      const key = `${trace.kind}:${normalizeEventElementName(text)}`;
-      const current = traceDays.get(key) ?? { kind: trace.kind, text, dates: new Set() };
-      current.dates.add(record.date);
-      traceDays.set(key, current);
-    }
-  }
-  for (const item of traceDays.values()) {
-    if (item.dates.size < 2) continue;
-    lines.push(`- ${EVENT_TRACE_KIND_LABELS[item.kind] ?? item.kind}“${item.text}”：${[...item.dates].sort().join("、")}`);
-  }
-  return lines.slice(0, limit).join("\n");
-}
 function buildMonthlyNarrativeMessages(source, settings) {
   const month = monthReview(source);
   const catalog = month.events.map(({ ref, record: e }) => `${ref}｜${e.date} ${e.time}｜${EVENT_TYPE_LABELS[e.type]}｜${EVENT_STATUS_LABELS[e.status]}｜${e.title}：${e.summary}`).join("\n");
@@ -1200,31 +1163,6 @@ function observationDateValue(value) {
   return typeof value === "string" && parseLocalDate(value) !== null ? value : "";
 }
 
-function observationSignal(evidenceDates) {
-  const dates = [...new Set((evidenceDates ?? []).map(observationDateValue).filter((date) => date.length > 0))].sort();
-  if (dates.length >= 4) {
-    const first = parseLocalDate(dates[0]);
-    const last = parseLocalDate(dates[dates.length - 1]);
-    if (first !== null && last !== null && localDayOrdinal(last) - localDayOrdinal(first) >= 28) {
-      return { level: "stable", label: "持续出现" };
-    }
-  }
-  if (dates.length >= 2) {
-    return { level: "recurring", label: "多次出现" };
-  }
-  return { level: "single", label: "初现线索" };
-}
-function observationConstrainedLevel(level, evidenceDates) {
-  const signal = observationSignal(evidenceDates);
-  if (level === "stable" && signal.level !== "stable") {
-    return signal.level === "recurring" ? "recurring" : "single";
-  }
-  if (level === "recurring" && signal.level === "single") {
-    return "single";
-  }
-  return ["single", "recurring", "stable"].includes(level) ? level : signal.level;
-}
-
 function observationDimension(value) {
   return OBSERVATION_DIMENSIONS.includes(value) ? value : "认知";
 }
@@ -1488,37 +1426,6 @@ function computeObservationMaturity(reports) {
   };
   maturity.description = observationMaturityExplanation(maturity);
   return maturity;
-}
-function observationSnapshotMaturity(snapshot) {
-  const saved = snapshot?.maturity;
-  const completeSaved = saved && ["initial", "cross_period", "continuous"].includes(saved.stage) && [
-    saved.eligibleReportCount,
-    saved.independentPeriodCount,
-    saved.uniqueEvidenceDateCount,
-    saved.allUniqueEvidenceDateCount,
-    saved.evidenceSpanDays,
-    saved.remaining?.crossPeriodPeriods,
-    saved.remaining?.crossPeriodEvidenceDates,
-    saved.remaining?.continuousPeriods,
-    saved.remaining?.continuousEvidenceDates,
-    saved.remaining?.continuousSpanDays
-  ].every((value) => Number.isFinite(Number(value)));
-  if (completeSaved) {
-    return saved;
-  }
-  const evidence = Array.isArray(snapshot?.evidence) ? snapshot.evidence : [];
-  const sources = (Array.isArray(snapshot?.sources) ? snapshot.sources : []).map((source) => {
-    const path = observationDescriptorPath(source);
-    const interval = observationInterval(source);
-    const evidenceDates = [...new Set(evidence.filter((item) => {
-      const date = observationDateValue(item?.date);
-      if (date.length === 0 || interval === null || date < interval.start || date > interval.end) return false;
-      const linked = Array.isArray(item?.sourceReports) ? item.sourceReports : [];
-      return linked.length === 0 || linked.includes(path);
-    }).map((item) => item.date))];
-    return { ...source, evidenceDates };
-  });
-  return computeObservationMaturity(sources);
 }
 function observationSourceSignature(source) {
   return `${source?.type ?? ""}|${source?.periodStart ?? ""}|${source?.periodEnd ?? ""}|${source?.periodStatus === "partial" ? "partial" : "complete"}`;

@@ -22,3 +22,4 @@ node_modules/
 
 # Local engineering notes and acceptance scenarios, separate from public guides
 /docs-dev/
+/scripts/compatibility-inventory.mjs

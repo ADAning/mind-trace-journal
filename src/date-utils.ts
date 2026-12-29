@@ -1,7 +1,7 @@
 // src/date-utils.ts
 import { metricSnapshot } from "./conversation";
 
-export { activeWeekStats, addLocalDays, comparisonPeriod, completedPeriod, currentMonthPeriod, currentWeekPeriod, draftEntryDate, draftEntryDateTime, draftEntryTime, entryDateWithCurrentTime, entryDateWithTime, formationCaption, formationProgress, localDateString, localDayOrdinal, localTimeString, monthlyWeekSegments, parseLocalDate, parseLocalTime, periodEntries, periodLabel, periodWeekStart, startOfLocalDay, startOfLocalWeek };
+export { activeWeekStats, addLocalDays, comparisonPeriod, completedPeriod, draftEntryDate, draftEntryDateTime, draftEntryTime, entryDateWithTime, localDateString, localDayOrdinal, localTimeString, parseLocalDate, parseLocalTime, periodEntries, periodWeekStart, startOfLocalDay, startOfLocalWeek };
 function localDateString(date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -53,24 +53,6 @@ function completedPeriod(type = "weekly", now = /* @__PURE__ */ new Date()) {
     };
   }
   throw new Error(`暂不支持 ${type} 周期`);
-}
-function currentWeekPeriod(now = /* @__PURE__ */ new Date()) {
-  const start = startOfLocalWeek(now);
-  return {
-    type: "weekly",
-    start: localDateString(start),
-    end: localDateString(now),
-    status: "partial"
-  };
-}
-function currentMonthPeriod(now = /* @__PURE__ */ new Date()) {
-  const start = new Date(now.getFullYear(), now.getMonth(), 1);
-  return {
-    type: "monthly",
-    start: localDateString(start),
-    end: localDateString(now),
-    status: "partial"
-  };
 }
 function previousPeriod(period) {
   const start = parseLocalDate(period.start);
@@ -138,71 +120,6 @@ function activeWeekStats(entries, period) {
 }
 function periodEntries(entries, period) {
   return entries.filter((entry) => entry.date >= period.start && entry.date <= period.end);
-}
-function formationProgress(entries, period, minimum) {
-  const safeMinimum = Math.max(1, minimum);
-  const days = metricSnapshot(periodEntries(entries, period)).days;
-  return {
-    days,
-    minimum: safeMinimum,
-    percent: (days / safeMinimum) * 100,
-    overflow: Math.max(0, days - safeMinimum)
-  };
-}
-function monthlyWeekSegments(entries, period, minimum, generatedWeeklyPeriods = []) {
-  const safeMinimum = Math.max(1, minimum);
-  const monthStart = parseLocalDate(period.start);
-  if (monthStart === null) {
-    return [];
-  }
-  const generatedWeeks = new Set(
-    (Array.isArray(generatedWeeklyPeriods) ? generatedWeeklyPeriods : []).map((item) => `${item?.start ?? ""}--${item?.end ?? ""}`)
-  );
-  const lastDayOfMonth = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0);
-  const monthStartOrd = localDayOrdinal(monthStart);
-  const monthEndOrd = localDayOrdinal(lastDayOfMonth);
-  const segments = [];
-  let cursor = parseLocalDate(periodWeekStart(period.start));
-  while (cursor !== null && cursor <= lastDayOfMonth) {
-    const segEnd = addLocalDays(cursor, 6);
-    const segStartOrd = localDayOrdinal(cursor);
-    const segEndOrd = localDayOrdinal(segEnd);
-    const inMonthDays = Math.min(segEndOrd, monthEndOrd) - Math.max(segStartOrd, monthStartOrd) + 1;
-    const segPeriod = { start: localDateString(cursor), end: localDateString(segEnd) };
-    const days = metricSnapshot(periodEntries(entries, segPeriod)).days;
-    const future = segPeriod.start > period.end;
-    const reportGenerated = generatedWeeks.has(`${segPeriod.start}--${segPeriod.end}`);
-    segments.push({
-      start: segPeriod.start,
-      end: segPeriod.end,
-      inMonthDays,
-      days,
-      minimum: safeMinimum,
-      percent: future ? 0 : (days / safeMinimum) * 100,
-      overflow: future ? 0 : Math.max(0, days - safeMinimum),
-      eligible: !future && days >= safeMinimum,
-      reportGenerated,
-      future,
-      reached: reportGenerated
-    });
-    cursor = addLocalDays(segEnd, 1);
-  }
-  return segments;
-}
-function formationCaption(label, progress) {
-  if (progress.days === 0) {
-    return "写下今天的落点，进度就会点亮。";
-  }
-  if (progress.overflow > 0) {
-    return `已超过${label}门槛 ${progress.overflow} 天，日记还在生长。`;
-  }
-  if (progress.days >= progress.minimum) {
-    return `已点亮门槛，${label}可以生成了。`;
-  }
-  return `${label}门槛 ${progress.minimum} 个记录日，已点亮 ${progress.days} 个，还差 ${progress.minimum - progress.days} 天。`;
-}
-function periodLabel(period) {
-  return `${period.start.slice(5).replace("-", ".")} — ${period.end.slice(5).replace("-", ".")}`;
 }
 function parseLocalDate(value) {
   if (typeof value !== "string") {
@@ -282,13 +199,5 @@ function entryDateWithTime(dateString, timeString, now = /* @__PURE__ */ new Dat
   if (dateString === localDateString(now) && date.getTime() > now.getTime()) {
     throw new Error("今天的日记时间不能晚于现在");
   }
-  return date;
-}
-function entryDateWithCurrentTime(dateString, now = /* @__PURE__ */ new Date()) {
-  const date = parseLocalDate(dateString);
-  if (date === null) {
-    throw new Error("日记日期无效");
-  }
-  date.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds());
   return date;
 }

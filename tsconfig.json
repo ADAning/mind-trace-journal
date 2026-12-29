@@ -5,6 +5,7 @@
     "moduleResolution": "Bundler",
     "lib": ["DOM", "DOM.Iterable", "ES2022"],
     "noEmit": true,
+    "noUnusedLocals": true,
     "noImplicitAny": false,
     "skipLibCheck": true,
     "strict": false,

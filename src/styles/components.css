@@ -291,10 +291,6 @@
   white-space: nowrap;
 }
 
-.mind-trace-rating-difference.is-aligned {
-  color: var(--text-accent);
-}
-
 .mind-trace-rating-ai {
   margin-top: var(--size-4-4);
   padding-top: var(--size-4-4);
@@ -875,39 +871,6 @@
   stroke-width: 1.5;
 }
 
-.mind-trace-theme-row {
-  display: grid;
-  grid-template-columns: minmax(4.5em, 0.8fr) minmax(8em, 3fr) auto;
-  align-items: center;
-  gap: var(--size-4-2);
-  margin: var(--size-4-2) 0;
-}
-
-.mind-trace-theme-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.mind-trace-theme-track {
-  height: 8px;
-  overflow: hidden;
-  border-radius: var(--radius-s);
-  background: var(--background-secondary);
-}
-
-.mind-trace-theme-bar {
-  height: 100%;
-  border-radius: inherit;
-  background: var(--interactive-accent);
-}
-
-.mind-trace-theme-count {
-  color: var(--text-muted);
-  font-size: var(--font-smallest);
-  white-space: nowrap;
-}
-
 .mind-trace-warning {
   padding: var(--size-4-3);
   border-radius: var(--radius-s);
@@ -1019,28 +982,6 @@ button.mind-trace-cal-cell {
   color: var(--mind-trace-heat-foreground);
 }
 
-.mind-trace-theme-filter-button:focus-visible {
-  outline: 2px solid var(--interactive-accent);
-  outline-offset: 2px;
-}
-
-button.mind-trace-theme-filter-button {
-  width: 100%;
-  height: auto;
-  min-height: 0;
-  padding: 2px 0;
-  border: 0;
-  border-radius: var(--radius-s);
-  background: transparent;
-  box-shadow: none;
-  color: inherit;
-  text-align: left;
-}
-
-button.mind-trace-theme-filter-button:hover {
-  background: var(--background-modifier-hover);
-}
-
 .mind-trace-view .is-invalid,
 .mind-trace-question-config-input.is-invalid {
   border-color: var(--text-error);
@@ -1109,18 +1050,6 @@ button.mind-trace-theme-filter-button:hover {
   align-items: flex-start;
   justify-content: center;
   padding: 8px 16px 0;
-}
-
-.mind-trace-toast-host.is-result {
-  pointer-events: auto;
-}
-
-.mind-trace-toast-host.is-result::before {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: var(--mind-trace-cover);
-  content: "";
 }
 
 .mind-trace-toast-host.is-minimized {
@@ -1510,12 +1439,6 @@ button.mind-trace-theme-filter-button:hover {
 
 .mind-trace-view .mind-trace-rating-ai {
   border-inline-start-color: color-mix(in srgb, var(--mind-trace-role-observation) 68%, var(--mind-trace-keyline));
-}
-
-.mind-trace-view .mind-trace-themes-card {
-  padding-block: 16px;
-  border-top: 1px solid var(--mind-trace-keyline);
-  border-bottom: 1px solid var(--mind-trace-keyline);
 }
 
 .mind-trace-view .mind-trace-report-regenerate {

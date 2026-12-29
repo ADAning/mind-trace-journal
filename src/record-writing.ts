@@ -288,7 +288,7 @@ export function renderFollowUpPause(scope: Component, root: HTMLElement, wait: F
     if (!answer.value.trim()) answer.placeholder = "这题已跳过";
   }
   // Reading tools stay usable, but the submitted material must not change.
-  for (const button of root.querySelectorAll<HTMLButtonElement>(".mt-focus-toggle, .mt-focus-summary, .mt-writing-index button")) button.disabled = false;
+  for (const button of root.querySelectorAll<HTMLButtonElement>(".mt-focus-toggle, .mt-writing-index button")) button.disabled = false;
   for (const input of root.querySelectorAll<HTMLTextAreaElement>("textarea:not(.mt-record-writing)")) input.disabled = true;
   actions.empty();
   const pause = actions.createDiv({ cls: "mt-writing-wait", attr: { role: "status", "aria-live": "polite" } });

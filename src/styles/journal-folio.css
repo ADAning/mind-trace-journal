@@ -9,7 +9,6 @@
     margin-inline: auto;
     container: mt-folio / inline-size;
     --mt-soft-rule: color-mix(in srgb, var(--mt-rule) 72%, transparent);
-    --mt-paper: color-mix(in srgb, var(--background-primary) 60%, var(--background-secondary));
     --mt-forest: color-mix(in srgb, var(--color-green) 48%, var(--text-muted));
     --mt-ember: color-mix(in srgb, var(--color-orange) 64%, var(--text-muted));
     --mt-journal-gap: clamp(40px, 6cqw, 72px);

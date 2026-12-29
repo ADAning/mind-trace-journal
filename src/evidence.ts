@@ -39,66 +39,6 @@ export function viewpointSignalsFromRecords(records) {
   signals.sort((left, right) => left.date.localeCompare(right.date) || left.time.localeCompare(right.time));
   return signals;
 }
-export function evidenceUnitsFromEntries(entries) {
-  const units = [];
-  for (const entry of Array.isArray(entries) ? entries : []) {
-    const transcriptField = (Array.isArray(entry?.fields) ? entry.fields : []).find((field) => field?.key === "transcript");
-    const transcript = typeof transcriptField?.text === "string" ? transcriptField.text : "";
-    for (const quote of parseTranscriptQuotes(transcript)) {
-      units.push({
-        id: "raw-" + entry.id + ":" + quote.index,
-        date: typeof entry?.date === "string" ? entry.date : "",
-        sessionId: entry?.id ?? "",
-        source: "answer",
-        question: quote.question,
-        quote: quote.answer,
-        filePath: typeof entry?.filePath === "string" ? entry.filePath : "",
-        sessionIndex: Number.isInteger(entry?.sessionIndex) ? entry.sessionIndex : 0,
-        linkedEvents: [],
-        entities: [],
-        themes: Array.isArray(entry?.themes) ? [...new Set(entry.themes.map((value) => String(value ?? "").trim()).filter(Boolean))] : []
-      });
-    }
-  }
-  units.sort((left, right) => left.date.localeCompare(right.date));
-  return units;
-}
-function parseTranscriptQuotes(transcript) {
-  const lines = String(transcript ?? "").split("\n").map((line) => line.trim());
-  const quotes = [];
-  let currentQuestion = "";
-  let currentAnswer = [];
-  let index = 0;
-  const flush = () => {
-    const answer = currentAnswer.join(" ").trim();
-    if (currentQuestion.length > 0 && answer.length > 0) {
-      quotes.push({ index, question: currentQuestion, answer });
-      index += 1;
-    }
-    currentAnswer = [];
-  };
-  for (const line of lines) {
-    const questionMatch = /^>\s*\*\*(.+?)\*\*\s*$/.exec(line);
-    if (questionMatch !== null) {
-      flush();
-      currentQuestion = questionMatch[1].trim();
-      continue;
-    }
-    const answerLine = /^>\s*(.+)$/.exec(line);
-    if (answerLine !== null) {
-      currentAnswer.push(answerLine[1]);
-    }
-  }
-  flush();
-  return quotes;
-}
-export function splitSignalsByWindow(signals, nowStart, nowEnd, beforeStart, beforeEnd) {
-  const list = Array.isArray(signals) ? signals : [];
-  return {
-    now: list.filter((signal) => signal.date >= nowStart && signal.date <= nowEnd),
-    before: list.filter((signal) => signal.date >= beforeStart && signal.date <= beforeEnd)
-  };
-}
 export function normalizePreferences(value) {
   const list = Array.isArray(value) ? value : [];
   const result = [];
@@ -275,9 +215,6 @@ export function calibratedMemoryEntry(change, feedback, experiment = "", now = /
     experiment: String(experiment ?? "").trim().slice(0, 200),
     updatedAt: /* @__PURE__ */ new Date().toISOString().slice(0, 19)
   };
-}
-export function findSignalById(signals, id) {
-  return (Array.isArray(signals) ? signals : []).find((signal) => signal.id === id) ?? null;
 }
 export function experimentMemoryEntry(text, reportPath, key, now = /* @__PURE__ */ new Date()) {
   return {
